@@ -1,11 +1,12 @@
 import type { Request, Response } from "express";
-import { DatabaseError } from "pg";
 import {
   findSubjectsByUser,
   createSubject,
   updateSubjectName,
   updateSubjectArchived,
 } from "./subjects.model";
+import { parseName } from "../lib/validation";
+import { isDuplicate, isInvalidId } from "../lib/dbErrors";
 
 export async function listSubjects(_req: Request, res: Response) {
   try {
@@ -22,18 +23,17 @@ export async function listSubjects(_req: Request, res: Response) {
 export async function addSubject(req: Request, res: Response) {
   try {
     const userId = res.locals.userId;
-    const subjectCleanName =
-      typeof req.body?.name === "string" ? req.body.name.trim() : null;
 
-    if (!subjectCleanName) {
+    const parsedName = parseName(req.body?.name);
+    if (!parsedName) {
       return res.status(422).json({ message: "Wrong or invalid name format" });
     }
 
-    const subject = await createSubject(subjectCleanName, userId);
+    const subject = await createSubject(parsedName, userId);
 
     return res.status(201).json({ subject });
   } catch (err) {
-    if (err instanceof DatabaseError && err.code === "23505") {
+    if (isDuplicate(err)) {
       return res.status(409).json({ message: "Subject already exists" });
     }
     console.error(err);
@@ -46,20 +46,15 @@ export async function renameSubject(
   res: Response,
 ) {
   try {
-    const subjectCleanName =
-      typeof req.body?.name === "string" ? req.body.name.trim() : null;
+    const parsedName = parseName(req.body?.name);
     const userId = res.locals.userId;
     const subjectId = req.params.id;
 
-    if (!subjectCleanName) {
+    if (!parsedName) {
       return res.status(422).json({ message: "Wrong or invalid name format" });
     }
 
-    const subject = await updateSubjectName(
-      subjectCleanName,
-      subjectId,
-      userId,
-    );
+    const subject = await updateSubjectName(parsedName, subjectId, userId);
 
     if (!subject) {
       return res.status(404).json({ message: "No match found" });
@@ -67,11 +62,10 @@ export async function renameSubject(
 
     return res.status(200).json({ subject });
   } catch (err) {
-    if (err instanceof DatabaseError && err.code === "23505") {
+    if (isDuplicate(err)) {
       return res.status(409).json({ message: "Subject already exists" });
     }
-    //Not a valid uuid code (/subjects/abc)
-    if (err instanceof DatabaseError && err.code === "22P02") {
+    if (isInvalidId(err)) {
       return res.status(404).json({ message: "No match found" });
     }
     console.error(err);
@@ -101,8 +95,7 @@ export async function setSubjectArchived(
 
     return res.status(200).json({ subject });
   } catch (err) {
-    //Not a valid uuid code (/subjects/abc)
-    if (err instanceof DatabaseError && err.code === "22P02") {
+    if (isInvalidId(err)) {
       return res.status(404).json({ message: "No match found" });
     }
     console.error(err);

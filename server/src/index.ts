@@ -32,6 +32,7 @@ app.get("/me", requireAuth, async (_req, res) => {
   }
 });
 
+//Subjects Handler
 app.use("/subjects", subjectsRouter);
 
 app.get("/health", (req, res) => {
