@@ -1,6 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 
-export async function getTestToken(): Promise<string> {
+export async function getTestToken(): Promise<{
+  token: string;
+  userId: string;
+}> {
   //a separate client just for tests, so the app's client stays session-free
 
   const supabaseUrl = process.env.SUPABASE_URL;
@@ -31,5 +34,7 @@ export async function getTestToken(): Promise<string> {
     throw new Error(error.message);
   }
 
-  return data.session.access_token;
+  const token = data.session.access_token;
+  const userId = data.user.id;
+  return { token, userId };
 }

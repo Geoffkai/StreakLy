@@ -1,12 +1,21 @@
-import { describe, test, expect, beforeAll } from "vitest";
+import { describe, test, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import { app } from "../app";
 import { getTestToken } from "../test/getTestToken";
+import { pool } from "../config/db";
 
+let userId: string;
 let token: string;
 
 beforeAll(async () => {
-  token = await getTestToken();
+  const res = await getTestToken();
+  ({ token, userId } = res);
+});
+
+afterAll(async () => {
+  //runs even if a test failed, so leftover rows never break the next run
+  await pool.query("DELETE FROM subjects WHERE user_id = $1", [userId]);
+  await pool.end(); //close DB connections so Vitest can exit
 });
 
 describe("GET /subjects", () => {
