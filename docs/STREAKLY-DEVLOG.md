@@ -139,13 +139,15 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 - [x] API: list, create, edit, archive, unarchive (`GET /subjects`, `POST /subjects`, `PATCH /subjects/:id`, `PATCH /subjects/:id/archived`)
 - [x] Every query filters by `user_id` (privacy, NFR_1)
 - [x] Split into `subjects/` routes, controller, model (D8, D15)
-- [ ] Remove repeated code in the controller (name check, `22P02` / `23505` handling)
+- [x] Remove repeated code in the controller (name check, `22P02` / `23505` handling)
+- [x] Automated tests: Vitest + Supertest, dedicated test user, cleanup in `afterAll` (D20, D21)
 - [ ] UI: Subjects page
 - [ ] ✅ **Milestone: first feature works end-to-end, deployed**
 
 ### Phase 6+ — Cycle 1 features (in dependency order)
 
-- [ ] Manage Topics (UC06 / FT_6) — needs subjects
+- [ ] Manage Topics (UC06 / FT_6) — needs subjects. Model + `parseHours` done; controller, routes, tests next
+  - `GET /topics?subjectId=`, `POST /topics`, `PATCH /topics/:id`, `PATCH /topics/:id/archived` (D18, D19)
 - [ ] Log a Study Session — timer + manual (UC08 / FT_8)
 - [ ] View Session History (UC10 / FT_10)
 - [ ] Track Streak + calendar (UC11 / FT_11)
@@ -188,6 +190,10 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 | D15 | 2026-11-20 | Server code grouped by feature (`subjects/` holds routes, controller, model), not by layer. Only the model runs SQL; only the controller knows HTTP | Cohesion: files that change together live together. Matches the modules in PD_1 (NFR_5). By layer would spread one feature over three folders |
 | D16 | 2026-11-20 | Archive and unarchive share one route, `PATCH /subjects/:id/archived` with `{ "is_archived": true/false }` | One route instead of two near-identical ones. Named after the value it sets, so `false` reads correctly; the key matches the column and the GET response |
 | D17 | 2026-11-20 | Duplicates are caught by the DB `unique` constraint (`23505` → 409), not a `SELECT` before the `INSERT` | A pre-check has a race (double-click: both requests see "no", both insert). The constraint checks and inserts in one step |
+| D18 | 2026-11-26 | Topics use a flat `/topics` route (`?subjectId=` to list, `subject_id` in the POST body), not `/subjects/:id/topics` | Simpler routing (no nested router or `mergeParams`), and every topic route lives in one router |
+| D19 | 2026-11-26 | `topics` has no `user_id`, so every topic query joins `subjects` and checks `s.user_id`. Create uses `INSERT ... SELECT ... WHERE id = $1 AND user_id = $4` | Ownership comes through the subject. `INSERT ... SELECT` checks ownership and inserts in one query: 0 rows means "not yours" → 404, with no race (same idea as D17) |
+| D20 | 2026-11-26 | API tests use Vitest + Supertest against `app` (exported from `app.ts`; `index.ts` only calls `listen`), with a dedicated test user that logs in through `getTestToken` | Tests run in seconds with no server, no Postman and no pasted tokens. Test login uses its own Supabase client so the app's client stays session-free (D9) |
+| D21 | 2026-11-26 | Tests share the real Supabase database but only touch the test user's rows, deleted in `afterAll` | A separate test database is the professional setup but too much for now. `afterAll` runs even when a test fails, so leftover rows can't break the next run |
 
 ---
 
@@ -349,6 +355,13 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
   - **HTML error page (older code):** if Supabase is unreachable, `requireAuth` calls `next(err)`, and with no error handler Express sends an HTML 500 instead of JSON. Return JSON in that `catch`, or add a JSON error handler in `index.ts`.
   - **Redirect detail:** `RequireAuth` saves only `location.pathname`, so a query string like `?tab=x` is lost after login. Only matters once a page uses query strings.
 - **Next:** Commit `docs/CODE-GUIDE.md` (still untracked). Push. Remove the repeated code in the subjects controller (name check, `22P02`, `23505`). Decide on the case-insensitive and max-length rules from the review. Then the Subjects page in React (Phase 5 milestone: end to end, deployed). Later: move `GET /me` into its own module so `index.ts` has no SQL left. Still open from Day 7: set `engines.node` to `>=22` in `server/package.json`.
+
+### Day 13 — Wed–Thu, 2026-11-25 to 2026-11-26
+
+- **Did:** Removed the repeated code in the subjects controller: `parseName` in `lib/validation.ts`, and `isDuplicate` / `isInvalidId` in `lib/dbErrors.ts`. Set up automated tests with Vitest: 4 `parseName` unit tests first, then Supertest API tests. Split `app.ts` (builds the app) from `index.ts` (only `listen`) so tests can import the app without starting a server. Added a dedicated test user and `getTestToken`, which logs in on its own Supabase client and returns `{ token, userId }`. Tests now cover `GET /health` and `GET /subjects` (401 without a token, 200 with an array), and `afterAll` deletes the test user's subjects. Wrote `docs/VITEST-CHEATSHEET.md`. Started Topics: `topics.model.ts` (list, create, update, archive; every query joins `subjects` for ownership) and `parseHours` with boundary tests. 13 tests pass. Fixed two commit messages with `git rebase -i` (reword) before pushing.
+- **Learned:** A helper answers a question; the handler decides the response, so helpers never touch `res` (a `return res...` inside a helper only exits the helper). Pass a helper only the value it needs (`req.body?.name`, not `req`), typed `unknown`. `catch` gets `unknown` because JS can throw anything. `!""` is `true`, so the handler's falsy check was hiding that `parseName("   ")` returned `""`; the test caught it. Vitest: `describe` / `test` names are what gets printed, so name the behavior; `toBe` vs `toEqual`; `expect(Array.isArray(x)).toBe(true)`, not `expect(x).toBe(...)`. A test with no function becomes a "todo", and a `describe` with no function makes the file "skipped" (both from a misplaced `)`; Prettier's extra `( ... )` is the clue). Supertest sends requests straight into `app` on a temporary port. `const` inside `beforeAll` shadows the outer `let`; a line starting with `{` is a block, so destructuring assignment needs `({ a, b } = obj)`. TypeScript narrows supabase-js's result after `if (error) throw`, so `session` is known to exist. `afterAll` runs even when a test fails. `pg` returns `numeric` as a string to avoid silently losing precision; `::float` makes it a number. `INSERT ... SELECT` inserts only the rows the `SELECT` finds. `$1`…`$4` match the array order, not the SQL order. `numeric(5,2)` holds at most 999.99, and boundary tests catch off-by-one limits. TypeScript can't see inside SQL strings. Colocated tests (`x.test.ts` next to `x.ts`) are a normal layout. Commit subject and body need a blank line between them.
+- **Stuck on:** Renaming a parameter but not its uses (use F2). Misplaced `)` on `test(` and `describe(`. Shadowed `token` → `Bearer undefined` → 401. The `{ ... } =` parse error. `value > 1000` letting 1000 through. SQL typos the type checker didn't catch (`s.` with no alias, `user` for `user_id`, `RETURN`, a missing `RETURNING`, a missing `userId` in the params array). A test user that didn't exist yet (`Invalid login credentials`).
+- **Next:** Topics controller (`parseName` + `parseHours`, 422 / 404 / 409, `isInvalidId`), `topics.routes.ts`, and `app.use("/topics", ...)`. Write `topics.test.ts` (it's empty now, so Vitest reports "No test suite found"). Then Study Sessions: `POST /sessions`, `GET /sessions` (filters), `PATCH /sessions/:id` (`is_shared`), `DELETE /sessions/:id`. Later: `POST`/`PATCH` tests for subjects. Decide whether an archived subject's name can be reused (it still counts as a duplicate today). Still open from Day 7: set `engines.node` to `>=22` in `server/package.json`.
 
 <!-- Copy the block below for each new day -->
 <!--
