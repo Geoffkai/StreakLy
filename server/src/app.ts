@@ -4,6 +4,7 @@ import express from "express";
 import { pool } from "./config/db";
 import { requireAuth } from "./middleware/requireAuth";
 import subjectsRouter from "./subjects/subjects.routes";
+import topicsRouter from "./topics/topics.routes";
 
 export const app = express(); //create the app
 
@@ -35,6 +36,8 @@ app.get("/me", requireAuth, async (_req, res) => {
 //Subjects Handler
 app.use("/subjects", subjectsRouter);
 
+//Topic Handler
+app.use("/topics", topicsRouter);
 app.get("/health", (req, res) => {
   res.json({ ok: true });
 });
