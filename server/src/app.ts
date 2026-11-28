@@ -5,6 +5,7 @@ import { pool } from "./config/db";
 import { requireAuth } from "./middleware/requireAuth";
 import subjectsRouter from "./subjects/subjects.routes";
 import topicsRouter from "./topics/topics.routes";
+import sessionsRouter from "./sessions/sessions.routes";
 
 export const app = express(); //create the app
 
@@ -38,11 +39,14 @@ app.use("/subjects", subjectsRouter);
 
 //Topic Handler
 app.use("/topics", topicsRouter);
-app.get("/health", (req, res) => {
+
+//Sessions Handler
+app.use("/sessions", sessionsRouter);
+
+app.get("/health", (_req, res) => {
   res.json({ ok: true });
 });
-
-app.get("/health/db", async (req, res) => {
+app.get("/health/db", async (_req, res) => {
   try {
     await pool.query("select 1");
     res.json({ ok: true });
