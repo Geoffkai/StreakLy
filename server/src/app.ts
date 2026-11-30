@@ -1,11 +1,16 @@
 import "dotenv/config";
 import cors from "cors";
-import express from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import { pool } from "./config/db";
 import { requireAuth } from "./middleware/requireAuth";
 import subjectsRouter from "./subjects/subjects.routes";
 import topicsRouter from "./topics/topics.routes";
 import sessionsRouter from "./sessions/sessions.routes";
+import progressRouter from "./progress/progress.routes";
+import reportsRouter from "./reports/reports.routes";
+import plansRouter from "./plans/plans.routes";
+import friendsRouter from "./friends/friends.routes";
+import feedRouter from "./feed/feed.routes";
 
 export const app = express(); //create the app
 
@@ -43,6 +48,13 @@ app.use("/topics", topicsRouter);
 //Sessions Handler
 app.use("/sessions", sessionsRouter);
 
+//Progress Handler
+app.use("/progress", progressRouter);
+app.use("/reports", reportsRouter);
+app.use("/plans", plansRouter);
+app.use("/friends", friendsRouter);
+app.use("/feed", feedRouter);
+
 app.get("/health", (_req, res) => {
   res.json({ ok: true });
 });
@@ -55,3 +67,16 @@ app.get("/health/db", async (_req, res) => {
     res.status(500).json({ ok: false });
   }
 });
+
+// last stop for errors passed to next(): Express's default page is HTML with a stack trace
+app.use(
+  (err: { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+    if (err.type === "entity.parse.failed") {
+      return res.status(422).json({ message: "Body must be valid JSON" });
+    }
+    console.error(err);
+    return res
+      .status(500)
+      .json({ ok: false, message: "Internal Server Error" });
+  },
+);
