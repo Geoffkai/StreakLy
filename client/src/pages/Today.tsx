@@ -22,6 +22,7 @@ export default function Today() {
       setLoading(false);
     }
   }
+
   return (
     <main>
       <h1>Today</h1>
