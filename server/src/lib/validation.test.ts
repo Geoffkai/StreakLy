@@ -67,6 +67,10 @@ describe("parseLocalDate", () => {
   test("rejects a day that doesn't exist in that month", () => {
     expect(parseLocalDate("2026-02-30")).toBeNull();
   });
+
+  test("rejects year 0000, which Postgres can't store", () => {
+    expect(parseLocalDate("0000-01-01")).toBeNull();
+  });
 });
 
 describe("parseTimeStamp", () => {

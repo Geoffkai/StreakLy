@@ -33,6 +33,9 @@ export function parseLocalDate(value: unknown): string | null {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
     return null;
 
+  // JS accepts year 0000 but Postgres has no year 0
+  if (value < "0001") return null;
+
   //JS try to read it as a date
   const date = new Date(value + "T00:00:00Z");
   if (Number.isNaN(date.getTime())) return null; //e.g. month 13
