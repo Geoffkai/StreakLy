@@ -1,0 +1,345 @@
+import { describe, test, expect, beforeAll, afterAll } from "vitest";
+import request from "supertest";
+import { app } from "../app";
+import { getTestToken } from "../test/getTestToken";
+import { pool } from "../config/db";
+
+let token: string;
+let userId: string;
+let subjectId: string;
+let archivedSubjectId: string; //archived in its own test, its topic must vanish
+let algebraId: string; //studied on runs 03-02..03-03 and 03-20
+let calculusId: string; //studied on run 03-10..03-12
+let statisticsId: string; //never studied
+
+// 2020-03 is reserved for this file, so these are the user's only sessions up to then
+// runs: 03-02..03-03 (2 days), 03-10..03-12 (3 days), 03-20 (1 day)
+function sessionOn(topicId: string, day: string, minutes: number) {
+  const start = new Date(`${day}T09:00:00.000Z`);
+  const end = new Date(start.getTime() + minutes * 60 * 1000);
+  return request(app)
+    .post("/sessions")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      topic_id: topicId,
+      started_at: start.toISOString(),
+      ended_at: end.toISOString(),
+      local_date: day,
+    });
+}
+
+function postTopic(subject: string, name: string, hours: number) {
+  return request(app)
+    .post("/topics")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ subject_id: subject, name, estimated_hours: hours });
+}
+
+function get(path: string) {
+  return request(app).get(path).set("Authorization", `Bearer ${token}`);
+}
+
+beforeAll(async () => {
+  ({ token, userId } = await getTestToken());
+
+  const subjectRes = await request(app)
+    .post("/subjects")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ name: "Progress Test Subject" });
+  subjectId = subjectRes.body.subject.id;
+
+  const archivedRes = await request(app)
+    .post("/subjects")
+    .set("Authorization", `Bearer ${token}`)
+    .send({ name: "Progress Test Archived Subject" });
+  archivedSubjectId = archivedRes.body.subject.id;
+
+  algebraId = (await postTopic(subjectId, "Algebra", 4)).body.topic.id;
+  calculusId = (await postTopic(subjectId, "Calculus", 2.5)).body.topic.id;
+  statisticsId = (await postTopic(subjectId, "Statistics", 1)).body.topic.id;
+  await postTopic(archivedSubjectId, "Geometry", 1);
+
+  const created = await Promise.all([
+    sessionOn(algebraId, "2020-03-02", 60),
+    sessionOn(algebraId, "2020-03-03", 30),
+    sessionOn(algebraId, "2020-03-03", 15), //same day twice, must count once
+    sessionOn(calculusId, "2020-03-10", 20),
+    sessionOn(calculusId, "2020-03-11", 40),
+    sessionOn(calculusId, "2020-03-12", 10),
+    sessionOn(algebraId, "2020-03-20", 5),
+  ]);
+  for (const res of created) {
+    expect(res.status).toBe(201);
+  }
+});
+
+afterAll(async () => {
+  //deleting the subjects also deletes their topics and sessions (on delete cascade)
+  await pool.query(
+    "DELETE FROM subjects WHERE id = ANY($1::uuid[]) AND user_id = $2",
+    [[subjectId, archivedSubjectId], userId],
+  );
+  await pool.end();
+});
+
+describe("GET /progress/streak", () => {
+  test("rejects a request without a token", async () => {
+    const res = await request(app).get("/progress/streak?today=2020-03-12");
+
+    expect(res.status).toBe(401);
+  });
+
+  test("counts a run that ends today", async () => {
+    const res = await get("/progress/streak?today=2020-03-12");
+
+    expect(res.status).toBe(200);
+    expect(res.body.streak).toEqual({
+      current: 3,
+      longest: 3,
+      studied_today: true,
+    });
+  });
+
+  test("keeps a run that ended yesterday alive", async () => {
+    const res = await get("/progress/streak?today=2020-03-13");
+
+    expect(res.status).toBe(200);
+    expect(res.body.streak).toEqual({
+      current: 3,
+      longest: 3,
+      studied_today: false,
+    });
+  });
+
+  test("breaks the streak two days after the run ends", async () => {
+    const res = await get("/progress/streak?today=2020-03-14");
+
+    expect(res.status).toBe(200);
+    expect(res.body.streak).toEqual({
+      current: 0,
+      longest: 3,
+      studied_today: false,
+    });
+  });
+
+  test("current is the latest run while longest is the bigger earlier one", async () => {
+    const res = await get("/progress/streak?today=2020-03-20");
+
+    expect(res.status).toBe(200);
+    expect(res.body.streak).toEqual({
+      current: 1,
+      longest: 3,
+      studied_today: true,
+    });
+  });
+
+  test("counts two sessions on the same day as one day", async () => {
+    const res = await get("/progress/streak?today=2020-03-03");
+
+    expect(res.status).toBe(200);
+    expect(res.body.streak).toEqual({
+      current: 2,
+      longest: 2,
+      studied_today: true,
+    });
+  });
+
+  test("ignores sessions after today", async () => {
+    const res = await get("/progress/streak?today=2020-03-02");
+
+    expect(res.status).toBe(200);
+    expect(res.body.streak).toEqual({
+      current: 1,
+      longest: 1,
+      studied_today: true,
+    });
+  });
+
+  test("returns zeros before any session exists", async () => {
+    const res = await get("/progress/streak?today=2020-03-01");
+
+    expect(res.status).toBe(200);
+    expect(res.body.streak).toEqual({
+      current: 0,
+      longest: 0,
+      studied_today: false,
+    });
+  });
+
+  test("requires today", async () => {
+    const res = await get("/progress/streak");
+
+    expect(res.status).toBe(422);
+  });
+
+  test("rejects a today that doesn't exist on the calendar", async () => {
+    const res = await get("/progress/streak?today=2020-02-30");
+
+    expect(res.status).toBe(422);
+  });
+
+  test("rejects a today that isn't YYYY-MM-DD", async () => {
+    const res = await get("/progress/streak?today=2020-3-12");
+
+    expect(res.status).toBe(422);
+  });
+});
+
+describe("GET /progress/calendar", () => {
+  test("rejects a request without a token", async () => {
+    const res = await request(app).get(
+      "/progress/calendar?from=2020-03-01&to=2020-03-31",
+    );
+
+    expect(res.status).toBe(401);
+  });
+
+  test("lists only studied days, ascending, with same-day seconds summed", async () => {
+    const res = await get("/progress/calendar?from=2020-03-01&to=2020-03-31");
+
+    expect(res.status).toBe(200);
+    expect(res.body.days).toEqual([
+      { date: "2020-03-02", total_seconds: 3600 },
+      { date: "2020-03-03", total_seconds: 2700 },
+      { date: "2020-03-10", total_seconds: 1200 },
+      { date: "2020-03-11", total_seconds: 2400 },
+      { date: "2020-03-12", total_seconds: 600 },
+      { date: "2020-03-20", total_seconds: 300 },
+    ]);
+  });
+
+  test("includes both from and to", async () => {
+    const res = await get("/progress/calendar?from=2020-03-03&to=2020-03-10");
+
+    expect(res.status).toBe(200);
+    expect(res.body.days).toEqual([
+      { date: "2020-03-03", total_seconds: 2700 },
+      { date: "2020-03-10", total_seconds: 1200 },
+    ]);
+  });
+
+  test("returns a single day when from equals to", async () => {
+    const res = await get("/progress/calendar?from=2020-03-11&to=2020-03-11");
+
+    expect(res.status).toBe(200);
+    expect(res.body.days).toEqual([
+      { date: "2020-03-11", total_seconds: 2400 },
+    ]);
+  });
+
+  test("accepts a span of exactly 366 days", async () => {
+    const res = await get("/progress/calendar?from=2020-01-01&to=2020-12-31");
+
+    expect(res.status).toBe(200);
+  });
+
+  test("rejects a span of 367 days", async () => {
+    const res = await get("/progress/calendar?from=2020-01-01&to=2021-01-01");
+
+    expect(res.status).toBe(422);
+  });
+
+  test("rejects from after to", async () => {
+    const res = await get("/progress/calendar?from=2020-03-31&to=2020-03-01");
+
+    expect(res.status).toBe(422);
+  });
+
+  test("rejects a missing to", async () => {
+    const res = await get("/progress/calendar?from=2020-03-01");
+
+    expect(res.status).toBe(422);
+  });
+
+  test("rejects a from that doesn't exist on the calendar", async () => {
+    const res = await get("/progress/calendar?from=2020-02-30&to=2020-03-31");
+
+    expect(res.status).toBe(422);
+  });
+});
+
+describe("GET /progress/topics", () => {
+  // the user's real topics show up too, so look only at this file's subject
+  function mine(res: request.Response) {
+    return res.body.topics.filter(
+      (t: { subject_id: string }) => t.subject_id === subjectId,
+    );
+  }
+
+  function hasSubject(res: request.Response, id: string) {
+    return res.body.topics.some(
+      (t: { subject_id: string }) => t.subject_id === id,
+    );
+  }
+
+  test("rejects a request without a token", async () => {
+    const res = await request(app).get("/progress/topics");
+
+    expect(res.status).toBe(401);
+  });
+
+  test("sums each topic's sessions, 0 for an unstudied one, ordered by subject then topic", async () => {
+    const res = await get("/progress/topics");
+
+    expect(res.status).toBe(200);
+    expect(mine(res)).toEqual([
+      {
+        topic_id: algebraId,
+        topic_name: "Algebra",
+        subject_id: subjectId,
+        subject_name: "Progress Test Subject",
+        estimated_hours: 4,
+        actual_seconds: 6600,
+      },
+      {
+        topic_id: calculusId,
+        topic_name: "Calculus",
+        subject_id: subjectId,
+        subject_name: "Progress Test Subject",
+        estimated_hours: 2.5,
+        actual_seconds: 4200,
+      },
+      {
+        topic_id: statisticsId,
+        topic_name: "Statistics",
+        subject_id: subjectId,
+        subject_name: "Progress Test Subject",
+        estimated_hours: 1,
+        actual_seconds: 0,
+      },
+    ]);
+  });
+
+  test("hides topics of an archived subject", async () => {
+    expect(hasSubject(await get("/progress/topics"), archivedSubjectId)).toBe(
+      true,
+    );
+
+    const archive = await request(app)
+      .patch(`/subjects/${archivedSubjectId}/archived`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ is_archived: true });
+    expect(archive.status).toBe(200);
+
+    const res = await get("/progress/topics");
+
+    expect(res.status).toBe(200);
+    expect(hasSubject(res, archivedSubjectId)).toBe(false);
+  });
+
+  test("hides an archived topic", async () => {
+    const archive = await request(app)
+      .patch(`/topics/${calculusId}/archived`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ is_archived: true });
+    expect(archive.status).toBe(200);
+
+    const res = await get("/progress/topics");
+
+    expect(res.status).toBe(200);
+    expect(mine(res).map((t: { topic_id: string }) => t.topic_id)).toEqual([
+      algebraId,
+      statisticsId,
+    ]);
+  });
+});
