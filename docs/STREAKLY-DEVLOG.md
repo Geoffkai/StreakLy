@@ -141,7 +141,7 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 - [x] Split into `subjects/` routes, controller, model (D8, D15)
 - [x] Remove repeated code in the controller (name check, `22P02` / `23505` handling)
 - [x] Automated tests: Vitest + Supertest, dedicated test user, cleanup in `afterAll` (D20, D21)
-- [ ] UI: Subjects page
+- [x] UI: Subjects page (list, add, rename, archive / unarchive, styled; D27, D28)
 - [ ] ✅ **Milestone: first feature works end-to-end, deployed**
 
 ### Phase 6+ — Cycle 1 features (in dependency order)
@@ -153,26 +153,38 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 - [ ] Log a Study Session — timer + manual (UC08 / FT_8)
   - [x] `parseTimeStamp`, `parseLocalDate` + tests; sessions model (create, list, share, delete) checked against the DB (D22–D24)
   - [x] Controller + routes: `POST /sessions`, `PATCH /sessions/:id/shared`, `DELETE /sessions/:id`; 37 manual checks pass
-  - [ ] Automated tests (`sessions.test.ts`)
+  - [x] Automated tests (`sessions.test.ts`, 24 tests)
   - [ ] UI: timer + manual entry
 - [ ] View Session History (UC10 / FT_10)
   - [x] API: `GET /sessions?subjectId=&from=&to=`
   - [ ] UI
 - [ ] Track Streak + calendar (UC11 / FT_11)
+  - [x] API: `GET /progress/streak?today=`, `GET /progress/calendar?from=&to=` + tests (D30)
+  - [ ] UI
 - [ ] Plan the Day (UC07 / FT_7)
+  - [x] API: `GET /plans/:date`, `POST /plans/:date/items`, `DELETE /plans/:date/items/:topicId` + tests (D32)
+  - [ ] UI
 - [ ] Study Analytics (UC12 / FT_12)
-- [ ] Pomodoro (UC09 / FT_9)
-- [ ] Focus Audio — stretch (FT_20)
+  - [x] API: `GET /progress/topics` (estimated vs actual), `GET /reports/weekly?from=` (subject balance) + tests
+  - [ ] UI
+- [ ] Pomodoro (UC09 / FT_9) — client only, no API needed
+- [ ] Focus Audio — stretch (FT_20) — client only
 
 ### Cycle 2 — Peer accountability
 
 - [ ] Send / Respond / Remove friend (UC14–UC16 / FT_14–FT_16)
+  - [x] API: `GET /friends/search`, `GET /friends`, `POST /friends/requests`, `PATCH /friends/requests/:id`, `DELETE /friends/:id` + two-user tests (D33)
+  - [ ] UI
 - [ ] Friends' feed + reactions (UC17 / FT_17)
-- [ ] Share toggle (FT_19), proof photo via Supabase Storage (FT_18)
+  - [x] API: `GET /feed`, `PUT` / `DELETE /feed/:sessionId/reaction` + privacy tests (D31)
+  - [ ] UI
+- [ ] Share toggle (FT_19), ~~proof photo via Supabase Storage (FT_18)~~ cut for the deadline (D34)
 
 ### Cycle 3 — Reports
 
-- [ ] Weekly report, estimation trend, export (UC13 / FT_13)
+- [ ] Weekly report, ~~estimation trend~~, export (UC13 / FT_13)
+  - [x] API: weekly report (`GET /reports/weekly`); export is client-side from `GET /sessions` (D34)
+  - [ ] UI
 - [ ] Fixes from user acceptance testing with Yvonne
 
 ---
@@ -207,6 +219,15 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 | D24 | 2026-11-27 | Sessions: `PATCH /sessions/:id/shared` (`{ is_shared }`) and `DELETE /sessions/:id` (204). Timer and manual entry share `POST /sessions` | `/shared` matches `/archived` (D16). Delete isn't in the requirements, but it's the only way to fix a mistyped manual entry. To the server, a timer session and a manual one look the same |
 | D25 | 2026-11-27 | Keep `local_date` as a `date` column, and cast it `::text` in queries | `pg` turns a `date` into a JS `Date` at local midnight, which shows as the day before in UTC. The `date` type still validates input and allows date maths for streaks, which `text` wouldn't |
 | D26 | 2026-11-28 | `npm test` runs `vitest run --no-file-parallelism --testTimeout=20000 --hookTimeout=30000`. Each test file deletes only the rows it created; ownership is tested with a uuid that matches nothing (`NIL_ID`), not another real account | All test files share one test user, so files running at the same time could delete each other's data (flaky tests). Every request makes real Supabase calls (0.9–4.5 s), so the 5 s / 10 s defaults timed out. `NIL_ID` goes through the same "0 rows → 404" path as someone else's data without touching real users |
+| D27 | 2026-11-28 | The client calls the server only through `apiFetch` (`client/src/lib/api.ts`): it gets the token from `supabase.auth.getSession()` on every call, adds `Authorization: Bearer`, returns `null` for 204 and throws `body.message` for any non-2xx | One place adds the token, so no page can forget it. Asking Supabase each time means an expired token is refreshed for you. Throwing lets pages use the same `try/catch` as auth |
+| D28 | 2026-11-30 | Subjects page differs from GS_2 on purpose: add is an inline row (not a pop-up), rename / archive are icon buttons (not a "⋮" menu), archived subjects are a `<details>` section (not a separate screen) | One tap fewer for each action (NFR_2) and less code (no modal focus handling, no menu state). The page still covers everything in SID_5 |
+| D29 | 2026-12-01 | Deadline switch: the remaining APIs (progress, reports, plans, friends, feed) were written by Claude agents against one written API contract, then tested and reviewed by separate agents (security, validation) before I review them. Same folder pattern and house rules as my own modules | ~6 days left with ~70% of the stories unbuilt. The contract kept parallel work consistent; separate reviewers caught 4 bugs the authors missed. Explained in `docs/API-WALKTHROUGH.md` |
+| D30 | 2026-12-01 | Streak = "gaps and islands" over distinct `local_date`s; the client sends `today`. A run ending today **or yesterday** is the current streak | Same time zone reason as D22. A streak isn't broken until the day is over, so a run that ended yesterday is still alive |
+| D31 | 2026-12-01 | Feed visibility is one SQL fragment (`VISIBLE_TO_CALLER`: shared, not mine, accepted friend either direction) used by both `GET /feed` and the reaction upsert | NFR_1. One rule in one place, so what you can see and what you can react to can never drift apart |
+| D32 | 2026-12-01 | Adding a plan item is one CTE statement: check the topic is mine → create or reuse the day's plan (`ON CONFLICT ... DO UPDATE` so it returns the id) → insert the item | All or nothing: a 404 or 409 leaves no empty plan behind. `DO NOTHING` returns no row when the plan exists, so it can't hand over the id |
+| D33 | 2026-12-01 | One `friendships` row per pair (unique on `least`/`greatest`). Only the addressee of a pending request can accept or decline; either side can delete. Declining deletes the row | The DB blocks duplicates in both directions (same idea as D17). Known limit: a declined person can ask again; blocking that needs a `declined` status |
+| D34 | 2026-12-01 | Cut for the deadline: proof photo (SID_22) and estimation trend (SID_27). Export (SID_28) is built in the browser from `GET /sessions` | Storage uploads are a time sink. Export needs no new endpoint because the client already has every session |
+| D35 | 2026-12-01 | `app.ts` ends with a JSON error handler: broken JSON → 422 `{ message }`, anything else → 500 JSON | Express's default error page is HTML and shows the stack trace with file paths outside production |
 
 ---
 
@@ -382,6 +403,13 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 - **Learned:** `req.query` vs `req.params`: params name one exact item and are part of the route (`/:id`, always a string); the query (`?a=1&b=2`) is optional extras like filters and can be a string, an array or missing. `/topics/:subjectId` would clash with `/topics/:id`, so a filter on a list goes in the query (or a nested route). A GET has no body, so its inputs go in the URL. Missing `await` makes the value a Promise, which is always truthy, and errors escape the `catch`; TypeScript doesn't flag it. A `catch` with no final response leaves the request hanging. `timestamptz` stores one moment in UTC and each browser shows it in its own time zone; the calendar day depends on where you are, so streaks need `local_date`. `::` is a Postgres cast (`'42'::integer`); it only changes the copy in the result, and `$2::uuid` tells Postgres a parameter's type when it's `null`. `($2::uuid IS NULL OR s.id = $2)` makes a filter optional in one fixed query. Postgres doesn't allow the table nickname on the left of `SET`. 204 means success with no body (`res.status(204).end()`). JS has no "just a day" type, so a `date` becomes a full moment. `new Date("garbage")` doesn't throw; it gives an Invalid Date whose `getTime()` is `NaN`. JS rolls `2026-02-30` over to March 2, so a round-trip comparison catches impossible days (leap years for free). `toEqual` for Dates. A test should fail if the thing it's named after breaks: `"2026-2-30"` was caught by the regex, so it never tested the round-trip. Test setup (a fixture) creates what the tested thing depends on: topics need a subject first, sessions need a subject and a topic. Supertest chains like Postman fields: `request(app).post(path).set(header).send(body)`, and `await` is "Send". Tests never send a user id; the token proves who's asking and `requireAuth` sets `res.locals.userId`, so `userId` in a test file is only for direct-DB cleanup. Vitest runs test files in parallel by default, so files sharing one test user can delete each other's data (a flaky test); `--no-file-parallelism` fixes it. Real cloud calls need longer `--testTimeout` / `--hookTimeout`. `describe` can't be `async`. A 409 body has no `topic`, so don't assert on it. The default reporter lists only slow tests (yellow time) and a dim ✓ still means passed; `npm test -- --reporter=verbose` lists all of them, and `--` passes flags through npm to the script. Running `npx vitest` directly skips the script's flags.
 - **Stuck on:** Why `GET /topics` uses the query and not params. `res.json(422)` again. `|| "number" || "array"` (always truthy). `editTopic` / `setTopicArchived` without `async`/`await`. `req.body?.hours` instead of `estimated_hours`. Understanding `local_date` vs `started_at` and time zones. SQL typos only the DB caught: `::test`, `FROM topics test`, `t.topic_id`, `$8` with 7 values, `JOIN topic`, `SET ss.is_shared`. An unfinished ternary that stopped the whole server from compiling. In `topics.test.ts`: `202` for `201`, `res.body.estimated_hours` (it's under `topic`), asserting `topic` on a 409, an `async describe`, a path missing its leading `/`, `estimate__hours` (422 before the id lookup), `isArchived` for `is_archived`. A test that timed out because cloud requests took up to 4.5 s, and a run that skipped a whole file when `beforeAll` passed 10 s. Thinking grey ✓ meant a test hadn't run.
 - **Next:** `sessions.test.ts` (fixture: a subject and a topic; cover 201 with server-computed duration, the NFR_3 422s, 404 with `NIL_ID`, the `from`/`to`/`subjectId` filters, `/shared`, and `DELETE` 204 then 404). Then `POST`/`PATCH` tests for subjects, and rename the subjects test to "returns the user's subjects as an array". Then the Subjects page in React (Phase 5 milestone: end to end, deployed). Decide whether an archived subject's name can be reused. Still open from Day 7: set `engines.node` to `>=22` in `server/package.json`.
+
+### Day 15 — Fri–Mon, 2026-11-28 to 2026-12-01
+
+- **Did:** Checked progress against the requirements: about 20% of story hours done (28% counting API-only work), with the deadline ~9 days out, so I made a day-by-day plan and cut scope (D34). Client and server talked for the first time: `apiFetch` adds the token to every request (D27); a test call returned `{ subjects: [...] }`. Built the Subjects page: load once with `useEffect`, add (POST, new subject on top), rename (an edit form inside the row, `editingId` / `editName`), archive / unarchive (`toggleArchived`), with `replaceSubject` swapping the updated subject into the list and `active` / `archived` derived with `.filter()`. Then styled it from GS_2 with the auth-page classes: inline add row, first-letter tile, icon buttons, an empty state, and archived subjects in a `<details>` section (D28). Fixed Tailwind IntelliSense not working (v4 has no config file, and VS Code was opened two folders up). **Dec 1, deadline switch (D29):** wrote an API contract, then Claude agents wrote `progress/`, `reports/`, `plans/`, `friends/` and `feed/` (13 endpoints), tested them (`sessions.test.ts` plus a test file per new module, including two-user friends/feed tests with a second test account), and reviewed them for security and validation. Fixed the 4 bugs the reviewers found (uppercase uuid, year 0000, HTML error page, unstable sort). **170 tests pass.** Wrote `docs/API-WALKTHROUGH.md` to understand every new module.
+- **Learned:** `useEffect(fn, [])` runs once; putting the state the effect sets (`[subjects]`) in the dependency list makes an endless loop that hammers the server. My `subjects` state is a **copy** of the server's data: after a PATCH the database changes but the screen doesn't until I call `setSubjects`, so the response row is swapped in with `.map(s => s.id === updated.id ? updated : s)`. Spread makes a **new** array (`[data.subject, ...subjects]`); React skips re-rendering if it's the same array. Derive lists with `.filter()` instead of keeping a second state. An input with `value` but no `onChange` is locked. A button inside a form submits it unless it's `type="button"`. React can't render a plain object (`<p>{object}</p>` crashes). `any` from `apiFetch` turns off type checking for that value. Template strings (`` `/subjects/${id}` ``). `<details>`/`<summary>` open and close with no state; `sr-only` hides a label but keeps it for screen readers; `min-w-0` + `truncate` stop long names from pushing buttons off-screen. From the new APIs: the server's `pg` account skips RLS, so `WHERE user_id = $1` is the only lock. Gaps and islands (date minus row number groups consecutive days). LEFT JOIN keeps rows with no match, and a filter on the right table belongs in `ON`, not `WHERE`. CTEs (`WITH`), `ON CONFLICT ... DO UPDATE` (upsert), `FILTER (WHERE ...)`, `HAVING`, `CASE`, escaping `%` and `_` in `ILIKE`. Express knows an error handler by its 4 parameters.
+- **Stuck on:** The `[subjects]` dependency loop (twice; the endless re-fetch even hid a missing `replaceSubject`, because reloading made Archive look like it worked). `"/subject"` instead of `"/subjects"`. `setSubjects([data.subject[0]], ...data.subject)`. An empty `${}` that stopped the page from compiling. An auto-import adding an unused `Plus`. Starting at all after a doomscrolling dopamine crash: the 2-minute first step (open `/subjects`, click Archive, reload) got me going. Being overwhelmed by the full rename + archive skeleton at once: splitting it into Archive first, then Rename, worked better.
+- **Next:** Review the new modules with `docs/API-WALKTHROUGH.md`, then commit them (one commit per module). Set `NODE_ENV=production` on Render. Client screens in order: Topics page → log a session (timer, manual, share) → history + streak + calendar → friends + feed → weekly report + CSV export. Then the test specification (B.4), sample data and login credentials for the submission checklist, and the demo video. Still open: set `engines.node` to `>=22` in `server/package.json`.
 
 <!-- Copy the block below for each new day -->
 <!--
