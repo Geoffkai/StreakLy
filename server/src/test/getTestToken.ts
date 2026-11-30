@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
-export async function getTestToken(): Promise<{
+// user 2 exists only for two-account flows (friends, feed): TEST_USER2_EMAIL / TEST_USER2_PASSWORD
+export async function getTestToken(user: 1 | 2 = 1): Promise<{
   token: string;
   userId: string;
 }> {
@@ -16,12 +17,13 @@ export async function getTestToken(): Promise<{
 
   const client = createClient(supabaseUrl, supabaseAnonKey);
 
-  const testEmail = process.env.TEST_USER_EMAIL;
-  const testPassword = process.env.TEST_USER_PASSWORD;
+  const prefix = user === 1 ? "TEST_USER" : "TEST_USER2";
+  const testEmail = process.env[`${prefix}_EMAIL`];
+  const testPassword = process.env[`${prefix}_PASSWORD`];
 
   if (!testEmail || !testPassword) {
     throw new Error(
-      "Missing TEST_USER_EMAIL or TEST_USER_PASSWORD in server/.env",
+      `Missing ${prefix}_EMAIL or ${prefix}_PASSWORD in server/.env`,
     );
   }
 
