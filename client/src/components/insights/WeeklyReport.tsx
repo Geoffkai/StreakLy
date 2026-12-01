@@ -1,0 +1,182 @@
+import { useState } from "react";
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  DownloadSimpleIcon,
+} from "@phosphor-icons/react";
+import { apiFetch } from "../../lib/api";
+import { formatDuration, toLocalDate } from "../../lib/dates";
+import { ALERT, BTN_QUIET, HEADING, ICON_BTN, SHEET } from "../ui/classes";
+import LoadError from "./LoadError";
+import WeekStats from "./WeekStats";
+import { downloadSessionsCsv } from "./exportCsv";
+import { useWeekReport, type WeekDay } from "./useWeekReport";
+import { addDays, shortDate, startOfWeek } from "./weekDates";
+
+// "1.5h" / "40m": formatDuration's "1h 30m" doesn't fit a narrow column
+function shortHours(seconds: number) {
+  if (seconds === 0) return "0";
+  if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
+  return `${Math.round(seconds / 1800) / 2}h`;
+}
+
+// Reports tab: the weekly summary for any past week, plus that week's CSV
+export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const from = toLocalDate(weekStart);
+  const to = toLocalDate(addDays(weekStart, 6));
+  const { report, week, error, retry } = useWeekReport(from, refreshKey);
+
+  const isThisWeek = from === toLocalDate(startOfWeek(new Date()));
+  const range = `${shortDate(weekStart)} – ${shortDate(addDays(weekStart, 6))}`;
+
+  function changeWeek(step: number) {
+    // aria-disabled, not disabled: disabling the focused arrow would drop focus to <body>
+    if (step > 0 && isThisWeek) return;
+    setExportError("");
+    setWeekStart(addDays(weekStart, step * 7));
+  }
+
+  async function exportWeek() {
+    if (exporting || report?.session_count === 0) return;
+    setExporting(true);
+    setExportError("");
+    try {
+      const data = await apiFetch(`/sessions?from=${from}&to=${to}`);
+      downloadSessionsCsv(data.sessions, `streakly-week-${from}.csv`);
+    } catch (error) {
+      setExportError(
+        error instanceof Error ? error.message : "Could not export the week",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="week-h">
+      <h2 id="week-h" className={`${HEADING} text-[17px]`}>
+        Weekly summary
+      </h2>
+
+      {/* Week switcher */}
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-label="Previous week"
+          onClick={() => changeWeek(-1)}
+          className={ICON_BTN}
+        >
+          <CaretLeftIcon aria-hidden className="size-5" />
+        </button>
+        <p aria-live="polite" className="text-center">
+          <span className="block font-bold">
+            {isThisWeek ? "This week" : range}
+          </span>
+          {isThisWeek && (
+            <span className="block text-[13px] font-[550] text-ink-3">
+              {range}
+            </span>
+          )}
+        </p>
+        <button
+          type="button"
+          aria-label="Next week"
+          aria-disabled={isThisWeek}
+          onClick={() => changeWeek(1)}
+          className={`${ICON_BTN} aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent`}
+        >
+          <CaretRightIcon aria-hidden className="size-5" />
+        </button>
+      </div>
+
+      {error ? (
+        <LoadError message={error} onRetry={retry} />
+      ) : report === null ? (
+        <p className="mt-3 text-sm text-ink-3">Loading…</p>
+      ) : (
+        <>
+          <WeekStats report={report} week={week} />
+          <DailyHours week={week} />
+
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={exportWeek}
+              aria-disabled={exporting || report.session_count === 0}
+              className={`${BTN_QUIET} text-[15px] aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
+            >
+              <DownloadSimpleIcon aria-hidden className="size-5" />
+              {exporting ? "Exporting…" : "Export this week"}
+            </button>
+            <p className="mt-1.5 text-[13px] font-[550] text-ink-3">
+              {report.session_count === 0
+                ? "No sessions to export this week."
+                : "Downloads this week's sessions as a CSV file."}
+            </p>
+            {exportError && (
+              <p role="alert" className={`mt-2 ${ALERT}`}>
+                {exportError}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+// stacked 30-minute squares, one column per day
+function DailyHours({ week }: { week: WeekDay[] }) {
+  return (
+    <div className={`mt-3 p-4 ${SHEET}`}>
+      <h3 className={`${HEADING} text-base`}>Daily hours</h3>
+      <p className="mt-1 mb-3.5 text-[13px] font-[550] text-ink-3">
+        Each square is 30 minutes
+      </p>
+      <div
+        role="img"
+        aria-label={week
+          .map((d) => `${d.name} ${formatDuration(d.seconds)}`)
+          .join(", ")}
+        className="flex min-h-46.5 items-end gap-1"
+      >
+        {week.map((d) => {
+          // at least one square, so a short session still shows up
+          const squares =
+            d.seconds === 0 ? 0 : Math.max(1, Math.round(d.seconds / 1800));
+          const isToday = d.name === "Today";
+          return (
+            <div
+              key={d.date}
+              className="flex min-w-0 flex-1 flex-col items-center gap-1.25"
+            >
+              <span
+                className={`text-xs ${isToday ? "font-extrabold text-ink" : "font-bold text-ink-2"}`}
+              >
+                {shortHours(d.seconds)}
+              </span>
+              <span className="flex w-full max-w-5.5 flex-col-reverse gap-0.75">
+                {squares === 0 ? (
+                  <span className="h-4 w-full rounded-sm border-[1.5px] border-dashed border-ink-3" />
+                ) : (
+                  Array.from({ length: squares }, (_, i) => (
+                    <span key={i} className="h-4 w-full rounded-sm bg-ink-2" />
+                  ))
+                )}
+              </span>
+              <span
+                className={`text-[11px] sm:text-xs ${isToday ? "font-extrabold text-ink" : "font-[650] text-ink-3"}`}
+              >
+                {d.name}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

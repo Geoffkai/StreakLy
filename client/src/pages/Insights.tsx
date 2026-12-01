@@ -1,0 +1,94 @@
+import { useState, type KeyboardEvent } from "react";
+import { HEADING } from "../components/ui/classes";
+import ThisWeek from "../components/insights/ThisWeek";
+import WeeklyReport from "../components/insights/WeeklyReport";
+import EstimateList from "../components/insights/EstimateList";
+import SessionHistory from "../components/insights/SessionHistory";
+
+const TABS = ["Analytics", "History", "Reports"] as const;
+type Tab = (typeof TABS)[number];
+
+export default function Insights() {
+  const [tab, setTab] = useState<Tab>("Analytics");
+  // bumped after a delete so the totals in the other tabs reload and match the history
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // tablist keyboard pattern: arrows move between tabs, Home/End jump to the ends
+  function handleKeyDown(e: KeyboardEvent) {
+    const i = TABS.indexOf(tab);
+    let next: number;
+    if (e.key === "ArrowRight") next = (i + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") next = (i - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = TABS.length - 1;
+    else return;
+    e.preventDefault();
+    setTab(TABS[next]);
+    document.getElementById(`tab-${TABS[next]}`)?.focus();
+  }
+
+  return (
+    <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+      <title>Insights · StreakLy</title>
+      <h1 className={`${HEADING} text-[30px] leading-tight`}>Insights</h1>
+
+      <div
+        role="tablist"
+        aria-label="Insights views"
+        onKeyDown={handleKeyDown}
+        className="mt-4 grid grid-cols-3 gap-1 rounded-[14px] bg-line p-1"
+      >
+        {TABS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            id={`tab-${name}`}
+            aria-selected={tab === name}
+            aria-controls={`panel-${name}`}
+            // only the selected tab is in the Tab order; arrows reach the others
+            tabIndex={tab === name ? 0 : -1}
+            onClick={() => setTab(name)}
+            className={`min-h-11 min-w-0 cursor-pointer rounded-[10px] text-[15px] font-bold transition ${
+              tab === name
+                ? "bg-sheet text-ink shadow-sm"
+                : "text-ink-2 hover:text-ink"
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+
+      {/* all panels stay mounted so History keeps its filters when you switch tabs */}
+      <div
+        role="tabpanel"
+        id="panel-Analytics"
+        aria-labelledby="tab-Analytics"
+        hidden={tab !== "Analytics"}
+        className="mt-6"
+      >
+        <ThisWeek refreshKey={refreshKey} />
+        <EstimateList refreshKey={refreshKey} />
+      </div>
+      <div
+        role="tabpanel"
+        id="panel-History"
+        aria-labelledby="tab-History"
+        hidden={tab !== "History"}
+        className="mt-6"
+      >
+        <SessionHistory onDelete={() => setRefreshKey(refreshKey + 1)} />
+      </div>
+      <div
+        role="tabpanel"
+        id="panel-Reports"
+        aria-labelledby="tab-Reports"
+        hidden={tab !== "Reports"}
+        className="mt-6"
+      >
+        <WeeklyReport refreshKey={refreshKey} />
+      </div>
+    </main>
+  );
+}
