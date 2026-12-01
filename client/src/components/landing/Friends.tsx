@@ -1,4 +1,4 @@
-import { FireIcon, HandsClappingIcon, HeartIcon } from "@phosphor-icons/react";
+import { HandsClappingIcon, HeartIcon, LightningIcon } from "@phosphor-icons/react";
 import FeedPost, { type Post } from "./FeedPost";
 
 const posts: Post[] = [
@@ -11,9 +11,9 @@ const posts: Post[] = [
     topic: "Eigenvalues",
     subject: "Linear Algebra",
     duration: "1h 10m",
-    hasPhoto: false,
+    hasPhoto: true,
     reactions: [
-      { icon: FireIcon, name: "Fire", count: 3, pressed: true },
+      { icon: LightningIcon, name: "Spark", count: 3, pressed: true },
       { icon: HandsClappingIcon, name: "Clap", count: 2, pressed: false },
       { icon: HeartIcon, name: "Heart", count: 0, pressed: false },
     ],
@@ -29,7 +29,7 @@ const posts: Post[] = [
     duration: "2h 45m",
     hasPhoto: false,
     reactions: [
-      { icon: FireIcon, name: "Fire", count: 1, pressed: false },
+      { icon: LightningIcon, name: "Spark", count: 1, pressed: false },
       { icon: HandsClappingIcon, name: "Clap", count: 2, pressed: true },
       { icon: HeartIcon, name: "Heart", count: 0, pressed: false },
     ],
@@ -72,7 +72,7 @@ export default function Friends() {
                 aria-hidden="true"
                 className="mt-1.75 size-2.5 rounded-[2.5px] bg-ember "
               />
-              Friends react with a fire, a clap or a heart.
+              Friends react with a spark, a clap or a heart.
             </li>
             <li className="grid grid-cols-[10px_minmax(0,1fr)] gap-3.5 text-[15px] font-semibold">
               <span
