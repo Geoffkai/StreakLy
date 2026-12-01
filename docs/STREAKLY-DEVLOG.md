@@ -78,7 +78,7 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
   - [x] `estimated_hours > 0`
   - [x] `requester_id <> addressee_id` (no friending yourself)
   - [x] unique: subject name per user, topic name per subject
-- [x] Write it as numbered files: `db/001_tables.sql`, `db/002_constraints.sql`
+- [x] Write it as numbered files: `db/001_tables.sql`, `db/002_constraints.sql` (constraints ended up inside 001; 002 became the profile trigger, 003 the photo bucket)
 - [x] Run each file in the Supabase **SQL Editor**
 - [x] Add a trigger: auto-create a `profiles` row when someone signs up
 - [x] **Turn on RLS for every table** (see Gotchas below)
@@ -178,14 +178,16 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 - [x] Friends' feed + reactions (UC17 / FT_17)
   - [x] API: `GET /feed`, `PUT` / `DELETE /feed/:sessionId/reaction` + privacy tests (D31)
   - [x] UI: Socials feed with Spark · Clap · Heart reactions
-- [x] Share toggle (FT_19), ~~proof photo via Supabase Storage (FT_18)~~ cut for the deadline (D34)
+- [x] Share toggle (FT_19)
+- [x] Proof photo via Supabase Storage (SID_22 / FT_17): brought back after D34 (D41, D42)
 
 ### Cycle 3 — Reports
 
-- [x] Weekly report, ~~estimation trend~~, export (UC13 / FT_13)
+- [x] Weekly report, estimation trend (SID_27, D43), export (UC13 / FT_13)
   - [x] API: weekly report (`GET /reports/weekly`); export is client-side from `GET /sessions` (D34)
   - [x] UI: Insights → Reports tab + CSV export
-- [x] Demo data: `npm run seed` (D40)
+- [x] Demo data: `npm run seed` (D40), third account Ari Cruz
+- [x] Submission drafts in `docs/submission/`: test specification (B.4), sample logins (C), datasets (D), data management (E)
 - [ ] Fixes from user acceptance testing with Yvonne
 
 ---
@@ -234,6 +236,9 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 | D38 | 2026-12-02 | One estimate rule for the whole app (`estimateStatus` in `components/topics/TopicProgress.tsx`): Not started · On target (within ±10%, at least ±5 min) · Over by X · In progress | Topics and Insights showed different labels for the same numbers. One function means one answer |
 | D39 | 2026-12-02 | Month calendar moved to Profile (GS_6); Insights is three tabs: Analytics · History · Reports (GS_4). Flame icon only on Today's streak badge | Matches the storyboards. The flame rule is D13 |
 | D40 | 2026-12-02 | `npm run seed` fills the two test accounts with demo data (5 subjects, 14 topics, ~5 weeks of sessions, a plan, a friendship, reactions). It runs in one transaction on one `PoolClient`, deletes only what it creates, and dates are relative to today. Test files no longer delete all of the test user's subjects; `npm test` skips `dist/` | Every screen needs data to demo and test by hand, and the submission asks for test data + sample logins. `BEGIN`/`COMMIT` only work on one connection (`pool.query` may pick another). Relative dates keep the streak alive whenever it runs. Old compiled tests in `dist/` showed as 10 fake failures |
+| D41 | 2026-12-02 | Proof photos live in a private Supabase Storage bucket (`proofs`, 5 MB, jpeg/png/webp, no storage policies). The server holds the service role key (`lib/storage.ts` only) and hands out signed links: a one-file upload ticket, then 1-hour view links | The feed's privacy rule (D31) already decides who sees a session, so signing links only for rows those queries return reuses it. Storage policies would have copied the rule into SQL, two places that can drift. Cost: one more secret, on the server and on Render |
+| D42 | 2026-12-02 | Photo upload is 3 steps: `POST /sessions/:id/proof-upload` → browser uploads with the ticket → `PUT /sessions/:id/proof { path }`. The path must be `<me>/<this session>/<uuid>.jpg/png/webp` and the file must exist. Every attach/replace/remove/delete sweeps the session's folder; 3+ files → 429. The browser shrinks photos to 1600 px JPEG first | The file never passes through Express. The path check blocks other users' folders and `../`. The sweep and cap stop orphans and storage-filling (security review). Shrinking fits phone photos under 5 MB and drops GPS data |
+| D43 | 2026-12-02 | Estimation trend = per subject, studied topics in creation order with actual ÷ estimate. The summary compares the average distance from 1× of the older vs newer half of **finished** topics (archived, or past the estimate band) | Creation order is the "over time" axis. Distance, not the raw ratio, so 0.5× and 1.5× don't cancel. Unfinished topics would look 'far off' and flip the summary |
 
 ---
 
@@ -423,6 +428,13 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 - **Learned:** A layout route renders the shared frame once and puts the page in `<Outlet />`. Save a timer's **start time**, not the seconds so far, and work out elapsed time on each tick: it survives reloads and sleep. `useSyncExternalStore` lets React read something outside React (localStorage) and re-render when it changes. A native `<dialog>` with `showModal()` gives a real modal (focus trap, Escape) for free. React 19 hoists `<title>` into the head. `aria-disabled` instead of `disabled` keeps focus on a button you just clicked. A transaction (`BEGIN` … `COMMIT` / `ROLLBACK`) needs every query on the same connection, so take one client from the pool with `pool.connect()` and `release()` it in `finally`. A test's cleanup must delete only what that test created: `subjects.test.ts` deleted **all** the test user's subjects and wiped the seed. Vitest also runs test files it finds in `dist/`, so a stale build can fail a run whose source tests all pass.
 - **Stuck on:** Render failing to build because `tsc` wasn't installed. commitlint rejecting body lines over 100 characters. 10 "failed" test files that turned out to be old copies in `dist/`. The seed's first version calling `pool.query("BEGIN")`, which isn't a real transaction.
 - **Next:** Log in with the seeded test accounts and click through every screen on a phone size and a laptop size. Commit the client work, the seed and the test fixes. Re-run `npm run seed` after every `npm test` (the friends tests reset the friendship). Decide on the flame in the landing page's sample reactions (D13). Then the test specification (B.4), sample logins in the submission, deploy and the demo video.
+
+### Day 17 — Wed, 2026-12-02
+
+- **Did:** Checked the live database against `db/`: it matches 001 + 002 exactly (`proof_image_path` was there from the start), so nothing was missing; only an old devlog line named a `002_constraints.sql` that never existed. Brought back the two cut stories with agents (coder, tester, two client coders, docs writer, then security, validation and client reviewers, then two fixers): **proof photos** (D41, D42: private bucket via `db/003_proof_photos.sql`, upload ticket → upload → PUT, photos on Today after saving, in History, and in the feed) and the **estimation trend** (D43: `GET /reports/estimation-trend`, a chart + summary behind GS_4's "Weekly summary / Estimation trend" toggle). The seed now spreads topic dates so the trend shows improvement, and adds a third account (Ari Cruz: no data, pending request to Sam). Wrote the submission drafts in `docs/submission/` and `docs/FEATURES-WALKTHROUGH.md`. Landing: the sample post shows the design's notebook illustration and its reactions use Spark, not the flame (D13). Client `tsc`, `eslint`, `build` pass; server `tsc` passes.
+- **Learned:** A signed URL is a ticket: whoever holds it gets in until it expires, so the server decides who gets one. The service role key skips every rule, so it lives in one server file and never gets a `VITE_` prefix. Uploading a file doesn't change the database, so the path is saved in a second request after checking it. A DB cascade deletes rows but not Storage files. Don't build a regex from user input; compare the prefix as text. Postgres accepts one uuid in several spellings, so use the id the DB returns. Averaging ratios lets over and under cancel; average the distance instead. A plain JOIN drops rows with no match, which is exactly right when unstudied topics shouldn't count.
+- **Stuck on:** Nothing could run until `SUPABASE_SERVICE_ROLE_KEY` was in `server/.env` (`lib/storage.ts` stops the server at import). Once added: **214/214 tests pass** against the live database and storage, and `npm run seed` created Ari. Confused at first about what the seed is and why Sam and Mika are my own `test@` / `test2@` accounts with demo names (explained in `docs/FEATURES-WALKTHROUGH.md` §0). Uploaded a photo as Sam and saw it in Mika's feed.
+- **Next:** Add the service key to Render, deploy, and test the live site. Click through every screen as Sam, Mika and Ari (manual cases TC_215–TC_225). Swap the test photo for a notebook shot before recording. Then the demo video and the final zips (A, B).
 
 <!-- Copy the block below for each new day -->
 <!--
