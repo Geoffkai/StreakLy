@@ -146,45 +146,46 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 
 ### Phase 6+ — Cycle 1 features (in dependency order)
 
-- [ ] Manage Topics (UC06 / FT_6) — needs subjects
+- [x] Manage Topics (UC06 / FT_6) — needs subjects
   - [x] API: `GET /topics?subjectId=`, `POST /topics`, `PATCH /topics/:id`, `PATCH /topics/:id/archived` (D18, D19); 23 manual checks pass
   - [x] Automated tests (`topics.test.ts`, 11 tests; D26)
-  - [ ] UI
-- [ ] Log a Study Session — timer + manual (UC08 / FT_8)
+  - [x] UI: `/subjects/:id` topics page with estimate vs actual (D38)
+- [x] Log a Study Session — timer + manual (UC08 / FT_8)
   - [x] `parseTimeStamp`, `parseLocalDate` + tests; sessions model (create, list, share, delete) checked against the DB (D22–D24)
   - [x] Controller + routes: `POST /sessions`, `PATCH /sessions/:id/shared`, `DELETE /sessions/:id`; 37 manual checks pass
   - [x] Automated tests (`sessions.test.ts`, 24 tests)
-  - [ ] UI: timer + manual entry
-- [ ] View Session History (UC10 / FT_10)
+  - [x] UI: timer (focus view), manual entry with duration chips, overnight guard (D37)
+- [x] View Session History (UC10 / FT_10)
   - [x] API: `GET /sessions?subjectId=&from=&to=`
-  - [ ] UI
-- [ ] Track Streak + calendar (UC11 / FT_11)
+  - [x] UI: Insights → History tab (filters, share toggle, delete)
+- [x] Track Streak + calendar (UC11 / FT_11)
   - [x] API: `GET /progress/streak?today=`, `GET /progress/calendar?from=&to=` + tests (D30)
-  - [ ] UI
-- [ ] Plan the Day (UC07 / FT_7)
+  - [x] UI: streak badge + week strip on Today, streak cards + month calendar on Profile (D39)
+- [x] Plan the Day (UC07 / FT_7)
   - [x] API: `GET /plans/:date`, `POST /plans/:date/items`, `DELETE /plans/:date/items/:topicId` + tests (D32)
-  - [ ] UI
-- [ ] Study Analytics (UC12 / FT_12)
+  - [x] UI: plan list on Today
+- [x] Study Analytics (UC12 / FT_12)
   - [x] API: `GET /progress/topics` (estimated vs actual), `GET /reports/weekly?from=` (subject balance) + tests
-  - [ ] UI
-- [ ] Pomodoro (UC09 / FT_9) — client only, no API needed
+  - [x] UI: Insights → Analytics tab
+- [x] Pomodoro (UC09 / FT_9) — client only, no API needed
 - [ ] Focus Audio — stretch (FT_20) — client only
 
 ### Cycle 2 — Peer accountability
 
-- [ ] Send / Respond / Remove friend (UC14–UC16 / FT_14–FT_16)
+- [x] Send / Respond / Remove friend (UC14–UC16 / FT_14–FT_16)
   - [x] API: `GET /friends/search`, `GET /friends`, `POST /friends/requests`, `PATCH /friends/requests/:id`, `DELETE /friends/:id` + two-user tests (D33)
-  - [ ] UI
-- [ ] Friends' feed + reactions (UC17 / FT_17)
+  - [x] UI: Socials page (search, requests, friend list)
+- [x] Friends' feed + reactions (UC17 / FT_17)
   - [x] API: `GET /feed`, `PUT` / `DELETE /feed/:sessionId/reaction` + privacy tests (D31)
-  - [ ] UI
-- [ ] Share toggle (FT_19), ~~proof photo via Supabase Storage (FT_18)~~ cut for the deadline (D34)
+  - [x] UI: Socials feed with Spark · Clap · Heart reactions
+- [x] Share toggle (FT_19), ~~proof photo via Supabase Storage (FT_18)~~ cut for the deadline (D34)
 
 ### Cycle 3 — Reports
 
-- [ ] Weekly report, ~~estimation trend~~, export (UC13 / FT_13)
+- [x] Weekly report, ~~estimation trend~~, export (UC13 / FT_13)
   - [x] API: weekly report (`GET /reports/weekly`); export is client-side from `GET /sessions` (D34)
-  - [ ] UI
+  - [x] UI: Insights → Reports tab + CSV export
+- [x] Demo data: `npm run seed` (D40)
 - [ ] Fixes from user acceptance testing with Yvonne
 
 ---
@@ -228,6 +229,11 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 | D33 | 2026-12-01 | One `friendships` row per pair (unique on `least`/`greatest`). Only the addressee of a pending request can accept or decline; either side can delete. Declining deletes the row | The DB blocks duplicates in both directions (same idea as D17). Known limit: a declined person can ask again; blocking that needs a `declined` status |
 | D34 | 2026-12-01 | Cut for the deadline: proof photo (SID_22) and estimation trend (SID_27). Export (SID_28) is built in the browser from `GET /sessions` | Storage uploads are a time sink. Export needs no new endpoint because the client already has every session |
 | D35 | 2026-12-01 | `app.ts` ends with a JSON error handler: broken JSON → 422 `{ message }`, anything else → 500 JSON | Express's default error page is HTML and shows the stack trace with file paths outside production |
+| D36 | 2026-12-02 | Client screens (Today, Topics, Insights, Socials, Profile) written by Claude agents against a UI contract and the "App screens" section of `design/explorations/01-ember-evolved.html`, then checked by four reviewer agents (accessibility, UX, brand, GS storyboards). Shared look lives in `components/ui/classes.ts` + `EmptyState` | Same reason as D29. Shared classes keep five screens written in parallel identical. The reviewers caught contrast fails, `window.confirm`, a fake modal, bold/fill icons and a flame outside the streak badge. Explained in `docs/CLIENT-WALKTHROUGH.md` |
+| D37 | 2026-12-02 | Logged-in pages sit under one layout route (`RequireAuth` → `AppLayout` → page) with a 5-tab bar. A running timer is saved in localStorage as its **start time**, not a counter; a "Session running" bar shows on every tab. A stopwatch older than 4 h asks "Were you studying the whole time?" before saving | The tab bar is written once. Elapsed = now − start, so the timer survives reloads, tab switches and a sleeping phone. The 4 h check stops a forgotten timer from logging a 9-hour night |
+| D38 | 2026-12-02 | One estimate rule for the whole app (`estimateStatus` in `components/topics/TopicProgress.tsx`): Not started · On target (within ±10%, at least ±5 min) · Over by X · In progress | Topics and Insights showed different labels for the same numbers. One function means one answer |
+| D39 | 2026-12-02 | Month calendar moved to Profile (GS_6); Insights is three tabs: Analytics · History · Reports (GS_4). Flame icon only on Today's streak badge | Matches the storyboards. The flame rule is D13 |
+| D40 | 2026-12-02 | `npm run seed` fills the two test accounts with demo data (5 subjects, 14 topics, ~5 weeks of sessions, a plan, a friendship, reactions). It runs in one transaction on one `PoolClient`, deletes only what it creates, and dates are relative to today. Test files no longer delete all of the test user's subjects; `npm test` skips `dist/` | Every screen needs data to demo and test by hand, and the submission asks for test data + sample logins. `BEGIN`/`COMMIT` only work on one connection (`pool.query` may pick another). Relative dates keep the streak alive whenever it runs. Old compiled tests in `dist/` showed as 10 fake failures |
 
 ---
 
@@ -410,6 +416,13 @@ Legend: `[ ]` todo · `[x]` done · `(UC / FT)` = RTM link
 - **Learned:** `useEffect(fn, [])` runs once; putting the state the effect sets (`[subjects]`) in the dependency list makes an endless loop that hammers the server. My `subjects` state is a **copy** of the server's data: after a PATCH the database changes but the screen doesn't until I call `setSubjects`, so the response row is swapped in with `.map(s => s.id === updated.id ? updated : s)`. Spread makes a **new** array (`[data.subject, ...subjects]`); React skips re-rendering if it's the same array. Derive lists with `.filter()` instead of keeping a second state. An input with `value` but no `onChange` is locked. A button inside a form submits it unless it's `type="button"`. React can't render a plain object (`<p>{object}</p>` crashes). `any` from `apiFetch` turns off type checking for that value. Template strings (`` `/subjects/${id}` ``). `<details>`/`<summary>` open and close with no state; `sr-only` hides a label but keeps it for screen readers; `min-w-0` + `truncate` stop long names from pushing buttons off-screen. From the new APIs: the server's `pg` account skips RLS, so `WHERE user_id = $1` is the only lock. Gaps and islands (date minus row number groups consecutive days). LEFT JOIN keeps rows with no match, and a filter on the right table belongs in `ON`, not `WHERE`. CTEs (`WITH`), `ON CONFLICT ... DO UPDATE` (upsert), `FILTER (WHERE ...)`, `HAVING`, `CASE`, escaping `%` and `_` in `ILIKE`. Express knows an error handler by its 4 parameters.
 - **Stuck on:** The `[subjects]` dependency loop (twice; the endless re-fetch even hid a missing `replaceSubject`, because reloading made Archive look like it worked). `"/subject"` instead of `"/subjects"`. `setSubjects([data.subject[0]], ...data.subject)`. An empty `${}` that stopped the page from compiling. An auto-import adding an unused `Plus`. Starting at all after a doomscrolling dopamine crash: the 2-minute first step (open `/subjects`, click Archive, reload) got me going. Being overwhelmed by the full rename + archive skeleton at once: splitting it into Archive first, then Rename, worked better.
 - **Next:** Review the new modules with `docs/API-WALKTHROUGH.md`, then commit them (one commit per module). Set `NODE_ENV=production` on Render. Client screens in order: Topics page → log a session (timer, manual, share) → history + streak + calendar → friends + feed → weekly report + CSV export. Then the test specification (B.4), sample data and login credentials for the submission checklist, and the demo video. Still open: set `engines.node` to `>=22` in `server/package.json`.
+
+### Day 16 — Tue–Wed, 2026-12-01 to 2026-12-02
+
+- **Did:** Committed the API modules (one commit each) and set `engines.node` to `>=22`. Fixed the Render build: `NODE_ENV=production` makes `npm install` skip devDependencies, so the build command now uses `npm install --include=dev` (TypeScript lives there). **Built every client screen (D36):** a shared `AppLayout` with a 5-tab bar (D37); Today (streak badge, week strip, today's plan, stopwatch and pomodoro in a focus view, manual entry); the topics page per subject; Insights with Analytics · History · Reports tabs and CSV export; Socials (search, requests, friends, feed, reactions); Profile (streak cards, month calendar, log out). Four reviewer agents checked them against WCAG, UX principles, the Ember Evolved brand and the GS storyboards; every finding was fixed. Wrote `docs/CLIENT-WALKTHROUGH.md`. Wrote a seed script (`npm run seed`, D40) so every screen has data: "Sam Reyes" has a 6-day streak (longest 9), 4 active subjects + 1 archived, topics that are over, on target and not started, and a plan for today; "Mika Santos" is Sam's friend, and both have shared sessions with reactions. Client `tsc`, `eslint` and `build` pass; **170 server tests pass** with the seed in place.
+- **Learned:** A layout route renders the shared frame once and puts the page in `<Outlet />`. Save a timer's **start time**, not the seconds so far, and work out elapsed time on each tick: it survives reloads and sleep. `useSyncExternalStore` lets React read something outside React (localStorage) and re-render when it changes. A native `<dialog>` with `showModal()` gives a real modal (focus trap, Escape) for free. React 19 hoists `<title>` into the head. `aria-disabled` instead of `disabled` keeps focus on a button you just clicked. A transaction (`BEGIN` … `COMMIT` / `ROLLBACK`) needs every query on the same connection, so take one client from the pool with `pool.connect()` and `release()` it in `finally`. A test's cleanup must delete only what that test created: `subjects.test.ts` deleted **all** the test user's subjects and wiped the seed. Vitest also runs test files it finds in `dist/`, so a stale build can fail a run whose source tests all pass.
+- **Stuck on:** Render failing to build because `tsc` wasn't installed. commitlint rejecting body lines over 100 characters. 10 "failed" test files that turned out to be old copies in `dist/`. The seed's first version calling `pool.query("BEGIN")`, which isn't a real transaction.
+- **Next:** Log in with the seeded test accounts and click through every screen on a phone size and a laptop size. Commit the client work, the seed and the test fixes. Re-run `npm run seed` after every `npm test` (the friends tests reset the friendship). Decide on the flame in the landing page's sample reactions (D13). Then the test specification (B.4), sample logins in the submission, deploy and the demo video.
 
 <!-- Copy the block below for each new day -->
 <!--
