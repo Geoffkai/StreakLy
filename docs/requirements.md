@@ -284,7 +284,7 @@ All design diagrams are marked **Completed** in PR5.
 
 ## Project Status
 
-As of **PR5 (2026-11-06)**:
+As of **2026-12-02**:
 
 | Phase | Status |
 |---|---|
@@ -293,8 +293,8 @@ As of **PR5 (2026-11-06)**:
 | GUI storyboards | ✅ Completed |
 | Design models (UCD, SD, CD) | ✅ Completed |
 | Package diagram + schema | ✅ Completed |
-| Implementation (all features) | 🔄 Ongoing |
-| Test specification | ⬜ Not started |
+| Implementation (all features) | ✅ Done (all 28 stories) |
+| Test specification | 🔄 Drafted (`docs/submission/TEST-SPECIFICATION.md`: 225 cases; 214 automated pass, 11 manual not run yet) |
 | Demo videos | ⬜ Not started |
 
 ---
@@ -321,11 +321,11 @@ Things to fix in the spreadsheet so this README and the RTM stay in sync:
 
 From Part II of the RTM:
 
-- [ ] **(A)** Zipped database with pre-migrated test datasets
+- [ ] **(A)** Zipped database with pre-migrated test datasets (draft notes: `docs/submission/TEST-DATASETS.md`, section 9)
 - [ ] **(B)** Zipped source code + deployment URL
-- [ ] **(C)** Login credentials for sample users (must cover all test cases)
-- [ ] **(D)** Worksheet listing the pre-migrated test datasets
-- [ ] **(E)** Worksheet of Data Management and related protocols
+- [ ] **(C)** Login credentials for sample users (must cover all test cases) (draft: `docs/submission/SAMPLE-LOGINS.md`)
+- [ ] **(D)** Worksheet listing the pre-migrated test datasets (draft: `docs/submission/TEST-DATASETS.md`)
+- [ ] **(E)** Worksheet of Data Management and related protocols (draft: `docs/submission/DATA-MANAGEMENT.md`)
 
 ---
 
