@@ -13,6 +13,7 @@ export type Post = {
   local_date: string;
   reactions: Record<ReactionType, number>;
   my_reaction: ReactionType | null;
+  proof_image_path: string | null;
 };
 
 export type Reaction = {
@@ -36,7 +37,7 @@ export async function findFeed(userId: string): Promise<Post[]> {
   const result = await pool.query<Post>(
     `SELECT ss.id, ss.user_id, p.name AS user_name, t.name AS topic_name,
       s.name AS subject_name, ss.duration_seconds, ss.started_at,
-      ss.local_date::text AS local_date,
+      ss.local_date::text AS local_date, ss.proof_image_path,
       json_build_object(
         'fire', count(r.id) FILTER (WHERE r.type = 'fire'),
         'clap', count(r.id) FILTER (WHERE r.type = 'clap'),

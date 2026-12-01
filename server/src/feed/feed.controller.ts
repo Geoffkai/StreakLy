@@ -5,10 +5,12 @@ import {
   deleteReaction,
 } from "./feed.model";
 import { isInvalidId } from "../lib/dbErrors";
+import { withProofUrls } from "../lib/storage";
 
 export async function listFeed(_req: Request, res: Response) {
   try {
-    const posts = await findFeed(res.locals.userId);
+    // photos are signed only for rows the feed query already allowed (D31)
+    const posts = await withProofUrls(await findFeed(res.locals.userId));
     return res.status(200).json({ posts });
   } catch (err) {
     console.error(err);

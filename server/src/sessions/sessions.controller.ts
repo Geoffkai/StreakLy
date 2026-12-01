@@ -4,9 +4,29 @@ import {
   findSessions,
   updateSessionShared,
   deleteSession,
+  findSessionProof,
+  updateSessionProof,
 } from "./sessions.model";
+import { randomUUID } from "node:crypto";
 import { parseTimeStamp, parseLocalDate } from "../lib/validation";
 import { isInvalidId } from "../lib/dbErrors";
+import {
+  createProofUpload,
+  proofExists,
+  removeProofs,
+  removeProofFolder,
+  listProofs,
+  withProofUrls,
+} from "../lib/storage";
+
+// a Map, so a content_type like "toString" can't match an inherited key
+const PROOF_EXTENSIONS = new Map([
+  ["image/jpeg", "jpg"],
+  ["image/png", "png"],
+  ["image/webp", "webp"],
+]);
+const PROOF_FILE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
 
 export async function addSession(req: Request, res: Response) {
   try {
@@ -43,7 +63,8 @@ export async function addSession(req: Request, res: Response) {
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(201).json({ session });
+    const [withUrl] = await withProofUrls([session]);
+    return res.status(201).json({ session: withUrl });
   } catch (error) {
     if (isInvalidId(error)) {
       return res.status(404).json({ message: "No match found" });
@@ -79,7 +100,7 @@ export async function listSessions(req: Request, res: Response) {
       to: toDate,
     });
 
-    return res.status(200).json({ sessions });
+    return res.status(200).json({ sessions: await withProofUrls(sessions) });
   } catch (error) {
     if (isInvalidId(error)) {
       return res.status(404).json({ message: "No match found" });
@@ -112,7 +133,8 @@ export async function setSessionShared(
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(200).json({ session });
+    const [withUrl] = await withProofUrls([session]);
+    return res.status(200).json({ session: withUrl });
   } catch (error) {
     if (isInvalidId(error)) {
       return res.status(404).json({ message: "No match found" });
@@ -135,7 +157,141 @@ export async function removeSession(
     if (!deleted) {
       return res.status(404).json({ message: "No match found" });
     }
+
+    await removeProofFolder(`${res.locals.userId}/${deleted.id}`);
     //204 = done, nothing to send back, so no .json()
+    return res.status(204).end();
+  } catch (error) {
+    if (isInvalidId(error)) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    console.error(error);
+    return res
+      .status(500)
+      .json({ ok: false, message: "Internal Server Error" });
+  }
+}
+
+export async function startProofUpload(
+  req: Request<{ id: string }>,
+  res: Response,
+) {
+  try {
+    const userId = res.locals.userId;
+    const sessionId = req.params.id;
+    const extension = PROOF_EXTENSIONS.get(req.body?.content_type);
+
+    if (!extension) {
+      return res.status(422).json({
+        message: "content_type must be image/jpeg, image/png or image/webp",
+      });
+    }
+
+    const session = await findSessionProof(sessionId, userId);
+
+    if (!session) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    // a successful PUT leaves one object, so 3+ means slots asked for and never used
+    const folder = `${userId}/${session.id}`;
+    if ((await listProofs(folder)).length >= 3) {
+      return res.status(429).json({
+        message: "Too many photo uploads for this session. Try again later.",
+      });
+    }
+
+    // a new name per upload, so a replaced photo never collides with the old one
+    const upload = await createProofUpload(
+      `${folder}/${randomUUID()}.${extension}`,
+    );
+
+    return res.status(201).json({ upload });
+  } catch (error) {
+    if (isInvalidId(error)) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    console.error(error);
+    return res
+      .status(500)
+      .json({ ok: false, message: "Internal Server Error" });
+  }
+}
+
+export async function setSessionProof(
+  req: Request<{ id: string }>,
+  res: Response,
+) {
+  try {
+    const userId = res.locals.userId;
+    const sessionId = req.params.id;
+    const path: unknown = req.body?.path;
+
+    if (typeof path !== "string") {
+      return res.status(422).json({ message: "Invalid photo path" });
+    }
+
+    const current = await findSessionProof(sessionId, userId);
+
+    if (!current) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    // only a file in the caller's folder for this session: blocks other users' photos and "../"
+    const folder = `${userId}/${current.id}`;
+    if (
+      !path.startsWith(`${folder}/`) ||
+      !PROOF_FILE.test(path.slice(folder.length + 1))
+    ) {
+      return res.status(422).json({ message: "Invalid photo path" });
+    }
+
+    if (!(await proofExists(path))) {
+      return res.status(422).json({ message: "Upload the photo first" });
+    }
+
+    const session = await updateSessionProof(path, current.id, userId);
+
+    if (!session) {
+      await removeProofs([path]);
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    // re-read so a racing PUT's winner is the one kept
+    const latest = await findSessionProof(current.id, userId);
+    await removeProofFolder(folder, latest?.proof_image_path ?? null);
+
+    const [withUrl] = await withProofUrls([session]);
+    return res.status(200).json({ session: withUrl });
+  } catch (error) {
+    if (isInvalidId(error)) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    console.error(error);
+    return res
+      .status(500)
+      .json({ ok: false, message: "Internal Server Error" });
+  }
+}
+
+export async function removeSessionProof(
+  req: Request<{ id: string }>,
+  res: Response,
+) {
+  try {
+    const userId = res.locals.userId;
+    const current = await findSessionProof(req.params.id, userId);
+
+    if (!current) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    await updateSessionProof(null, current.id, userId);
+    await removeProofFolder(`${userId}/${current.id}`);
+
     return res.status(204).end();
   } catch (error) {
     if (isInvalidId(error)) {

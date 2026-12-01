@@ -8,6 +8,7 @@ export type Session = {
   duration_seconds: number;
   local_date: string;
   is_shared: boolean;
+  proof_image_path: string | null;
 };
 
 // history rows also carry names, so the UI doesn't need extra requests
@@ -21,7 +22,7 @@ export type SessionWithNames = Session & {
 // day before (tested: "2026-11-26" came back as "2026-11-25T16:00:00.000Z").
 // ::text keeps it as "2026-11-26".
 const COLUMNS = `ss.id, ss.topic_id, ss.started_at, ss.ended_at, ss.duration_seconds,
-ss.local_date::text AS local_date, ss.is_shared`;
+ss.local_date::text AS local_date, ss.is_shared, ss.proof_image_path`;
 
 //6 values is too many to pass in order without mixing them up, so use one object
 export type NewSession = {
@@ -104,12 +105,12 @@ export async function updateSessionShared(
   return result.rows[0];
 }
 
-//true when a row was deleted; false when it doesn't exist or isn't this user's
+// undefined when it doesn't exist or isn't this user's
 export async function deleteSession(
   sessionId: string,
   userId: string,
-): Promise<boolean> {
-  const result = await pool.query(
+): Promise<{ id: string } | undefined> {
+  const result = await pool.query<{ id: string }>(
     `
     DELETE FROM study_sessions
     WHERE id = $1 AND user_id = $2
@@ -117,5 +118,36 @@ export async function deleteSession(
     [sessionId, userId],
   );
 
-  return result.rows[0] !== undefined;
+  return result.rows[0];
+}
+
+export async function findSessionProof(
+  sessionId: string,
+  userId: string,
+): Promise<{ id: string; proof_image_path: string | null } | undefined> {
+  // the stored id, not the url's spelling of it, names the photo folder
+  const result = await pool.query<{ id: string; proof_image_path: string | null }>(
+    `SELECT id, proof_image_path FROM study_sessions WHERE id = $1 AND user_id = $2`,
+    [sessionId, userId],
+  );
+
+  return result.rows[0];
+}
+
+// null clears the photo
+export async function updateSessionProof(
+  path: string | null,
+  sessionId: string,
+  userId: string,
+): Promise<Session | undefined> {
+  const result = await pool.query<Session>(
+    `
+    UPDATE study_sessions ss
+    SET proof_image_path = $1
+    WHERE ss.id = $2 AND ss.user_id = $3
+    RETURNING ${COLUMNS}`,
+    [path, sessionId, userId],
+  );
+
+  return result.rows[0];
 }

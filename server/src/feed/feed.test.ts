@@ -11,6 +11,7 @@ const POST_KEYS = [
   "id",
   "local_date",
   "my_reaction",
+  "proof_url",
   "reactions",
   "started_at",
   "subject_name",
