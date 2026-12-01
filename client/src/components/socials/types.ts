@@ -37,4 +37,5 @@ export type Post = {
   local_date: string;
   reactions: Record<ReactionType, number>;
   my_reaction: ReactionType | null;
+  proof_url: string | null; // signed link, good for an hour
 };

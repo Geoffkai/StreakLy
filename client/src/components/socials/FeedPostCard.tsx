@@ -42,6 +42,19 @@ export default function FeedPostCard({ post, onReact }: Props) {
           {formatDuration(post.duration_seconds)}
         </b>
       </p>
+      {post.proof_url && (
+        // signed links expire after an hour: hide a stale one instead of a broken icon (key remounts it for a new link)
+        <img
+          key={post.proof_url}
+          src={post.proof_url}
+          alt={`Proof photo for ${post.topic_name}`}
+          loading="lazy"
+          onError={(e) => {
+            e.currentTarget.hidden = true;
+          }}
+          className="mb-2.5 aspect-16/10 w-full rounded-[14px] border border-line bg-paper object-cover"
+        />
+      )}
       <ReactionBar post={post} onReact={onReact} />
     </li>
   );

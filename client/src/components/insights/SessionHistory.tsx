@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
-import { DownloadSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { CameraIcon, DownloadSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { apiFetch } from "../../lib/api";
 import { formatDuration } from "../../lib/dates";
 import { ALERT, BTN_QUIET, HEADING, ICON_BTN, INPUT } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
+import ProofButton from "../proof/ProofButton";
 import LoadError from "./LoadError";
 import { fromLocalDate, shortDate } from "./weekDates";
 import { downloadSessionsCsv } from "./exportCsv";
@@ -23,6 +24,7 @@ type Session = {
   topic_name: string;
   subject_id: string;
   subject_name: string;
+  proof_url: string | null;
 };
 
 const LABEL = "mb-1 block text-[13px] font-bold text-ink-2";
@@ -40,6 +42,8 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" to re-run the loads
   const [confirmingId, setConfirmingId] = useState<string | null>(null); // session waiting for "Delete?" confirm
   const [status, setStatus] = useState("");
+  const [removingPhotoId, setRemovingPhotoId] = useState<string | null>(null); // waiting for "Remove photo?" confirm
+  const [photoError, setPhotoError] = useState<{ id: string; message: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -125,6 +129,34 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
     // render the trash button again first, then give it focus back
     flushSync(() => setConfirmingId(null));
     document.getElementById(`delete-${id}`)?.focus();
+  }
+
+  function setProofUrl(id: string, proofUrl: string | null) {
+    setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, proof_url: proofUrl } : s)));
+  }
+
+  async function removePhoto(session: Session) {
+    setPhotoError(null);
+    try {
+      await apiFetch(`/sessions/${session.id}/proof`, { method: "DELETE" });
+      // the Remove button goes away, so hand focus to the row's "Add photo" button
+      flushSync(() => {
+        setProofUrl(session.id, null);
+        setRemovingPhotoId(null);
+      });
+      setStatus(`Removed the photo from the ${session.topic_name} session.`);
+      document.getElementById(`photo-${session.id}`)?.focus();
+    } catch (error) {
+      setPhotoError({
+        id: session.id,
+        message: error instanceof Error ? error.message : "Could not remove the photo",
+      });
+    }
+  }
+
+  function keepPhoto(id: string) {
+    flushSync(() => setRemovingPhotoId(null));
+    document.getElementById(`remove-photo-${id}`)?.focus();
   }
 
   function clearFilters() {
@@ -319,6 +351,73 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
                   Shared to feed
                   <span className="sr-only">: {name}</span>
                 </label>
+                <div className="flex flex-wrap items-center gap-2 pb-1">
+                  {s.proof_url && (
+                    // signed links expire after an hour: hide a stale one instead of a broken icon (key remounts it for a new link)
+                    <img
+                      key={s.proof_url}
+                      src={s.proof_url}
+                      alt={`Proof photo for ${s.topic_name}`}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.hidden = true;
+                      }}
+                      className="size-14 shrink-0 rounded-xl border border-line object-cover"
+                    />
+                  )}
+                  <ProofButton
+                    sessionId={s.id}
+                    id={`photo-${s.id}`}
+                    label={`${s.proof_url ? "Replace photo" : "Add photo"}: ${name}`}
+                    onUploaded={(url) => {
+                      setProofUrl(s.id, url);
+                      // a new photo makes the open "Remove photo?" confirm stale
+                      if (removingPhotoId === s.id) setRemovingPhotoId(null);
+                    }}
+                    onError={(message) => setPhotoError(message ? { id: s.id, message } : null)}
+                    className={`${BTN_QUIET} px-3.5 text-sm`}
+                  >
+                    <CameraIcon aria-hidden className="size-5" />
+                    {s.proof_url ? "Replace photo" : "Add photo"}
+                  </ProofButton>
+                  {s.proof_url &&
+                    (removingPhotoId === s.id ? (
+                      <>
+                        <button
+                          type="button"
+                          autoFocus
+                          aria-label={`Remove photo: ${name}`}
+                          onClick={() => removePhoto(s)}
+                          className="min-h-11 cursor-pointer rounded-xl bg-ember-deep px-3.5 text-sm font-bold text-sheet transition hover:bg-ember-ink active:scale-98"
+                        >
+                          Remove photo
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => keepPhoto(s.id)}
+                          className={`${BTN_QUIET} px-3.5 text-sm`}
+                        >
+                          Keep
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        id={`remove-photo-${s.id}`}
+                        aria-label={`Remove photo: ${name}`}
+                        onClick={() => setRemovingPhotoId(s.id)}
+                        className={`${BTN_QUIET} px-3.5 text-sm`}
+                      >
+                        <TrashIcon aria-hidden className="size-5" />
+                        Remove
+                      </button>
+                    ))}
+                </div>
+                {photoError?.id === s.id && (
+                  <p role="alert" className={`mb-1.5 ${ALERT}`}>
+                    {photoError.message}
+                  </p>
+                )}
               </li>
             );
           })}

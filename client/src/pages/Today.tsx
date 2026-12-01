@@ -11,6 +11,7 @@ import PlanList from "../components/today/PlanList";
 import TopicSelect from "../components/today/TopicSelect";
 import ManualEntry from "../components/today/ManualEntry";
 import FocusView, { type FocusMode } from "../components/today/FocusView";
+import ProofStep from "../components/today/ProofStep";
 import {
   addDays,
   fromLocalDate,
@@ -43,6 +44,7 @@ export default function Today() {
   const [chosenTopicId, setChosenTopicId] = useState("");
   const [changing, setChanging] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+  const [savedSession, setSavedSession] = useState<Session | null>(null); // offered a proof photo
   // a stopwatch or pomodoro left running (refresh, other tab) comes back with the page
   const [focus, setFocus] = useState<{ topicId: string; mode: FocusMode } | null>(() => {
     const timer = readRunningTimer();
@@ -122,6 +124,7 @@ export default function Today() {
     const name = topics.find((t) => t.topic_id === session.topic_id)?.topic_name ?? "your topic";
     const logged = `Logged: ${formatDuration(session.duration_seconds)} on ${name}.${session.local_date === today ? " Today counts." : ""}`;
     setToast(logged);
+    setSavedSession(session);
     // the streak and week strip are worked out by the server, so ask again
     try {
       const [streakData, calendarData] = await Promise.all([
@@ -161,6 +164,7 @@ export default function Today() {
     }
     saveRunningTimer({ topicId, startedAt: new Date().toISOString() });
     setToast("");
+    setSavedSession(null); // the proof step belongs to the last session, not the new one
     setFocusNotice("");
     setFocus({ topicId, mode: "timer" });
     setMinimised(false);
@@ -169,6 +173,7 @@ export default function Today() {
   function openPomodoro() {
     if (!focus) {
       setToast("");
+      setSavedSession(null);
       setFocusNotice("");
       setFocus({ topicId: nextTopicId, mode: "pomodoro" });
     }
@@ -217,6 +222,18 @@ export default function Today() {
           </p>
         )}
       </div>
+
+      {savedSession && (
+        <ProofStep
+          key={savedSession.id}
+          sessionId={savedSession.id}
+          topicName={topics.find((t) => t.topic_id === savedSession.topic_id)?.topic_name ?? "your topic"}
+          onClose={() => {
+            setSavedSession(null);
+            startRef.current?.focus(); // the step took focus with it
+          }}
+        />
+      )}
 
       {loading ? (
         <p className="text-[15px] font-medium text-ink-2">Loading…</p>
