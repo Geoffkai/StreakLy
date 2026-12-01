@@ -1,35 +1,378 @@
-import { supabase } from "../lib/supabase";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
+import { CheckCircleIcon, PlayIcon, PlusIcon, TimerIcon } from "@phosphor-icons/react";
+import { apiFetch } from "../lib/api";
+import { formatDuration, localToday } from "../lib/dates";
+import { ALERT, BTN_PRIMARY, BTN_QUIET, HEADING } from "../components/ui/classes";
+import EmptyState from "../components/ui/EmptyState";
+import StreakBadge from "../components/today/StreakBadge";
+import WeekStrip from "../components/today/WeekStrip";
+import PlanList from "../components/today/PlanList";
+import TopicSelect from "../components/today/TopicSelect";
+import ManualEntry from "../components/today/ManualEntry";
+import FocusView, { type FocusMode } from "../components/today/FocusView";
+import {
+  addDays,
+  fromLocalDate,
+  isDone,
+  isOvernight,
+  readPomodoro,
+  readRunningTimer,
+  saveRunningTimer,
+  type CalendarDay,
+  type NewSession,
+  type PlanItem,
+  type Session,
+  type Streak,
+  type Topic,
+} from "../components/today/shared";
 
 export default function Today() {
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+  const today = localToday();
+  const location = useLocation();
+  const openTimerAsked = (location.state as { openTimer?: boolean } | null)?.openTimer === true;
+  const [streak, setStreak] = useState<Streak>({ current: 0, longest: 0, studied_today: false });
+  const [days, setDays] = useState<CalendarDay[]>([]);
+  const [plan, setPlan] = useState<PlanItem[]>([]);
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [todaySessions, setTodaySessions] = useState<Session[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [toast, setToast] = useState("");
+  const [chosenTopicId, setChosenTopicId] = useState("");
+  const [changing, setChanging] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  // a stopwatch or pomodoro left running (refresh, other tab) comes back with the page
+  const [focus, setFocus] = useState<{ topicId: string; mode: FocusMode } | null>(() => {
+    const timer = readRunningTimer();
+    if (timer) return { topicId: timer.topicId, mode: "timer" };
+    const pomodoro = readPomodoro();
+    return pomodoro ? { topicId: pomodoro.topicId, mode: "pomodoro" } : null;
+  });
+  // it stays minimised (the running-session bar opens it) unless the bar asked, or it ran overnight
+  const [minimised, setMinimised] = useState(() => {
+    const timer = readRunningTimer();
+    return !openTimerAsked && !(timer && isOvernight(timer.startedAt));
+  });
+  const [focusNotice, setFocusNotice] = useState("");
+  const [seenLocationKey, setSeenLocationKey] = useState(location.key);
+  const startRef = useRef<HTMLButtonElement>(null);
+  const manualButtonRef = useRef<HTMLButtonElement>(null);
 
-  async function handleLogout() {
-    setMessage("");
-    setLoading(true);
-    try {
-      const { error } = await supabase.auth.signOut();
+  // the running-session bar was tapped while already on Today: open the timer
+  if (location.key !== seenLocationKey) {
+    setSeenLocationKey(location.key);
+    if (openTimerAsked) setMinimised(false);
+  }
 
-      if (error) {
-        console.error("Error logging out:", error);
-        setMessage(error.message);
+  useEffect(() => {
+    async function load() {
+      try {
+        const [streakData, calendarData, planData, topicData, sessionData] = await Promise.all([
+          apiFetch(`/progress/streak?today=${today}`),
+          apiFetch(`/progress/calendar?from=${addDays(today, -6)}&to=${today}`),
+          apiFetch(`/plans/${today}`),
+          apiFetch("/progress/topics"),
+          apiFetch(`/sessions?from=${today}&to=${today}`),
+        ]);
+        setStreak(streakData.streak);
+        setDays(calendarData.days);
+        setPlan(planData.plan.items);
+        setTopics(topicData.topics);
+        setTodaySessions(sessionData.sessions);
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "Could not load today");
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      console.error(err);
-      setMessage("Something went wrong");
-    } finally {
-      setLoading(false);
+    }
+    load();
+  }, [today, reloadKey]);
+
+  function retryLoad() {
+    setError("");
+    setLoading(true);
+    setReloadKey(reloadKey + 1);
+  }
+
+  function studiedToday(topicId: string) {
+    return todaySessions
+      .filter((s) => s.topic_id === topicId)
+      .reduce((sum, s) => sum + s.duration_seconds, 0);
+  }
+
+  // next up: the first plan item not done yet; once the plan is done, the first topic outside it
+  const nextPlanned = plan.find((i) => !isDone(studiedToday(i.topic_id), i.estimated_hours * 3600));
+  const planDone = plan.length > 0 && !nextPlanned;
+  const unplanned = topics.find((t) => !plan.some((i) => i.topic_id === t.topic_id));
+  const suggestedId = planDone ? unplanned?.topic_id : nextPlanned?.topic_id;
+  const nextTopicId = chosenTopicId || suggestedId || topics[0]?.topic_id || "";
+  const nextTopic = topics.find((t) => t.topic_id === nextTopicId);
+  const showPlanDone = planDone && !chosenTopicId && !unplanned;
+  const paused = streak.current === 0 && streak.longest > 0;
+
+  async function saveSession(body: NewSession) {
+    const data = await apiFetch("/sessions", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    const session: Session = data.session;
+    if (session.local_date === today) setTodaySessions((prev) => [...prev, session]);
+    const name = topics.find((t) => t.topic_id === session.topic_id)?.topic_name ?? "your topic";
+    const logged = `Logged: ${formatDuration(session.duration_seconds)} on ${name}.${session.local_date === today ? " Today counts." : ""}`;
+    setToast(logged);
+    // the streak and week strip are worked out by the server, so ask again
+    try {
+      const [streakData, calendarData] = await Promise.all([
+        apiFetch(`/progress/streak?today=${today}`),
+        apiFetch(`/progress/calendar?from=${addDays(today, -6)}&to=${today}`),
+      ]);
+      setStreak(streakData.streak);
+      setDays(calendarData.days);
+    } catch {
+      // the session is saved; only the streak display is behind
+      setToast(`${logged} Your streak updates when you reload.`);
     }
   }
 
+  async function addPlanItem(topicId: string) {
+    const data = await apiFetch(`/plans/${today}/items`, {
+      method: "POST",
+      body: JSON.stringify({ topic_id: topicId }),
+    });
+    setPlan([...plan, data.item]);
+  }
+
+  async function removePlanItem(topicId: string) {
+    await apiFetch(`/plans/${today}/items/${topicId}`, { method: "DELETE" });
+    setPlan(plan.filter((i) => i.topic_id !== topicId));
+  }
+
+  // one tap from Today starts the clock; only one session runs at a time
+  function startTimer(topicId: string) {
+    if (focus) {
+      if (topicId !== focus.topicId) {
+        const running = topics.find((t) => t.topic_id === focus.topicId)?.topic_name ?? "the running session";
+        setFocusNotice(`Stop or discard ${running} first.`);
+      }
+      setMinimised(false);
+      return;
+    }
+    saveRunningTimer({ topicId, startedAt: new Date().toISOString() });
+    setToast("");
+    setFocusNotice("");
+    setFocus({ topicId, mode: "timer" });
+    setMinimised(false);
+  }
+
+  function openPomodoro() {
+    if (!focus) {
+      setToast("");
+      setFocusNotice("");
+      setFocus({ topicId: nextTopicId, mode: "pomodoro" });
+    }
+    setMinimised(false);
+  }
+
+  function minimiseFocus() {
+    setMinimised(true);
+    setFocusNotice("");
+  }
+
+  function closeFocus() {
+    setFocus(null);
+    setMinimised(false);
+    setFocusNotice("");
+  }
+
+  function closeManual() {
+    setManualOpen(false);
+    manualButtonRef.current?.focus(); // the form took focus with it
+  }
+
+  const title = fromLocalDate(today).toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
+
   return (
-    <main>
-      <h1>Today</h1>
-      <button type="button" onClick={handleLogout} disabled={loading}>
-        {loading ? "Logging Out" : "Log Out"}
-      </button>
-      {message && <p>{message}</p>}
+    <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+      <title>Today · StreakLy</title>
+      <header className="flex items-center justify-between gap-3 pt-1.5 pb-4.5">
+        <h1 className={`${HEADING} text-[30px] leading-tight`}>
+          <span className="sr-only">Today, </span>
+          {title}
+        </h1>
+        {!loading && !error && <StreakBadge streak={streak} />}
+      </header>
+
+      {/* always mounted, so screen readers hear "Logged…" and "Break over" even when the timer is minimised */}
+      <div role="status">
+        {toast && (
+          <p className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-sheet px-3.5 py-3 text-sm font-semibold">
+            <CheckCircleIcon aria-hidden className="size-5 shrink-0 text-sage" />
+            {toast}
+          </p>
+        )}
+      </div>
+
+      {loading ? (
+        <p className="text-[15px] font-medium text-ink-2">Loading…</p>
+      ) : error ? (
+        <div className="flex flex-col items-start gap-3">
+          <p role="alert" className={`w-full ${ALERT}`}>
+            {error}
+          </p>
+          <button type="button" onClick={retryLoad} className={BTN_QUIET}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <>
+          <WeekStrip today={today} days={days} streak={streak} />
+
+          {topics.length === 0 ? (
+            <EmptyState
+              title="No topics yet"
+              action={
+                <Link to="/subjects" className={BTN_PRIMARY}>
+                  Go to Subjects
+                </Link>
+              }
+            >
+              Add a subject and its topics first, then plan and time your study here.
+            </EmptyState>
+          ) : (
+            <>
+              <section
+                aria-labelledby="next-heading"
+                className="flex flex-col gap-3 rounded-[20px] border border-line bg-sheet p-4.5"
+              >
+                {paused ? (
+                  <>
+                    <h2 id="next-heading" className={`${HEADING} text-[28px] leading-tight`}>
+                      Streak paused
+                    </h2>
+                    <p className="text-[15.5px] text-ink-2">
+                      Your past days still count, and they stay lit on your calendar. One session
+                      today, even 20 minutes, starts a new streak.
+                    </p>
+                  </>
+                ) : (
+                  <h2 id="next-heading" className={`${HEADING} text-2xl leading-tight break-words`}>
+                    {showPlanDone ? "Plan done. Today counts." : `Next up: ${nextTopic?.topic_name}`}
+                  </h2>
+                )}
+
+                {/* the topic picker stays out of the way until asked for: Change → pick → Start (NFR_2) */}
+                <div className="-mt-1.5 flex items-center justify-between gap-2">
+                  <p className="min-w-0 text-sm font-medium break-words text-ink-3">
+                    {paused || showPlanDone ? `${nextTopic?.topic_name} · ` : ""}
+                    {nextTopic?.subject_name} · Est {formatDuration((nextTopic?.estimated_hours ?? 0) * 3600)}
+                  </p>
+                  <button
+                    type="button"
+                    aria-expanded={changing}
+                    aria-controls="next-topic-picker"
+                    onClick={() => setChanging(!changing)}
+                    className="min-h-11 shrink-0 cursor-pointer rounded-lg px-1 text-sm font-bold text-ember-ink hover:underline"
+                  >
+                    {changing ? "Done" : "Change topic"}
+                  </button>
+                </div>
+                <div id="next-topic-picker">
+                  {changing && (
+                    <TopicSelect
+                      id="next-topic"
+                      label="Topic to study"
+                      topics={topics}
+                      value={nextTopicId}
+                      onChange={setChosenTopicId}
+                      hideLabel
+                      autoFocus
+                    />
+                  )}
+                </div>
+
+                <button
+                  ref={startRef}
+                  type="button"
+                  onClick={() => startTimer(nextTopicId)}
+                  className={`${BTN_PRIMARY} w-full py-3 text-center`}
+                >
+                  <PlayIcon aria-hidden className="size-5 shrink-0" />
+                  <span className="min-w-0 break-words">
+                    {paused || showPlanDone ? "Start a session" : `Start next: ${nextTopic?.topic_name}`}
+                  </span>
+                </button>
+                <div className="mt-0.5 grid grid-cols-[1fr_1.25fr] gap-2">
+                  <button
+                    type="button"
+                    onClick={openPomodoro}
+                    className={`${BTN_QUIET} px-2.5 text-sm whitespace-nowrap`}
+                  >
+                    <TimerIcon aria-hidden className="size-5" />
+                    Pomodoro
+                  </button>
+                  <button
+                    ref={manualButtonRef}
+                    type="button"
+                    aria-expanded={manualOpen}
+                    onClick={() => setManualOpen(!manualOpen)}
+                    className={`${BTN_QUIET} px-2.5 text-sm whitespace-nowrap`}
+                  >
+                    <PlusIcon aria-hidden className="size-5" />
+                    Log past session
+                  </button>
+                </div>
+              </section>
+
+              {manualOpen && (
+                <ManualEntry
+                  topics={topics}
+                  defaultTopicId={nextTopicId}
+                  today={today}
+                  onSave={saveSession}
+                  onClose={closeManual}
+                />
+              )}
+
+              {paused && (
+                <p className="mt-4.5 text-center text-[13px] font-medium text-ink-3">
+                  Your longest streak is still {streak.longest}{" "}
+                  {streak.longest === 1 ? "day" : "days"}.
+                </p>
+              )}
+
+              <PlanList
+                items={plan}
+                topics={topics}
+                studiedToday={studiedToday}
+                onAdd={addPlanItem}
+                onRemove={removePlanItem}
+                onStart={startTimer}
+              />
+            </>
+          )}
+
+          {focus && (
+            <FocusView
+              topicId={focus.topicId}
+              topic={topics.find((t) => t.topic_id === focus.topicId)}
+              initialMode={focus.mode}
+              hidden={minimised}
+              notice={focusNotice}
+              fallbackFocus={startRef}
+              onSave={saveSession}
+              onNotice={setToast}
+              onMinimise={minimiseFocus}
+              onClose={closeFocus}
+            />
+          )}
+        </>
+      )}
     </main>
   );
 }
