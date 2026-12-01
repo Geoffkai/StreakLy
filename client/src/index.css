@@ -13,6 +13,7 @@
   --color-ember-ink: #a8360a;
   --color-ember-wash: #fdeadf;
   --color-indigo: #3d4fc4;
+  --color-sage: #2e7d5b; /* "on target" / done; 4.83:1 on sheet, so use it on sheet only */
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-ui: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
@@ -123,6 +124,8 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* keeps focused controls clear of the fixed bottom tab bar (WCAG 2.4.11) */
+    scroll-padding-bottom: 6rem;
   }
   @media (prefers-reduced-motion: reduce) {
     html {
