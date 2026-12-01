@@ -3,13 +3,16 @@ import { HEADING } from "../components/ui/classes";
 import ThisWeek from "../components/insights/ThisWeek";
 import WeeklyReport from "../components/insights/WeeklyReport";
 import EstimateList from "../components/insights/EstimateList";
+import EstimationTrend from "../components/insights/EstimationTrend";
 import SessionHistory from "../components/insights/SessionHistory";
 
 const TABS = ["Analytics", "History", "Reports"] as const;
 type Tab = (typeof TABS)[number];
+const REPORTS = ["Weekly summary", "Estimation trend"] as const;
 
 export default function Insights() {
   const [tab, setTab] = useState<Tab>("Analytics");
+  const [report, setReport] = useState<(typeof REPORTS)[number]>("Weekly summary");
   // bumped after a delete so the totals in the other tabs reload and match the history
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -87,7 +90,26 @@ export default function Insights() {
         hidden={tab !== "Reports"}
         className="mt-6"
       >
-        <WeeklyReport refreshKey={refreshKey} />
+        <div role="group" aria-label="Report" className="flex flex-wrap gap-2">
+          {REPORTS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={report === name}
+              onClick={() => setReport(name)}
+              className="min-h-11 cursor-pointer rounded-xl border border-line-2 bg-sheet px-3 text-sm font-bold text-ink transition hover:border-ink-2 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-sheet"
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        {/* both stay mounted so the chosen week and subject survive switching */}
+        <div hidden={report !== "Weekly summary"} className="mt-6">
+          <WeeklyReport refreshKey={refreshKey} />
+        </div>
+        <div hidden={report !== "Estimation trend"} className="mt-6">
+          <EstimationTrend refreshKey={refreshKey} />
+        </div>
       </div>
     </main>
   );
