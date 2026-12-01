@@ -1,13 +1,26 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { apiFetch } from "../lib/api";
 import {
   PlusIcon,
   PencilSimpleIcon,
   ArchiveIcon,
   CaretDownIcon,
+  CaretRightIcon,
 } from "@phosphor-icons/react";
+import EmptyState from "../components/ui/EmptyState";
+import {
+  ALERT,
+  BTN_PRIMARY,
+  BTN_QUIET,
+  HEADING,
+  ICON_BTN,
+  INPUT,
+  SHEET,
+} from "../components/ui/classes";
 
 type Subject = { id: string; name: string; is_archived: boolean };
+type TopicProgress = { subject_id: string };
 
 export default function Subjects() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -15,21 +28,44 @@ export default function Subjects() {
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null); // which subject is being renamed(null = none)
   const [editName, setEditName] = useState("");
+  const [editError, setEditError] = useState("");
+  const [loading, setLoading] = useState(true); // hides the empty state until the first load ends
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0); // bumping it re-runs the load ("Try again")
+  const [progress, setProgress] = useState<TopicProgress[]>([]); // one row per active topic, used for "N topics"
+  const [focusId, setFocusId] = useState<string | null>(null); // row whose rename button takes focus when it (re)appears
+  const [lastArchived, setLastArchived] = useState<Subject | null>(null); // for "Archived X. Undo"
 
-  // Load the list once when the page opens
+  // Load the list when the page opens (and on "Try again")
   useEffect(() => {
     async function load() {
       try {
-        const data = await apiFetch("/subjects");
+        const [data, progressData] = await Promise.all([
+          apiFetch("/subjects"),
+          apiFetch("/progress/topics"),
+        ]);
         setSubjects(data.subjects);
+        setProgress(progressData.topics);
+        setLoadError("");
       } catch (error) {
-        setError(
+        setLoadError(
           error instanceof Error ? error.message : "Could not load subjects",
         );
+      } finally {
+        setLoading(false);
       }
     }
     load();
-  }, []);
+  }, [attempt]);
+
+  function retry() {
+    setLoading(true);
+    setAttempt(attempt + 1);
+  }
+
+  function topicCount(subjectId: string) {
+    return progress.filter((p) => p.subject_id === subjectId).length;
+  }
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -56,20 +92,27 @@ export default function Subjects() {
   function startEdit(subject: Subject) {
     setEditingId(subject.id);
     setEditName(subject.name);
+    setEditError("");
+  }
+
+  function closeEdit() {
+    setFocusId(editingId);
+    setEditingId(null);
+    setEditError("");
   }
 
   async function handleRename(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
+    setEditError("");
     try {
       const data = await apiFetch(`/subjects/${editingId}`, {
         method: "PATCH",
         body: JSON.stringify({ name: editName }),
       });
       replaceSubject(data.subject);
-      setEditingId(null);
+      closeEdit();
     } catch (error) {
-      setError(
+      setEditError(
         error instanceof Error ? error.message : "Could not update the subject",
       );
     }
@@ -83,6 +126,15 @@ export default function Subjects() {
         body: JSON.stringify({ is_archived: !subject.is_archived }),
       });
       replaceSubject(data.subject);
+      if (subject.is_archived) {
+        setLastArchived(null);
+        setFocusId(subject.id);
+        // /progress/topics leaves out archived subjects, so a restored one needs its topics again
+        const progressData = await apiFetch("/progress/topics");
+        setProgress(progressData.topics);
+      } else {
+        setLastArchived(data.subject);
+      }
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Could not update the subject",
@@ -95,9 +147,8 @@ export default function Subjects() {
 
   return (
     <main className="mx-auto min-h-dvh max-w-xl bg-paper px-4 pt-8 pb-28 text-ink">
-      <h1 className="font-display text-[32px] leading-none font-extrabold tracking-[-0.03em]">
-        Subjects
-      </h1>
+      <title>Subjects · StreakLy</title>
+      <h1 className={`${HEADING} text-[30px] leading-tight`}>Subjects</h1>
       <p className="mt-2 text-[15px] font-medium text-ink-2">
         Group your topics by course.
       </p>
@@ -114,136 +165,183 @@ export default function Subjects() {
           placeholder="e.g. CMSC 128"
           onChange={(e) => setName(e.target.value)}
           required
-          className="min-h-12 min-w-0 flex-1 rounded-xl border-[1.5px] border-ink-2 bg-sheet px-3.5 text-base font-medium placeholder:text-ink-3 focus:border-ember-deep focus:outline-hidden focus:ring-3 focus:ring-ember-wash"
+          className={`flex-1 ${INPUT}`}
         />
-        <button
-          type="submit"
-          className="flex min-h-12 cursor-pointer items-center gap-1.5 rounded-xl bg-ember-deep px-4 font-bold text-sheet transition hover:bg-ember-ink active:scale-98"
-        >
-          <PlusIcon aria-hidden weight="bold" />
+        <button type="submit" className={BTN_PRIMARY}>
+          <PlusIcon aria-hidden className="size-5" />
           Add
         </button>
       </form>
       {error && (
-        <p
-          role="alert"
-          className="mt-4 rounded-xl bg-ember-wash px-3.5 py-3 text-sm font-semibold text-ember-ink "
-        >
+        <p role="alert" className={`mt-4 ${ALERT}`}>
           {error}
         </p>
       )}
 
-      {/* Empty state */}
-      {active.length === 0 && (
-        <div className="mt-5 flex flex-col items-center rounded-2xl border-[1.5px] border-dashed border-line-2 px-6 py-12 text-center ">
-          <div aria-hidden className="flex gap-15">
-            <span className="size-5 rounded-[24%] bg-line" />
-            <span className="size-5 rounded-[24%] bg-line" />
-            <span className="size-5 rounded-[24%] bg-line" />
+      {/* always mounted so screen readers hear the change */}
+      <div role="status">
+        {lastArchived && (
+          <div
+            key={lastArchived.id}
+            className={`mt-4 flex items-center gap-3 py-1.5 pr-1.5 pl-3.5 text-sm font-semibold ${SHEET}`}
+          >
+            <span className="min-w-0 flex-1 break-words">
+              Archived {lastArchived.name}.
+            </span>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => toggleArchived(lastArchived)}
+              className={BTN_QUIET}
+            >
+              Undo
+            </button>
           </div>
-          <p className="mr-4 font-display text-xl font-bold">No subjects yet</p>
-          <p className="mt-1.5 max-w-[30ch] text-[15px] text-ink-2">
-            Add the courses you're taking this semester.
+        )}
+      </div>
+
+      {loading && (
+        <p className="mt-5 text-[15px] font-medium text-ink-2">Loading…</p>
+      )}
+
+      {!loading && loadError && (
+        <div className="mt-5">
+          <p role="alert" className={ALERT}>
+            {loadError}
           </p>
+          <button type="button" onClick={retry} className={`mt-3 ${BTN_QUIET}`}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {/* Empty state */}
+      {!loading && !loadError && active.length === 0 && (
+        <div className="mt-5">
+          <EmptyState title="No subjects yet">
+            Add the courses you're taking this semester.
+          </EmptyState>
         </div>
       )}
 
       {/* Active list */}
-      <ul className="mt-5 flex flex-col gap-2.5">
-        {active.map((subject) =>
-          editingId === subject.id ? (
-            <li
-              key={subject.id}
-              className="rounded-2xl border-[1.5px] border-ember-deep bg-sheet p-2.5 ring-3 ring-ember-wash"
-            >
-              <form onSubmit={handleRename} className="flex flex-col gap-2.5">
-                <label htmlFor="edit-name" className="px-1 text-sm font-bold">
-                  Rename subject
-                </label>
-                <input
-                  type="text"
-                  id="edit-name"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  required
-                  className="min-h-12 rounded-xl border-[1.5px] border-ink-2 bg-sheet px-3.5 text-base font-medium focus:border-ember-deeep focus:outline-hidden focus:ring-3 focus:ring-ember-wash"
-                />
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    className="min-h-11 flex-1 cursor-pointer rounded-xl bg-ember-deeep font-bold text-sheet transition hover:bg-ember-ink active:scale-98"
+      {active.length > 0 && (
+        <ul className={`mt-5 ${SHEET}`}>
+          {active.map((subject) =>
+            editingId === subject.id ? (
+              <li
+                key={subject.id}
+                className="border-line p-3.5 not-first:border-t"
+              >
+                <form onSubmit={handleRename} className="flex flex-col gap-2.5">
+                  <label htmlFor="edit-name" className="px-1 text-sm font-bold">
+                    Rename subject
+                  </label>
+                  <input
+                    type="text"
+                    id="edit-name"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    required
+                    autoFocus
+                    className={INPUT}
+                  />
+                  {editError && (
+                    <p role="alert" className={ALERT}>
+                      {editError}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <button type="submit" className={`flex-1 ${BTN_PRIMARY}`}>
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeEdit}
+                      className={`flex-1 ${BTN_QUIET}`}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </li>
+            ) : (
+              <li
+                key={subject.id}
+                className="flex items-center gap-1 border-line py-2 pr-2 pl-3 not-first:border-t"
+              >
+                {/* the link wraps only tile + name so the buttons stay separate controls */}
+                <Link
+                  to={`/subjects/${subject.id}`}
+                  className="group flex min-h-11 min-w-0 flex-1 items-center rounded-xl"
+                >
+                  <span
+                    aria-hidden
+                    className="grid size-10 shrink-0 place-items-center rounded-[25%] bg-line font-display text-lg font-bold text-ink-2"
                   >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingId(null)}
-                    className="min-h-11 flex-1 cursor-pointer rounded-xl border-[1.5px] border-line-2 font-bold text-ink-2 transition hover:bg-paper"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            </li>
-          ) : (
-            <li
-              key={subject.id}
-              className="flex items-center gap-1 rounded-2xl border border-line bg-sheet py-2 pr-2 pl-3"
-            >
-              <span
-                aria-hidden
-                className="grid size-10 shrink-0 place-items-center rounded-[24%] bg-ember-wash font-display text-lg font-bold text-ember-ink"
-              >
-                {subject.name[0]}
-              </span>
-              <span className="min-w-0 flex-1 truncate pl-2 font-bold">
-                {subject.name}
-              </span>
-              <button
-                type="button"
-                aria-label={`Rename ${subject.name}`}
-                onClick={() => startEdit(subject)}
-                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-ink-2 transition hover:bg-paper hover:text-ink"
-              >
-                <PencilSimpleIcon aria-hidden className="size-5" />
-              </button>
-              <button
-                type="button"
-                aria-label={`Archive ${subject.name}`}
-                onClick={() => toggleArchived(subject)}
-                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-ink-2 transition hover:bg-paper hover:text-ink"
-              >
-                <ArchiveIcon aria-hidden className="size-5" />
-              </button>
-            </li>
-          ),
-        )}
-      </ul>
+                    {subject.name[0]}
+                  </span>
+                  <span className="min-w-0 flex-1 pl-3">
+                    <span className="block font-bold break-words group-hover:text-ember-ink">
+                      {subject.name}
+                    </span>
+                    <span className="block text-[13px] font-[550] text-ink-3">
+                      {topicCount(subject.id)}{" "}
+                      {topicCount(subject.id) === 1 ? "topic" : "topics"}
+                    </span>
+                  </span>
+                  <CaretRightIcon
+                    aria-hidden
+                    className="mx-1 size-5 shrink-0 text-ink-3 transition group-hover:translate-x-0.5"
+                  />
+                </Link>
+                <button
+                  type="button"
+                  aria-label={`Rename ${subject.name}`}
+                  autoFocus={focusId === subject.id}
+                  onClick={() => startEdit(subject)}
+                  className={ICON_BTN}
+                >
+                  <PencilSimpleIcon aria-hidden className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Archive ${subject.name}`}
+                  onClick={() => toggleArchived(subject)}
+                  className={ICON_BTN}
+                >
+                  <ArchiveIcon aria-hidden className="size-5" />
+                </button>
+              </li>
+            ),
+          )}
+        </ul>
+      )}
 
       {/* Archived */}
       {archived.length > 0 && (
-        <details className="group mt-8">
-          <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg text-sm font-bold text-ink-2 hover:text-ink">
+        <details className="group mt-3.5">
+          <summary className="flex min-h-13 cursor-pointer list-none items-center gap-2.5 rounded-lg px-1 text-[15px] font-[650] text-ink-2 hover:text-ink">
+            <ArchiveIcon aria-hidden className="size-5" />
             Archived subjects ({archived.length})
             <CaretDownIcon
               aria-hidden
-              weight="bold"
-              className="transition group-open:rotate-180"
+              className="ml-auto size-5 transition group-open:rotate-180"
             />
           </summary>
-          <ul className="mt-3 flex flex-col gap-2">
+          <ul className="mt-1 flex flex-col gap-2">
             {archived.map((subject) => (
               <li
                 key={subject.id}
                 className="flex items-center gap-3 rounded-2xl border border-dashed border-line-2 py-2 pr-2 pl-4"
               >
-                <span className="min-w-0 flex-1 truncate font-semibold text-ink-3">
+                <span className="min-w-0 flex-1 font-semibold break-words text-ink-3">
                   {subject.name}
                 </span>
                 <button
                   type="button"
                   onClick={() => toggleArchived(subject)}
-                  className="min-h-10 cursor-pointer rounded-xl border-[1.5px] border-line-2 bg-sheet px-3.5 text-sm font-bold text-ink-2 transition hover:border-ink-2 hover:text-ink"
+                  className={`text-sm ${BTN_QUIET}`}
                 >
                   Unarchive
                 </button>

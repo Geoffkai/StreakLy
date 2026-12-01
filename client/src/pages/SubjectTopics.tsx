@@ -1,0 +1,579 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
+import { apiFetch } from "../lib/api";
+import { formatDuration } from "../lib/dates";
+import {
+  PlusIcon,
+  PencilSimpleIcon,
+  ArchiveIcon,
+  CaretDownIcon,
+  CaretLeftIcon,
+} from "@phosphor-icons/react";
+import EstimateFields from "../components/topics/EstimateFields";
+import {
+  ProgressBar,
+  BarLegend,
+  StatusTag,
+} from "../components/topics/TopicProgress";
+import EmptyState from "../components/ui/EmptyState";
+import {
+  ALERT,
+  BTN_PRIMARY,
+  BTN_QUIET,
+  HEADING,
+  ICON_BTN,
+  INPUT,
+  SHEET,
+} from "../components/ui/classes";
+
+type Subject = { id: string; name: string; is_archived: boolean };
+type Topic = {
+  id: string;
+  subject_id: string;
+  name: string;
+  estimated_hours: number;
+  is_archived: boolean;
+};
+type TopicProgress = { topic_id: string; actual_seconds: number };
+
+// the API stores decimal hours: 1h 30m -> 1.5 (numeric(5,2), so 2 decimals)
+function toHours(hours: string, minutes: string) {
+  return Math.round((Number(hours) + Number(minutes) / 60) * 100) / 100;
+}
+
+// "" when the estimate is fine, otherwise the message to show
+function hoursProblem(value: number) {
+  if (value <= 0) return "Estimated time must be more than 0m.";
+  if (value > 999.99) return "Estimated time can be 999h 59m at most.";
+  return "";
+}
+
+export default function SubjectTopics() {
+  const { id } = useParams();
+  const [subject, setSubject] = useState<Subject | null>(null);
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [progress, setProgress] = useState<TopicProgress[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0); // bumping it re-runs the load ("Try again")
+  const [error, setError] = useState(""); // archive / unarchive failures
+
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [hours, setHours] = useState("");
+  const [minutes, setMinutes] = useState("");
+  const [addError, setAddError] = useState("");
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editHours, setEditHours] = useState("");
+  const [editMinutes, setEditMinutes] = useState("");
+  const [editError, setEditError] = useState("");
+
+  const [focusId, setFocusId] = useState<string | null>(null); // row whose edit button takes focus when it (re)appears
+  const [lastArchived, setLastArchived] = useState<Topic | null>(null); // for "Archived X. Undo"
+
+  useEffect(() => {
+    async function load() {
+      try {
+        // there's no GET /subjects/:id, so find it in the full list
+        const data = await apiFetch("/subjects");
+        const found: Subject | undefined = data.subjects.find(
+          (s: Subject) => s.id === id,
+        );
+        if (!found) return;
+        setSubject(found);
+
+        const [topicData, progressData] = await Promise.all([
+          apiFetch(`/topics?subjectId=${id}`),
+          apiFetch("/progress/topics"),
+        ]);
+        setTopics(topicData.topics);
+        setProgress(progressData.topics);
+        setLoadError("");
+      } catch (error) {
+        setLoadError(
+          error instanceof Error ? error.message : "Could not load topics",
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, [id, attempt]);
+
+  function retry() {
+    setLoading(true);
+    setAttempt(attempt + 1);
+  }
+
+  function actualSeconds(topicId: string) {
+    return progress.find((p) => p.topic_id === topicId)?.actual_seconds ?? 0;
+  }
+
+  function replaceTopic(updated: Topic) {
+    setTopics(topics.map((t) => (t.id === updated.id ? updated : t)));
+  }
+
+  function closeAdd() {
+    setAdding(false);
+    setName("");
+    setHours("");
+    setMinutes("");
+    setAddError("");
+    addButtonRef.current?.focus();
+  }
+
+  async function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    setAddError("");
+    const estimated_hours = toHours(hours, minutes);
+    const problem = hoursProblem(estimated_hours);
+    if (problem) {
+      setAddError(problem);
+      return;
+    }
+    try {
+      const data = await apiFetch("/topics", {
+        method: "POST",
+        body: JSON.stringify({ subject_id: id, name, estimated_hours }),
+      });
+      // newest first, same as the server's ORDER BY created_at DESC
+      setTopics([data.topic, ...topics]);
+      closeAdd();
+    } catch (error) {
+      setAddError(
+        error instanceof Error ? error.message : "Could not add topic",
+      );
+    }
+  }
+
+  function startEdit(topic: Topic) {
+    // split decimal hours back into whole hours and minutes (1.5 -> 1h 30m)
+    const totalMinutes = Math.round(topic.estimated_hours * 60);
+    setEditingId(topic.id);
+    setEditName(topic.name);
+    setEditHours(String(Math.floor(totalMinutes / 60)));
+    setEditMinutes(String(totalMinutes % 60));
+    setEditError("");
+  }
+
+  function closeEdit() {
+    setFocusId(editingId);
+    setEditingId(null);
+    setEditError("");
+  }
+
+  async function handleEdit(e: React.FormEvent) {
+    e.preventDefault();
+    setEditError("");
+    const estimated_hours = toHours(editHours, editMinutes);
+    const problem = hoursProblem(estimated_hours);
+    if (problem) {
+      setEditError(problem);
+      return;
+    }
+    try {
+      const data = await apiFetch(`/topics/${editingId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: editName, estimated_hours }),
+      });
+      replaceTopic(data.topic);
+      closeEdit();
+    } catch (error) {
+      setEditError(
+        error instanceof Error ? error.message : "Could not update the topic",
+      );
+    }
+  }
+
+  async function toggleArchived(topic: Topic) {
+    setError("");
+    try {
+      const data = await apiFetch(`/topics/${topic.id}/archived`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_archived: !topic.is_archived }),
+      });
+      replaceTopic(data.topic);
+      if (topic.is_archived) {
+        setLastArchived(null);
+        setFocusId(topic.id);
+        // /progress/topics leaves out archived topics, so an unarchived one needs its time again
+        const progressData = await apiFetch("/progress/topics");
+        setProgress(progressData.topics);
+      } else {
+        setLastArchived(data.topic);
+      }
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Could not update the topic",
+      );
+    }
+  }
+
+  const active = topics.filter((t) => t.is_archived === false);
+  const archived = topics.filter((t) => t.is_archived === true);
+  const totalEstimated = active.reduce(
+    (sum, t) => sum + t.estimated_hours * 3600,
+    0,
+  );
+  const totalActual = active.reduce((sum, t) => sum + actualSeconds(t.id), 0);
+
+  const backLink = (
+    <Link
+      to="/subjects"
+      className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-ember-ink hover:underline"
+    >
+      <CaretLeftIcon aria-hidden className="size-5" />
+      Back to subjects
+    </Link>
+  );
+
+  if (loading) {
+    return (
+      <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+        <title>Topics · StreakLy</title>
+        <p className="text-[15px] font-medium text-ink-2">Loading…</p>
+      </main>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+        <title>Topics · StreakLy</title>
+        <p role="alert" className={ALERT}>
+          {loadError}
+        </p>
+        <button type="button" onClick={retry} className={`mt-3 ${BTN_QUIET}`}>
+          Try again
+        </button>
+        <div>{backLink}</div>
+      </main>
+    );
+  }
+
+  if (!subject) {
+    return (
+      <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+        <title>Subject not found · StreakLy</title>
+        <h1 className={`${HEADING} text-[30px] leading-tight`}>
+          Subject not found
+        </h1>
+        <p className="mt-2 text-[15px] font-medium text-ink-2">
+          It may have been removed, or the link is wrong.
+        </p>
+        {backLink}
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+      <title>{`${subject.name} · StreakLy`}</title>
+      <header className="flex items-center gap-2">
+        <Link
+          to="/subjects"
+          aria-label="Back to subjects"
+          className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl text-ink transition hover:bg-sheet"
+        >
+          <CaretLeftIcon aria-hidden className="size-5" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className={`${HEADING} text-[30px] leading-tight break-words`}>
+            {subject.name}
+          </h1>
+          <p className="mt-0.5 text-[13px] font-[550] text-ink-3">
+            {active.length} {active.length === 1 ? "topic" : "topics"}
+          </p>
+        </div>
+        <button
+          ref={addButtonRef}
+          type="button"
+          aria-label="Add topic"
+          aria-expanded={adding}
+          onClick={() => (adding ? closeAdd() : setAdding(true))}
+          className={`shrink-0 ${BTN_QUIET}`}
+        >
+          <PlusIcon aria-hidden className="size-5" />
+          Topic
+        </button>
+      </header>
+
+      {/* Add */}
+      {adding && (
+        <form
+          onSubmit={handleAdd}
+          className={`mt-4 flex flex-col gap-4 p-4 ${SHEET}`}
+        >
+          <h2 className={`${HEADING} text-[17px]`}>Add topic</h2>
+          <div>
+            <label htmlFor="topic-name" className="text-sm font-bold">
+              Topic name
+            </label>
+            <input
+              type="text"
+              id="topic-name"
+              value={name}
+              placeholder="e.g. Limits"
+              onChange={(e) => setName(e.target.value)}
+              required
+              autoFocus
+              className={`mt-1.5 ${INPUT}`}
+            />
+          </div>
+          <EstimateFields
+            idPrefix="new"
+            hours={hours}
+            minutes={minutes}
+            onHoursChange={setHours}
+            onMinutesChange={setMinutes}
+          />
+          {addError && (
+            <p role="alert" className={ALERT}>
+              {addError}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button type="submit" className={`flex-1 ${BTN_PRIMARY}`}>
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={closeAdd}
+              className={`flex-1 ${BTN_QUIET}`}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {error && (
+        <p role="alert" className={`mt-4 ${ALERT}`}>
+          {error}
+        </p>
+      )}
+
+      {/* always mounted so screen readers hear the change */}
+      <div role="status">
+        {lastArchived && (
+          <div
+            key={lastArchived.id}
+            className={`mt-4 flex items-center gap-3 py-1.5 pr-1.5 pl-3.5 text-sm font-semibold ${SHEET}`}
+          >
+            <span className="min-w-0 flex-1 break-words">
+              Archived {lastArchived.name}.
+            </span>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => toggleArchived(lastArchived)}
+              className={BTN_QUIET}
+            >
+              Undo
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Estimated vs actual for the whole subject */}
+      {active.length > 0 && (
+        <section
+          aria-label="Estimated vs actual"
+          className={`mt-4 p-4 ${SHEET}`}
+        >
+          <div className="mb-3.5 flex gap-7">
+            <div>
+              <p className="text-[12.5px] font-[650] text-ink-2">Estimated</p>
+              <p className={`${HEADING} text-[28px]`}>
+                {formatDuration(totalEstimated)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[12.5px] font-[650] text-ink-2">Actual</p>
+              <p className={`${HEADING} text-[28px]`}>
+                {formatDuration(totalActual)}
+              </p>
+            </div>
+          </div>
+          <ProgressBar
+            estimatedSeconds={totalEstimated}
+            actualSeconds={totalActual}
+          />
+          <p className="mt-2.5 text-[13px] font-[550] text-ink-3">
+            {Math.round((totalActual / totalEstimated) * 100)}% of your
+            estimate studied so far
+          </p>
+        </section>
+      )}
+
+      {/* Empty state */}
+      {active.length === 0 && !adding && (
+        <div className="mt-5">
+          <EmptyState
+            title="No topics yet"
+            action={
+              <button
+                type="button"
+                onClick={() => setAdding(true)}
+                className={BTN_PRIMARY}
+              >
+                <PlusIcon aria-hidden className="size-5" />
+                Add topic
+              </button>
+            }
+          >
+            Add the topics this subject covers, each with a time estimate.
+          </EmptyState>
+        </div>
+      )}
+
+      {/* Active list */}
+      {active.length > 0 && (
+        <section aria-labelledby="topics-heading" className="mt-5">
+          <h2 id="topics-heading" className={`mb-2.5 ${HEADING} text-[17px]`}>
+            Topics
+          </h2>
+          <ul className={SHEET}>
+            {active.map((topic) => {
+              const estimated = topic.estimated_hours * 3600;
+              const actual = actualSeconds(topic.id);
+
+              return editingId === topic.id ? (
+                <li
+                  key={topic.id}
+                  className="border-line p-3.5 not-first:border-t"
+                >
+                  <form onSubmit={handleEdit} className="flex flex-col gap-4">
+                    <div>
+                      <label htmlFor="edit-name" className="text-sm font-bold">
+                        Topic name
+                      </label>
+                      <input
+                        type="text"
+                        id="edit-name"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        required
+                        autoFocus
+                        className={`mt-1.5 ${INPUT}`}
+                      />
+                    </div>
+                    <EstimateFields
+                      idPrefix="edit"
+                      hours={editHours}
+                      minutes={editMinutes}
+                      onHoursChange={setEditHours}
+                      onMinutesChange={setEditMinutes}
+                    />
+                    {editError && (
+                      <p role="alert" className={ALERT}>
+                        {editError}
+                      </p>
+                    )}
+                    <div className="flex gap-2">
+                      <button type="submit" className={`flex-1 ${BTN_PRIMARY}`}>
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={closeEdit}
+                        className={`flex-1 ${BTN_QUIET}`}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                </li>
+              ) : (
+                <li
+                  key={topic.id}
+                  className="border-line pt-2 pr-2 pb-4 pl-3.5 not-first:border-t"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 font-bold break-words">
+                      {topic.name}
+                    </span>
+                    <div className="flex shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`Edit ${topic.name}`}
+                        autoFocus={focusId === topic.id}
+                        onClick={() => startEdit(topic)}
+                        className={ICON_BTN}
+                      >
+                        <PencilSimpleIcon aria-hidden className="size-5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Archive ${topic.name}`}
+                        onClick={() => toggleArchived(topic)}
+                        className={ICON_BTN}
+                      >
+                        <ArchiveIcon aria-hidden className="size-5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="pr-1.5">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[13px] font-[550] text-ink-3">
+                        Est {formatDuration(estimated)} · Actual{" "}
+                        {formatDuration(actual)}
+                      </p>
+                      <StatusTag
+                        estimatedSeconds={estimated}
+                        actualSeconds={actual}
+                      />
+                    </div>
+                    <ProgressBar
+                      estimatedSeconds={estimated}
+                      actualSeconds={actual}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3">
+            <BarLegend />
+          </div>
+        </section>
+      )}
+
+      {/* Archived */}
+      {archived.length > 0 && (
+        <details className="group mt-3.5">
+          <summary className="flex min-h-13 cursor-pointer list-none items-center gap-2.5 rounded-lg px-1 text-[15px] font-[650] text-ink-2 hover:text-ink">
+            <ArchiveIcon aria-hidden className="size-5" />
+            Archived topics ({archived.length})
+            <CaretDownIcon
+              aria-hidden
+              className="ml-auto size-5 transition group-open:rotate-180"
+            />
+          </summary>
+          <ul className="mt-1 flex flex-col gap-2">
+            {archived.map((topic) => (
+              <li
+                key={topic.id}
+                className="flex items-center gap-3 rounded-2xl border border-dashed border-line-2 py-2 pr-2 pl-4"
+              >
+                <span className="min-w-0 flex-1 font-semibold break-words text-ink-3">
+                  {topic.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => toggleArchived(topic)}
+                  className={`text-sm ${BTN_QUIET}`}
+                >
+                  Unarchive
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </main>
+  );
+}
