@@ -11,7 +11,7 @@ const posts: Post[] = [
     topic: "Eigenvalues",
     subject: "Linear Algebra",
     duration: "1h 10m",
-    hasPhoto: true,
+    hasPhoto: false,
     reactions: [
       { icon: FireIcon, name: "Fire", count: 3, pressed: true },
       { icon: HandsClappingIcon, name: "Clap", count: 2, pressed: false },
