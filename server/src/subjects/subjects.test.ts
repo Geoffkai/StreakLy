@@ -4,17 +4,14 @@ import { app } from "../app";
 import { getTestToken } from "../test/getTestToken";
 import { pool } from "../config/db";
 
-let userId: string;
 let token: string;
 
 beforeAll(async () => {
-  const res = await getTestToken();
-  ({ token, userId } = res);
+  ({ token } = await getTestToken());
 });
 
 afterAll(async () => {
-  //runs even if a test failed, so leftover rows never break the next run
-  await pool.query("DELETE FROM subjects WHERE user_id = $1", [userId]);
+  // this file only reads, so there's nothing to delete; deleting every subject wiped the demo seed (D26)
   await pool.end(); //close DB connections so Vitest can exit
 });
 
