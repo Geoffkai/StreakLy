@@ -3,6 +3,7 @@ import { CircleDashedIcon } from "@phosphor-icons/react";
 import { formatDuration, toLocalDate } from "../../lib/dates";
 import { BTN_QUIET, HEADING, SHEET } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
+import { subjectDot } from "../ui/subjectColor";
 import LoadError from "./LoadError";
 import WeekStats from "./WeekStats";
 import { useWeekReport, type SubjectTotal } from "./useWeekReport";
@@ -15,7 +16,7 @@ export default function ThisWeek({ refreshKey }: { refreshKey: number }) {
 
   return (
     <section aria-labelledby="this-week-h">
-      <h2 id="this-week-h" className={`${HEADING} text-[17px]`}>
+      <h2 id="this-week-h" className={`${HEADING} text-[18px]`}>
         This week
       </h2>
       {error ? (
@@ -24,7 +25,10 @@ export default function ThisWeek({ refreshKey }: { refreshKey: number }) {
         <p className="mt-3 text-sm text-ink-3">Loading…</p>
       ) : (
         <>
-          <WeekStats report={report} week={week} />
+          {/* a new user (no subjects, no sessions) gets only the empty state below, not a card of zeros */}
+          {(report.subjects.length > 0 || report.session_count > 0) && (
+            <WeekStats report={report} week={week} />
+          )}
           <SubjectBalance subjects={report.subjects} />
         </>
       )}
@@ -61,8 +65,12 @@ function SubjectBalance({ subjects }: { subjects: SubjectTotal[] }) {
       <ul className="mt-3.5 flex flex-col gap-3.5">
         {subjects.map((s) => (
           <li key={s.subject_id}>
-            <div className="mb-1.75 flex items-start justify-between gap-3 text-sm">
-              <span className="min-w-0 font-bold break-words">{s.subject_name}</span>
+            <div className="flex items-start justify-between gap-3 text-sm">
+              {/* the dot matches this subject on every screen; the name is always there, so colour is never the only cue */}
+              <span className="flex min-w-0 items-start gap-2">
+                <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${subjectDot(s.subject_id)}`} />
+                <span className="min-w-0 font-bold break-words">{s.subject_name}</span>
+              </span>
               {s.total_seconds === 0 ? (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-[7px] border border-dashed border-current px-2 py-0.75 text-xs font-bold whitespace-nowrap text-ink-3">
                   <CircleDashedIcon aria-hidden className="size-3.25" />
@@ -74,13 +82,15 @@ function SubjectBalance({ subjects }: { subjects: SubjectTotal[] }) {
                 </span>
               )}
             </div>
-            {s.total_seconds === 0 ? (
-              <div className="h-2.5 rounded-[3px] border-[1.5px] border-dashed border-ink-3" />
-            ) : (
-              <div
-                className="h-2.5 rounded-[3px] bg-ink-2"
-                style={{ width: `${(s.total_seconds / top) * 100}%` }}
-              />
+            {/* no bar for 0: the "Not studied" chip already says it */}
+            {s.total_seconds > 0 && (
+              // ember = time studied, as in every bar legend; the dot by the name carries the subject, the time is written beside it
+              <div className="mt-1.75 h-2.5 rounded-[3px] bg-line">
+                <div
+                  className="h-full min-w-1 rounded-[3px] bg-ember"
+                  style={{ width: `${(s.total_seconds / top) * 100}%` }}
+                />
+              </div>
             )}
           </li>
         ))}

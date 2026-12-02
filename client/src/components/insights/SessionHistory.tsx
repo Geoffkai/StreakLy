@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
-import { CameraIcon, DownloadSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { CameraIcon, DownloadSimpleIcon, ImageBrokenIcon, TrashIcon } from "@phosphor-icons/react";
 import { apiFetch } from "../../lib/api";
 import { formatDuration } from "../../lib/dates";
-import { ALERT, BTN_QUIET, HEADING, ICON_BTN, INPUT } from "../ui/classes";
+import { ALERT, BTN_QUIET, HEADING, ICON_BTN, INPUT, SHEET } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
+import { subjectDot } from "../ui/subjectColor";
 import ProofButton from "../proof/ProofButton";
 import LoadError from "./LoadError";
 import { fromLocalDate, shortDate } from "./weekDates";
@@ -29,6 +30,10 @@ type Session = {
 
 const LABEL = "mb-1 block text-[13px] font-bold text-ink-2";
 
+// a destructive confirm: danger red (Brand "Discard, errors"), white text 6.6:1
+const BTN_DANGER =
+  "min-h-11 min-w-0 cursor-pointer rounded-2xl bg-danger px-3.5 text-sm font-bold text-sheet transition hover:bg-danger/90 active:scale-98";
+
 // the history and its export share one filtered list, so both live here
 export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -44,7 +49,11 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
   const [status, setStatus] = useState("");
   const [removingPhotoId, setRemovingPhotoId] = useState<string | null>(null); // waiting for "Remove photo?" confirm
   const [photoError, setPhotoError] = useState<{ id: string; message: string } | null>(null);
+  // an unfiltered load found at least one session: only then are filters and Export worth showing
+  const [hasSessions, setHasSessions] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const filtered = subjectId !== "" || from !== "" || to !== "";
 
   useEffect(() => {
     async function load() {
@@ -70,6 +79,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
         if (to) params.set("to", to);
         const data = await apiFetch(`/sessions?${params}`);
         setSessions(data.sessions);
+        if (!subjectId && !from && !to) setHasSessions(data.sessions.length > 0);
         setLoadError("");
       } catch (error) {
         setLoadError(
@@ -112,7 +122,10 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
     setActionError("");
     try {
       await apiFetch(`/sessions/${session.id}`, { method: "DELETE" });
-      setSessions(sessions.filter((s) => s.id !== session.id));
+      const remaining = sessions.filter((s) => s.id !== session.id);
+      setSessions(remaining);
+      // deleting the very last session takes the filters away again
+      if (!filtered && remaining.length === 0) setHasSessions(false);
       setConfirmingId(null);
       setStatus(`Deleted the ${session.topic_name} session.`);
       // the row (and the focused button) is gone, so park focus on the list heading
@@ -165,88 +178,89 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
     setTo("");
   }
 
-  const filtered = subjectId !== "" || from !== "" || to !== "";
-
   return (
     <section aria-labelledby="history-h">
       <h2
         id="history-h"
         ref={headingRef}
         tabIndex={-1}
-        className={`${HEADING} text-[17px] outline-none`}
+        className={`${HEADING} text-[18px] outline-none`}
       >
         Session history
       </h2>
 
-      {/* Filters */}
-      <div className="mt-3 flex flex-col gap-2.5">
-        <div>
-          <label htmlFor="history-subject" className={LABEL}>
-            Subject
-          </label>
-          <select
-            id="history-subject"
-            value={subjectId}
-            onChange={(e) => setSubjectId(e.target.value)}
-            className={`${INPUT} cursor-pointer`}
-          >
-            <option value="">All subjects</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.is_archived ? `${s.name} (archived)` : s.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex gap-2">
-          <div className="min-w-0 flex-1">
-            <label htmlFor="history-from" className={LABEL}>
-              From
+      {/* filters and Export only once there is something to filter, so "No sessions yet" stands alone */}
+      {hasSessions && (
+        <div className="mt-3 flex flex-col gap-2.5">
+          <div>
+            <label htmlFor="history-subject" className={LABEL}>
+              Subject
             </label>
-            <input
-              type="date"
-              id="history-from"
-              value={from}
-              max={to || undefined}
-              onChange={(e) => setFrom(e.target.value)}
-              className={INPUT}
-            />
+            <select
+              id="history-subject"
+              value={subjectId}
+              onChange={(e) => setSubjectId(e.target.value)}
+              className={`${INPUT} cursor-pointer`}
+            >
+              <option value="">All subjects</option>
+              {subjects.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.is_archived ? `${s.name} (archived)` : s.name}
+                </option>
+              ))}
+            </select>
           </div>
-          <div className="min-w-0 flex-1">
-            <label htmlFor="history-to" className={LABEL}>
-              To
-            </label>
-            <input
-              type="date"
-              id="history-to"
-              value={to}
-              min={from || undefined}
-              onChange={(e) => setTo(e.target.value)}
-              className={INPUT}
-            />
+          {/* stacked under 380px: side by side, "mm/dd/yyyy" hides behind the calendar icon */}
+          <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+            <div className="min-w-0">
+              <label htmlFor="history-from" className={LABEL}>
+                From
+              </label>
+              <input
+                type="date"
+                id="history-from"
+                value={from}
+                max={to || undefined}
+                onChange={(e) => setFrom(e.target.value)}
+                className={INPUT}
+              />
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="history-to" className={LABEL}>
+                To
+              </label>
+              <input
+                type="date"
+                id="history-to"
+                value={to}
+                min={from || undefined}
+                onChange={(e) => setTo(e.target.value)}
+                className={INPUT}
+              />
+            </div>
           </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {filtered && (
+          <div className="flex flex-wrap gap-2">
+            {filtered && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className={`${BTN_QUIET} text-sm`}
+              >
+                Clear filters
+              </button>
+            )}
             <button
               type="button"
-              onClick={clearFilters}
+              onClick={() => downloadSessionsCsv(sessions)}
+              disabled={loadError !== "" || sessions.length === 0}
               className={`${BTN_QUIET} text-sm`}
             >
-              Clear filters
+              <DownloadSimpleIcon aria-hidden className="size-5" />
+              Export CSV
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => downloadSessionsCsv(sessions)}
-            disabled={loadError !== "" || sessions.length === 0}
-            className={`${BTN_QUIET} text-sm`}
-          >
-            <DownloadSimpleIcon aria-hidden className="size-5" />
-            Export CSV
-          </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <p role="status" className="sr-only">
         {status}
@@ -293,65 +307,25 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
           )}
         </div>
       ) : (
-        <ul className="mt-3 divide-y divide-line rounded-[20px] border border-line bg-sheet">
+        <ul className={`mt-3 divide-y divide-line ${SHEET}`}>
           {sessions.map((s) => {
             const day = shortDate(fromLocalDate(s.local_date));
             const name = `${s.topic_name} session from ${day}`;
             return (
-              <li key={s.id} className="py-2 pr-2 pl-3.5">
-                <div className="flex items-start gap-2">
+              <li key={s.id} className="py-2 pr-2 pl-4">
+                <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1 pt-1.5">
                     <p className="text-[15.5px] font-bold break-words">
                       {s.topic_name}
                     </p>
-                    <p className="text-[13px] font-[550] break-words text-ink-3">
-                      {s.subject_name} · {day} ·{" "}
-                      {formatDuration(s.duration_seconds)}
+                    <p className="flex items-start gap-1.5 text-[13px] font-[550] text-ink-3">
+                      <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${subjectDot(s.subject_id)}`} />
+                      <span className="min-w-0 break-words">
+                        {s.subject_name} · {day} ·{" "}
+                        {formatDuration(s.duration_seconds)}
+                      </span>
                     </p>
                   </div>
-                  {confirmingId === s.id ? (
-                    <div className="flex shrink-0 gap-2">
-                      <button
-                        type="button"
-                        autoFocus
-                        aria-label={`Delete ${name}`}
-                        onClick={() => handleDelete(s)}
-                        className="min-h-11 cursor-pointer rounded-xl bg-ember-deep px-3.5 text-sm font-bold text-sheet transition hover:bg-ember-ink active:scale-98"
-                      >
-                        Delete
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => keep(s.id)}
-                        className={`${BTN_QUIET} px-3.5 text-sm`}
-                      >
-                        Keep
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      id={`delete-${s.id}`}
-                      aria-label={`Delete ${name}`}
-                      onClick={() => setConfirmingId(s.id)}
-                      className={ICON_BTN}
-                    >
-                      <TrashIcon aria-hidden className="size-5" />
-                    </button>
-                  )}
-                </div>
-                <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-ink-2">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={s.is_shared}
-                    onChange={() => toggleShared(s)}
-                    className="relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-lg border-[1.5px] border-ink-3 bg-sheet transition before:absolute before:top-[2.5px] before:left-[2.5px] before:size-4 before:rounded-[25%] before:bg-ink-3 before:transition before:content-[''] checked:border-ink checked:bg-ink checked:before:translate-x-4 checked:before:bg-sheet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-deep"
-                  />
-                  Shared to feed
-                  <span className="sr-only">: {name}</span>
-                </label>
-                <div className="flex flex-wrap items-center gap-2 pb-1">
                   {s.proof_url && (
                     // signed links expire after an hour: hide a stale one instead of a broken icon (key remounts it for a new link)
                     <img
@@ -362,59 +336,107 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
                       onError={(e) => {
                         e.currentTarget.hidden = true;
                       }}
-                      className="size-14 shrink-0 rounded-xl border border-line object-cover"
+                      className="mt-1.5 size-10 shrink-0 rounded-lg border border-line object-cover"
                     />
                   )}
-                  <ProofButton
-                    sessionId={s.id}
-                    id={`photo-${s.id}`}
-                    label={`${s.proof_url ? "Replace photo" : "Add photo"}: ${name}`}
-                    onUploaded={(url) => {
-                      setProofUrl(s.id, url);
-                      // a new photo makes the open "Remove photo?" confirm stale
-                      if (removingPhotoId === s.id) setRemovingPhotoId(null);
-                    }}
-                    onError={(message) => setPhotoError(message ? { id: s.id, message } : null)}
-                    className={`${BTN_QUIET} px-3.5 text-sm`}
-                  >
-                    <CameraIcon aria-hidden className="size-5" />
-                    {s.proof_url ? "Replace photo" : "Add photo"}
-                  </ProofButton>
-                  {s.proof_url &&
-                    (removingPhotoId === s.id ? (
-                      <>
-                        <button
-                          type="button"
-                          autoFocus
-                          aria-label={`Remove photo: ${name}`}
-                          onClick={() => removePhoto(s)}
-                          className="min-h-11 cursor-pointer rounded-xl bg-ember-deep px-3.5 text-sm font-bold text-sheet transition hover:bg-ember-ink active:scale-98"
-                        >
-                          Remove photo
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => keepPhoto(s.id)}
-                          className={`${BTN_QUIET} px-3.5 text-sm`}
-                        >
-                          Keep
-                        </button>
-                      </>
-                    ) : (
+                </div>
+                {/* one controls row: share on the left, photo and delete as icon buttons on the right; wraps instead of overflowing while "Uploading photo…" shows */}
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-ink-2">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={s.is_shared}
+                      onChange={() => toggleShared(s)}
+                      className="relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-lg border-[1.5px] border-ink-3 bg-sheet transition before:absolute before:top-[2.5px] before:left-[2.5px] before:size-4 before:rounded-[25%] before:bg-ink-3 before:transition before:content-[''] checked:border-ink checked:bg-ink checked:before:translate-x-4 checked:before:bg-sheet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-deep"
+                    />
+                    Shared
+                    <span className="sr-only">: {name}</span>
+                  </label>
+                  <div className="ml-auto flex items-center gap-1">
+                    <ProofButton
+                      sessionId={s.id}
+                      id={`photo-${s.id}`}
+                      label={`${s.proof_url ? "Replace photo" : "Add photo"}: ${name}`}
+                      onUploaded={(url) => {
+                        setProofUrl(s.id, url);
+                        // a new photo makes the open "Remove photo?" confirm stale
+                        if (removingPhotoId === s.id) setRemovingPhotoId(null);
+                      }}
+                      onError={(message) => setPhotoError(message ? { id: s.id, message } : null)}
+                      // while uploading the button says "Uploading photo…", so it widens to fit the words
+                      className={`${ICON_BTN} aria-disabled:w-auto aria-disabled:px-3 aria-disabled:text-[13px] aria-disabled:font-semibold`}
+                    >
+                      <CameraIcon aria-hidden className="size-5" />
+                    </ProofButton>
+                    {/* a broken-image icon, not a second trash can, so it can't be mistaken for deleting the session */}
+                    {s.proof_url && removingPhotoId !== s.id && (
                       <button
                         type="button"
                         id={`remove-photo-${s.id}`}
                         aria-label={`Remove photo: ${name}`}
                         onClick={() => setRemovingPhotoId(s.id)}
-                        className={`${BTN_QUIET} px-3.5 text-sm`}
+                        className={ICON_BTN}
+                      >
+                        <ImageBrokenIcon aria-hidden className="size-5" />
+                      </button>
+                    )}
+                    {/* while confirming, the trash makes way and the confirm gets its own row below */}
+                    {confirmingId !== s.id && (
+                      <button
+                        type="button"
+                        id={`delete-${s.id}`}
+                        aria-label={`Delete ${name}`}
+                        onClick={() => setConfirmingId(s.id)}
+                        className={ICON_BTN}
                       >
                         <TrashIcon aria-hidden className="size-5" />
-                        Remove
                       </button>
-                    ))}
+                    )}
+                  </div>
                 </div>
+                {s.proof_url && removingPhotoId === s.id && (
+                  <div className="mt-1 mr-2 mb-1 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      autoFocus
+                      aria-label={`Remove photo: ${name}`}
+                      onClick={() => removePhoto(s)}
+                      className={BTN_DANGER}
+                    >
+                      Remove photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => keepPhoto(s.id)}
+                      className={`${BTN_QUIET} px-3.5 text-sm`}
+                    >
+                      Keep
+                    </button>
+                  </div>
+                )}
+                {confirmingId === s.id && (
+                  <div className="mt-1 mr-2 mb-1 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      autoFocus
+                      aria-label={`Delete ${name}`}
+                      onClick={() => handleDelete(s)}
+                      className={BTN_DANGER}
+                    >
+                      Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => keep(s.id)}
+                      className={`${BTN_QUIET} px-3.5 text-sm`}
+                    >
+                      Keep
+                    </button>
+                  </div>
+                )}
                 {photoError?.id === s.id && (
-                  <p role="alert" className={`mb-1.5 ${ALERT}`}>
+                  <p role="alert" className={`mr-2 mb-1.5 ${ALERT}`}>
                     {photoError.message}
                   </p>
                 )}

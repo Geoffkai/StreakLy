@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
-import { HEADING } from "../components/ui/classes";
+import { PAGE_TITLE } from "../components/ui/classes";
 import ThisWeek from "../components/insights/ThisWeek";
 import WeeklyReport from "../components/insights/WeeklyReport";
 import EstimateList from "../components/insights/EstimateList";
@@ -31,15 +31,15 @@ export default function Insights() {
   }
 
   return (
-    <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
       <title>Insights · StreakLy</title>
-      <h1 className={`${HEADING} text-[30px] leading-tight`}>Insights</h1>
+      <h1 className={PAGE_TITLE}>Insights</h1>
 
       <div
         role="tablist"
         aria-label="Insights views"
         onKeyDown={handleKeyDown}
-        className="mt-4 grid grid-cols-3 gap-1 rounded-[14px] bg-line p-1"
+        className="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-line p-1"
       >
         {TABS.map((name) => (
           <button
@@ -52,7 +52,7 @@ export default function Insights() {
             // only the selected tab is in the Tab order; arrows reach the others
             tabIndex={tab === name ? 0 : -1}
             onClick={() => setTab(name)}
-            className={`min-h-11 min-w-0 cursor-pointer rounded-[10px] text-[15px] font-bold transition ${
+            className={`min-h-11 min-w-0 cursor-pointer rounded-xl px-1 text-[15px] leading-tight font-bold transition ${
               tab === name
                 ? "bg-sheet text-ink shadow-sm"
                 : "text-ink-2 hover:text-ink"
@@ -63,9 +63,10 @@ export default function Insights() {
         ))}
       </div>
 
-      {/* all panels stay mounted so History keeps its filters when you switch tabs */}
+      {/* all panels stay mounted so History keeps its filters when you switch tabs; tabIndex 0 lets Tab reach a panel that starts with text (APG) */}
       <div
         role="tabpanel"
+        tabIndex={0}
         id="panel-Analytics"
         aria-labelledby="tab-Analytics"
         hidden={tab !== "Analytics"}
@@ -76,6 +77,7 @@ export default function Insights() {
       </div>
       <div
         role="tabpanel"
+        tabIndex={0}
         id="panel-History"
         aria-labelledby="tab-History"
         hidden={tab !== "History"}
@@ -85,19 +87,21 @@ export default function Insights() {
       </div>
       <div
         role="tabpanel"
+        tabIndex={0}
         id="panel-Reports"
         aria-labelledby="tab-Reports"
         hidden={tab !== "Reports"}
         className="mt-6"
       >
-        <div role="group" aria-label="Report" className="flex flex-wrap gap-2">
+        {/* two equal halves so the pair never wraps onto a second row at 320px */}
+        <div role="group" aria-label="Report" className="grid grid-cols-2 gap-2">
           {REPORTS.map((name) => (
             <button
               key={name}
               type="button"
               aria-pressed={report === name}
               onClick={() => setReport(name)}
-              className="min-h-11 cursor-pointer rounded-xl border border-line-2 bg-sheet px-3 text-sm font-bold text-ink transition hover:border-ink-2 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-sheet"
+              className="min-h-11 min-w-0 cursor-pointer rounded-2xl border border-line-2 bg-sheet px-2 text-sm leading-tight font-bold text-ink-2 transition not-aria-pressed:hover:border-ink-2 not-aria-pressed:hover:text-ink aria-pressed:border-ember-ink aria-pressed:bg-ember-wash aria-pressed:text-ember-ink"
             >
               {name}
             </button>

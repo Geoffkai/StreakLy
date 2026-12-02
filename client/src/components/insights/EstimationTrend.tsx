@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { formatDuration } from "../../lib/dates";
-import { HEADING, INPUT, SHEET } from "../ui/classes";
+import { INPUT, SHEET } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
 import { StatusTag, estimateStatus } from "../topics/TopicProgress";
 import LoadError from "./LoadError";
@@ -59,13 +59,14 @@ function summary(topics: TrendTopic[]) {
   const half = Math.floor(finished.length / 2);
   const older = averageDistance(finished.slice(0, half));
   const newer = averageDistance(finished.slice(-half));
-  const pair = `(${percentOff(newer)}, was ${Math.round(older * 100)}%)`;
+  const now = percentOff(newer);
+  const was = `${Math.round(older * 100)}%`;
   const change = older - newer;
   if (change >= 0.1)
-    return `Newer topics land closer to your estimates ${pair}.`;
+    return `Your newer topics are ${now} your estimates, down from ${was}.`;
   if (change <= -0.1)
-    return `Newer topics land further from your estimates ${pair}.`;
-  return `About the same as before ${pair}.`;
+    return `Your newer topics are ${now} your estimates, up from ${was}.`;
+  return `About the same as before: ${now}, was ${was}.`;
 }
 
 export default function EstimationTrend({
@@ -109,7 +110,8 @@ export default function EstimationTrend({
 
   return (
     <section aria-labelledby="trend-h">
-      <h2 id="trend-h" className={`${HEADING} text-[17px]`}>
+      {/* the selected "Estimation trend" chip already says it on screen; screen readers still get a labelled section */}
+      <h2 id="trend-h" className="sr-only">
         Estimation trend
       </h2>
       <p className="mt-1 text-[13px] font-[550] text-ink-3">
@@ -200,7 +202,7 @@ export default function EstimationTrend({
                     className="relative h-2.5 rounded-[3px] bg-line"
                   >
                     <span
-                      className="absolute inset-y-0 left-0 min-w-1 rounded-[3px] bg-ink-2"
+                      className="absolute inset-y-0 left-0 min-w-1 rounded-[3px] bg-ember"
                       style={{ width: `${(ratio(topic) / maxRatio) * 100}%` }}
                     />
                     {/* the tick in every row lines up into one dashed "on estimate" line; the sheet halo keeps it visible over the bar */}

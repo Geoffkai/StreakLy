@@ -4,6 +4,7 @@ import { apiFetch } from "../../lib/api";
 import { formatDuration, localToday, toLocalDate } from "../../lib/dates";
 import { HEADING, ICON_BTN, SHEET } from "../ui/classes";
 import LoadError from "./LoadError";
+import { STUDY_LEVELS, studyLevel } from "./studyLevel";
 import { shortDate } from "./weekDates";
 
 type Day = { date: string; total_seconds: number };
@@ -65,13 +66,13 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
   const offset = (month.getDay() + 6) % 7;
 
   return (
-    <section aria-labelledby="calendar-h" className="mt-8">
-      <h2 id="calendar-h" className={`${HEADING} text-[17px]`}>
+    <section aria-labelledby="calendar-h" className="mt-7">
+      <h2 id="calendar-h" className={`${HEADING} text-[18px]`}>
         Study calendar
       </h2>
 
       <div className={`mt-3 px-3.5 pt-3.5 pb-4 ${SHEET}`}>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <button
             type="button"
             aria-label="Previous month"
@@ -82,7 +83,7 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
           </button>
           <h3
             aria-live="polite"
-            className={`${HEADING} text-[17px]`}
+            className={`${HEADING} min-w-0 text-center text-[17px]`}
           >
             {title}
           </h3>
@@ -128,8 +129,11 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
                 const seconds = secondsByDate.get(date) ?? 0;
                 const isFuture = date > today;
                 let look = "border-[1.5px] border-dashed border-ink-3 font-bold text-ink-3";
-                // ember-deep, not ember: white digits on it reach 5:1
-                if (seconds > 0) look = "bg-ember-deep font-bold text-sheet";
+                // graded like the week strip; the darkest step switches its digits to sheet (ink fails there)
+                if (seconds > 0) {
+                  const level = studyLevel(seconds);
+                  look = `border-[1.5px] ${level.edge} ${level.fill} font-bold ${level.text}`;
+                }
                 if (isFuture) look = "font-[550] text-ink-3";
                 let label = seconds > 0 ? formatDuration(seconds) : "no session";
                 if (isFuture) label = "upcoming";
@@ -139,7 +143,7 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
                     key={date}
                     style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
                     className={`grid aspect-square min-w-0 place-items-center rounded-[25%] text-[13px] tabular-nums ${look} ${
-                      date === today ? "outline-2 outline-offset-2 outline-ink" : ""
+                      date === today ? "outline-2 outline-offset-2 outline-ember-deep" : ""
                     }`}
                   >
                     <span aria-hidden>{d.getDate()}</span>
@@ -151,20 +155,27 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
                 );
               })}
             </ol>
-            <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[12.5px] font-semibold text-ink-2">
-              <span aria-hidden className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-[25%] bg-ember-deep" />
-                Studied
-              </span>
-              <span aria-hidden className="inline-flex items-center gap-1.5">
+            {/* the legend repeats in words what each shade means; screen readers get the exact time per day instead
+                (and ", today" on today's cell, so the ring needs no legend item) */}
+            <div
+              aria-hidden
+              className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px] font-semibold text-ink-2"
+            >
+              <span className="inline-flex items-center gap-1.5">
                 <span className="size-3 rounded-[25%] border-[1.5px] border-dashed border-ink-3" />
                 No session
               </span>
-              <p className="ml-auto font-bold text-ink">
-                {days.length} {days.length === 1 ? "study day" : "study days"}{" "}
-                this month
-              </p>
+              {STUDY_LEVELS.map((level) => (
+                <span key={level.label} className="inline-flex items-center gap-1.5">
+                  <span className={`size-3 rounded-[25%] border-[1.5px] ${level.edge} ${level.fill}`} />
+                  {level.label}
+                </span>
+              ))}
             </div>
+            <p className="mt-2 text-[13px] font-bold text-ink">
+              {days.length} {days.length === 1 ? "study day" : "study days"}{" "}
+              this month
+            </p>
           </>
         )}
       </div>

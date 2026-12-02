@@ -1,17 +1,19 @@
 import { formatDuration } from "../../lib/dates";
 import { SHEET } from "../ui/classes";
+import { studyLevel } from "./studyLevel";
 import type { Report, WeekDay } from "./useWeekReport";
 
 const LABEL = "text-[12.5px] font-[650] text-ink-2";
+// clamp: "12h 30m" fits a half-width card on a 320px phone (22px) and grows to 30px on wider screens
 const BIG =
-  "mt-0.5 mb-2 font-display text-[26px] leading-[1.1] font-[750] tracking-[-0.02em] sm:text-[30px]";
+  "mt-0.5 mb-2 font-display text-[clamp(22px,7vw,30px)] leading-[1.1] font-[750] tracking-[-0.02em] break-words";
 const META = "text-[13px] font-[550] text-ink-3";
 
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-// the design's two-up stats card: time studied + days studied with a mini week of squares
+// the design's two-up stats card: time studied + days studied with a mini week of graded squares
 export default function WeekStats({ report, week }: { report: Report; week: WeekDay[] }) {
   const studiedSubjects = report.subjects.filter((s) => s.total_seconds > 0).length;
 
@@ -20,8 +22,10 @@ export default function WeekStats({ report, week }: { report: Report; week: Week
       <div className="min-w-0 p-4">
         <dt className={LABEL}>Time studied</dt>
         <dd className={BIG}>{formatDuration(report.total_seconds)}</dd>
+        {/* one fact per line: on one line "subjects" wraps alone in a half-width card at 360px */}
         <dd className={META}>
-          {plural(report.session_count, "session")} · {plural(studiedSubjects, "subject")}
+          <span className="block">{plural(report.session_count, "session")}</span>
+          <span className="block">{plural(studiedSubjects, "subject")}</span>
         </dd>
       </div>
       <div className="min-w-0 border-l border-line p-4">
@@ -33,8 +37,10 @@ export default function WeekStats({ report, week }: { report: Report; week: Week
               key={d.date}
               // flex-1 + max-w so the seven squares shrink instead of overflowing at 320px
               className={`aspect-square max-w-3.5 min-w-0 flex-1 rounded-[25%] ${
-                d.seconds > 0 ? "bg-ember-deep" : "border border-dashed border-ink-3"
-              }`}
+                d.seconds > 0
+                  ? `border-[1.5px] ${studyLevel(d.seconds).edge} ${studyLevel(d.seconds).fill}`
+                  : "border border-dashed border-ink-3"
+              } ${d.name === "Today" ? "outline-[1.5px] outline-offset-1 outline-ember-deep" : ""}`}
             />
           ))}
         </dd>

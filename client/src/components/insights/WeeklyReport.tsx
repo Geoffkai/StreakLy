@@ -58,7 +58,8 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
 
   return (
     <section aria-labelledby="week-h">
-      <h2 id="week-h" className={`${HEADING} text-[17px]`}>
+      {/* the selected "Weekly summary" chip already says it on screen; screen readers still get a labelled section */}
+      <h2 id="week-h" className="sr-only">
         Weekly summary
       </h2>
 
@@ -72,7 +73,7 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
         >
           <CaretLeftIcon aria-hidden className="size-5" />
         </button>
-        <p aria-live="polite" className="text-center">
+        <p aria-live="polite" className="min-w-0 text-center">
           <span className="block font-bold">
             {isThisWeek ? "This week" : range}
           </span>
@@ -107,7 +108,7 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
               type="button"
               onClick={exportWeek}
               aria-disabled={exporting || report.session_count === 0}
-              className={`${BTN_QUIET} text-[15px] aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
+              className={`${BTN_QUIET} w-full text-[15px] aria-disabled:cursor-not-allowed aria-disabled:opacity-60 sm:w-auto`}
             >
               <DownloadSimpleIcon aria-hidden className="size-5" />
               {exporting ? "Exporting…" : "Export this week"}
@@ -129,8 +130,18 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
   );
 }
 
-// stacked 30-minute squares, one column per day
+// stacked 30-minute squares, one column per day; ember like the Brand board, today one step deeper
 function DailyHours({ week }: { week: WeekDay[] }) {
+  // an empty week gets one calm line, not seven empty squares
+  if (week.every((d) => d.seconds === 0)) {
+    return (
+      <div className={`mt-3 p-4 ${SHEET}`}>
+        <h3 className={`${HEADING} text-base`}>Daily hours</h3>
+        <p className="mt-1 text-[15px] text-ink-2">No study time this week.</p>
+      </div>
+    );
+  }
+
   return (
     <div className={`mt-3 p-4 ${SHEET}`}>
       <h3 className={`${HEADING} text-base`}>Daily hours</h3>
@@ -142,7 +153,9 @@ function DailyHours({ week }: { week: WeekDay[] }) {
         aria-label={week
           .map((d) => `${d.name} ${formatDuration(d.seconds)}`)
           .join(", ")}
-        className="flex min-h-46.5 items-end gap-1"
+        // gap-0.5 leaves each of the seven columns ~35px at 320px, enough for the "Today" label
+        // no min height: the tallest day sets the chart height, so no empty band above the bars
+        className="flex items-end gap-0.5 sm:gap-1"
       >
         {week.map((d) => {
           // at least one square, so a short session still shows up
@@ -164,7 +177,10 @@ function DailyHours({ week }: { week: WeekDay[] }) {
                   <span className="h-4 w-full rounded-sm border-[1.5px] border-dashed border-ink-3" />
                 ) : (
                   Array.from({ length: squares }, (_, i) => (
-                    <span key={i} className="h-4 w-full rounded-sm bg-ink-2" />
+                    <span
+                      key={i}
+                      className={`h-4 w-full rounded-sm ${isToday ? "bg-ember-deep" : "bg-ember"}`}
+                    />
                   ))
                 )}
               </span>
