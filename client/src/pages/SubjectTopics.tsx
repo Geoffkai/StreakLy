@@ -23,8 +23,10 @@ import {
   HEADING,
   ICON_BTN,
   INPUT,
+  PAGE_TITLE,
   SHEET,
 } from "../components/ui/classes";
+import { subjectDot } from "../components/ui/subjectColor";
 
 type Subject = { id: string; name: string; is_archived: boolean };
 type Topic = {
@@ -73,6 +75,17 @@ export default function SubjectTopics() {
 
   const [focusId, setFocusId] = useState<string | null>(null); // row whose edit button takes focus when it (re)appears
   const [lastArchived, setLastArchived] = useState<Topic | null>(null); // for "Archived X. Undo"
+  const [editing, setEditing] = useState(false); // edit + archive buttons show only while editing
+  const editToggleRef = useRef<HTMLButtonElement>(null);
+  const focusToggleNext = useRef(false); // set when the toggle should take focus after the next render
+
+  // runs after every render: the toggle may only mount once a restored topic is back in the list
+  useEffect(() => {
+    if (focusToggleNext.current) {
+      focusToggleNext.current = false;
+      editToggleRef.current?.focus();
+    }
+  });
 
   useEffect(() => {
     async function load() {
@@ -110,6 +123,12 @@ export default function SubjectTopics() {
 
   function actualSeconds(topicId: string) {
     return progress.find((p) => p.topic_id === topicId)?.actual_seconds ?? 0;
+  }
+
+  function toggleEditing() {
+    setEditing(!editing);
+    setEditingId(null); // leaving edit mode drops an open edit form
+    setFocusId(null); // so entering edit mode doesn't pull focus to an old row
   }
 
   function replaceTopic(updated: Topic) {
@@ -198,7 +217,9 @@ export default function SubjectTopics() {
       replaceTopic(data.topic);
       if (topic.is_archived) {
         setLastArchived(null);
-        setFocusId(topic.id);
+        // the button pressed (Undo / Unarchive) disappears: focus the row's edit button, or the toggle outside edit mode
+        if (editing) setFocusId(topic.id);
+        else focusToggleNext.current = true;
         // /progress/topics leaves out archived topics, so an unarchived one needs its time again
         const progressData = await apiFetch("/progress/topics");
         setProgress(progressData.topics);
@@ -232,7 +253,7 @@ export default function SubjectTopics() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
         <title>Topics · StreakLy</title>
         <p className="text-[15px] font-medium text-ink-2">Loading…</p>
       </main>
@@ -241,7 +262,7 @@ export default function SubjectTopics() {
 
   if (loadError) {
     return (
-      <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
         <title>Topics · StreakLy</title>
         <p role="alert" className={ALERT}>
           {loadError}
@@ -256,11 +277,9 @@ export default function SubjectTopics() {
 
   if (!subject) {
     return (
-      <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
         <title>Subject not found · StreakLy</title>
-        <h1 className={`${HEADING} text-[30px] leading-tight`}>
-          Subject not found
-        </h1>
+        <h1 className={PAGE_TITLE}>Subject not found</h1>
         <p className="mt-2 text-[15px] font-medium text-ink-2">
           It may have been removed, or the link is wrong.
         </p>
@@ -270,9 +289,10 @@ export default function SubjectTopics() {
   }
 
   return (
-    <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
       <title>{`${subject.name} · StreakLy`}</title>
-      <header className="flex items-center gap-2">
+      {/* the title gets the whole width; "+ Topic" sits on the count line so it never squeezes a long name */}
+      <header className="flex items-start gap-1.5">
         <Link
           to="/subjects"
           aria-label="Back to subjects"
@@ -280,25 +300,31 @@ export default function SubjectTopics() {
         >
           <CaretLeftIcon aria-hidden className="size-5" />
         </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className={`${HEADING} text-[30px] leading-tight break-words`}>
+        <div className="min-w-0 flex-1 pt-1.5">
+          <h1 className={PAGE_TITLE}>
+            <span
+              aria-hidden
+              className={`mr-2.5 inline-block size-2.5 rounded-full align-middle ${subjectDot(subject.id)}`}
+            />
             {subject.name}
           </h1>
-          <p className="mt-0.5 text-[13px] font-[550] text-ink-3">
-            {active.length} {active.length === 1 ? "topic" : "topics"}
-          </p>
+          <div className="mt-1 flex items-center justify-between gap-3">
+            <p className="text-[13px] font-[550] text-ink-3">
+              {active.length} {active.length === 1 ? "topic" : "topics"}
+            </p>
+            <button
+              ref={addButtonRef}
+              type="button"
+              aria-label="Add topic"
+              aria-expanded={adding}
+              onClick={() => (adding ? closeAdd() : setAdding(true))}
+              className={`shrink-0 ${BTN_QUIET}`}
+            >
+              <PlusIcon aria-hidden className="size-5" />
+              Topic
+            </button>
+          </div>
         </div>
-        <button
-          ref={addButtonRef}
-          type="button"
-          aria-label="Add topic"
-          aria-expanded={adding}
-          onClick={() => (adding ? closeAdd() : setAdding(true))}
-          className={`shrink-0 ${BTN_QUIET}`}
-        >
-          <PlusIcon aria-hidden className="size-5" />
-          Topic
-        </button>
       </header>
 
       {/* Add */}
@@ -307,7 +333,7 @@ export default function SubjectTopics() {
           onSubmit={handleAdd}
           className={`mt-4 flex flex-col gap-4 p-4 ${SHEET}`}
         >
-          <h2 className={`${HEADING} text-[17px]`}>Add topic</h2>
+          <h2 className={`${HEADING} text-[18px]`}>Add topic</h2>
           <div>
             <label htmlFor="topic-name" className="text-sm font-bold">
               Topic name
@@ -335,14 +361,14 @@ export default function SubjectTopics() {
               {addError}
             </p>
           )}
-          <div className="flex gap-2">
-            <button type="submit" className={`flex-1 ${BTN_PRIMARY}`}>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="submit" className={BTN_PRIMARY}>
               Save
             </button>
             <button
               type="button"
               onClick={closeAdd}
-              className={`flex-1 ${BTN_QUIET}`}
+              className={BTN_QUIET}
             >
               Cancel
             </button>
@@ -382,18 +408,35 @@ export default function SubjectTopics() {
       {active.length > 0 && (
         <section
           aria-label="Estimated vs actual"
-          className={`mt-4 p-4 ${SHEET}`}
+          className={`mt-5 p-4 ${SHEET}`}
         >
-          <div className="mb-3.5 flex gap-7">
-            <div>
-              <p className="text-[12.5px] font-[650] text-ink-2">Estimated</p>
-              <p className={`${HEADING} text-[28px]`}>
+          {/* two equal columns + a size that shrinks a little, so "100h 00m" still fits at 320px */}
+          <div className="mb-3.5 grid grid-cols-2 gap-4">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[12.5px] font-[650] text-ink-2">
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-[3px] border-[1.5px] border-dashed border-indigo bg-indigo-wash"
+                />
+                Estimated
+              </p>
+              <p
+                className={`${HEADING} text-[clamp(24px,7.5vw,28px)] leading-tight break-words`}
+              >
                 {formatDuration(totalEstimated)}
               </p>
             </div>
-            <div>
-              <p className="text-[12.5px] font-[650] text-ink-2">Actual</p>
-              <p className={`${HEADING} text-[28px]`}>
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[12.5px] font-[650] text-ink-2">
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-[3px] bg-ember"
+                />
+                Actual
+              </p>
+              <p
+                className={`${HEADING} text-[clamp(24px,7.5vw,28px)] leading-tight break-words`}
+              >
                 {formatDuration(totalActual)}
               </p>
             </div>
@@ -432,10 +475,20 @@ export default function SubjectTopics() {
 
       {/* Active list */}
       {active.length > 0 && (
-        <section aria-labelledby="topics-heading" className="mt-5">
-          <h2 id="topics-heading" className={`mb-2.5 ${HEADING} text-[17px]`}>
-            Topics
-          </h2>
+        <section aria-labelledby="topics-heading" className="mt-7">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h2 id="topics-heading" className={`${HEADING} min-w-0 text-[18px]`}>
+              Topics
+            </h2>
+            <button
+              ref={editToggleRef}
+              type="button"
+              onClick={toggleEditing}
+              className="min-h-11 shrink-0 cursor-pointer rounded-lg px-1 text-sm font-bold text-ember-ink hover:underline"
+            >
+              {editing ? "Done" : "Edit"}
+            </button>
+          </div>
           <ul className={SHEET}>
             {active.map((topic) => {
               const estimated = topic.estimated_hours * 3600;
@@ -473,14 +526,14 @@ export default function SubjectTopics() {
                         {editError}
                       </p>
                     )}
-                    <div className="flex gap-2">
-                      <button type="submit" className={`flex-1 ${BTN_PRIMARY}`}>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="submit" className={BTN_PRIMARY}>
                         Save
                       </button>
                       <button
                         type="button"
                         onClick={closeEdit}
-                        className={`flex-1 ${BTN_QUIET}`}
+                        className={BTN_QUIET}
                       >
                         Cancel
                       </button>
@@ -490,48 +543,51 @@ export default function SubjectTopics() {
               ) : (
                 <li
                   key={topic.id}
-                  className="border-line pt-2 pr-2 pb-4 pl-3.5 not-first:border-t"
+                  className="border-line px-4 pt-3.5 pb-4 not-first:border-t"
                 >
+                  {/* name + status on one line, meta below, bar last (Ember Evolved .topic);
+                      while editing the icons take the tag's place, pulled in so the row keeps its height */}
                   <div className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 font-bold break-words">
+                    <span className="min-w-0 flex-1 text-base font-bold break-words">
                       {topic.name}
                     </span>
-                    <div className="flex shrink-0">
-                      <button
-                        type="button"
-                        aria-label={`Edit ${topic.name}`}
-                        autoFocus={focusId === topic.id}
-                        onClick={() => startEdit(topic)}
-                        className={ICON_BTN}
-                      >
-                        <PencilSimpleIcon aria-hidden className="size-5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Archive ${topic.name}`}
-                        onClick={() => toggleArchived(topic)}
-                        className={ICON_BTN}
-                      >
-                        <ArchiveIcon aria-hidden className="size-5" />
-                      </button>
-                    </div>
+                    {editing ? (
+                      <div className="-my-2.5 -mr-2 flex shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${topic.name}`}
+                          autoFocus={focusId === topic.id}
+                          onClick={() => startEdit(topic)}
+                          className={ICON_BTN}
+                        >
+                          <PencilSimpleIcon aria-hidden className="size-5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Archive ${topic.name}`}
+                          onClick={() => toggleArchived(topic)}
+                          className={ICON_BTN}
+                        >
+                          <ArchiveIcon aria-hidden className="size-5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="shrink-0">
+                        <StatusTag
+                          estimatedSeconds={estimated}
+                          actualSeconds={actual}
+                        />
+                      </span>
+                    )}
                   </div>
-                  <div className="pr-1.5">
-                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[13px] font-[550] text-ink-3">
-                        Est {formatDuration(estimated)} · Actual{" "}
-                        {formatDuration(actual)}
-                      </p>
-                      <StatusTag
-                        estimatedSeconds={estimated}
-                        actualSeconds={actual}
-                      />
-                    </div>
-                    <ProgressBar
-                      estimatedSeconds={estimated}
-                      actualSeconds={actual}
-                    />
-                  </div>
+                  <p className="mt-1 mb-2.5 text-[13px] font-[550] text-ink-3">
+                    Est {formatDuration(estimated)} · Actual{" "}
+                    {formatDuration(actual)}
+                  </p>
+                  <ProgressBar
+                    estimatedSeconds={estimated}
+                    actualSeconds={actual}
+                  />
                 </li>
               );
             })}
