@@ -194,18 +194,20 @@ Used across `auth/` and `ResetPassword.tsx`. Worth knowing before reading any of
 
 ## 3. Environment variables
 
-There is no `.env.example` yet (see [5.8](#58-no-envexample-files)). Both apps stop at startup with an error if a required value is missing.
+Copy `client/.env.example` and `server/.env.example` to `.env` in the same folder and fill in the values. Both apps stop at startup with an error if a required value is missing.
 
 | App | Variable | Used in | Purpose |
 | --- | --- | --- | --- |
 | client | `VITE_SUPABASE_URL` | `lib/supabase.ts` | Supabase project URL |
 | client | `VITE_SUPABASE_ANON_KEY` | `lib/supabase.ts` | Public key. Safe in the browser; the database's rules decide access. |
-| client | `VITE_API_URL` | not used yet | Base URL of the Express API |
+| client | `VITE_API_URL` | `lib/api.ts` | Base URL of the Express API |
 | server | `DATABASE_URL` | `config/db.ts` | PostgreSQL connection string |
 | server | `SUPABASE_URL` | `lib/supabase.ts` | Same project URL, for token checks |
 | server | `SUPABASE_ANON_KEY` | `lib/supabase.ts` | Same public key |
 | server | `CLIENT_ORIGIN` | `index.ts` | Which site may call the API (CORS). Defaults to `http://localhost:5173`. |
 | server | `PORT` | `index.ts` | Port to listen on. Defaults to 3000. |
+| server | `SUPABASE_SERVICE_ROLE_KEY` | `lib/storage.ts`, `scripts/seed.ts` | Proof photo storage and the Auth admin API. Server only. |
+| server | `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` (and `TEST_USER2_*`, `TEST_USER3_*`) | `test/getTestToken.ts`, `scripts/seed.ts` | Demo accounts for `npm test` and `npm run seed` |
 
 ---
 
@@ -1263,16 +1265,14 @@ Search the project once more before deleting.
 
 ### 5.8 No `.env.example` files
 
-`.gitignore` already allows `.env.example`, but none exists. Add `client/.env.example` and `server/.env.example` with variable names and empty values (see [Section 3](#3-environment-variables)), so a new developer knows what to set.
+Done (2026-12-02): `client/.env.example` and `server/.env.example` list every variable with a placeholder value (see [Section 3](#3-environment-variables)).
 
 ### 5.9 Small cleanups
 
 - [Login.tsx:3-4](../client/src/pages/Login.tsx#L3-L4) imports from `react-router` twice. Merge into one line.
 - The root `package.json` lists `@supabase/supabase-js`, but the root has no code that uses it. Probably installed in the wrong folder.
 - `"main": "index.js"` in the root and `server/package.json` points to a file that doesn't exist. The real entry is `dist/index.js`.
-- The root `README.md` is empty. It should at least say what StreakLy is and how to run both apps.
 - Error messages name the env file differently: `config/db.ts` says ".env", `lib/supabase.ts` says "server/.env".
-- `VITE_API_URL` is set in `client/.env` but not used yet.
 
 ### 5.10 `/reset-password` accepts any session
 
