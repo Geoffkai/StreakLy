@@ -204,7 +204,7 @@ export default function Today() {
   });
 
   return (
-    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
+    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16">
       <title>Today · StreakLy</title>
       {/* date eyebrow + "Today" (Brand & UI); the badge never squeezes the title */}
       <header className="flex items-center justify-between gap-3 pb-5">
@@ -251,11 +251,14 @@ export default function Today() {
           </button>
         </div>
       ) : (
-        <>
-          <WeekStrip today={today} days={days} streak={streak} />
+        // display:contents on phone, so these wrappers draw no box and the stacked order is unchanged
+        <div className="contents desk:grid desk:grid-cols-12 desk:grid-rows-[auto_1fr] desk:gap-x-6 desk:gap-y-8">
+          <div className="contents desk:col-span-7 desk:row-start-1 desk:block">
+            <WeekStrip today={today} days={days} streak={streak} />
+          </div>
 
           {topics.length === 0 ? (
-            <div className="mt-7">
+            <div className="mt-7 desk:col-span-5 desk:col-start-8 desk:row-start-1 desk:mt-0">
               <EmptyState
                 title="No topics yet"
                 action={
@@ -269,118 +272,125 @@ export default function Today() {
             </div>
           ) : (
             <>
-              {/* the next action leads, right under the week (Ember Evolved .next card); the plan follows */}
-              <section aria-labelledby="next-heading" className={`mt-4 flex flex-col gap-3 p-4 ${SHEET}`}>
-                {paused ? (
-                  <>
-                    <h2 id="next-heading" className={`${HEADING} text-[18px] leading-tight`}>
-                      Streak paused
+              {/* right column on desk; it comes before the plan in the DOM so Tab reaches Start session first */}
+              <div className="contents desk:col-span-5 desk:col-start-8 desk:row-span-2 desk:row-start-1 desk:block">
+                {/* the next action leads, right under the week (Ember Evolved .next card); the plan follows */}
+                <section aria-labelledby="next-heading" className={`mt-4 flex flex-col gap-3 p-4 ${SHEET} desk:mt-0`}>
+                  {paused ? (
+                    <>
+                      <h2 id="next-heading" className={`${HEADING} text-[18px] leading-tight`}>
+                        Streak paused
+                      </h2>
+                      <p className="-mt-1 text-[15px] text-ink-2">
+                        Your past days still count, and they stay lit on your calendar. One session
+                        today, even 20 minutes, starts a new streak.
+                      </p>
+                    </>
+                  ) : (
+                    <h2 id="next-heading" className={`${HEADING} text-[18px] leading-tight break-words`}>
+                      {showPlanDone ? "Plan done. Today counts." : `Next up: ${nextTopic?.topic_name}`}
                     </h2>
-                    <p className="-mt-1 text-[15px] text-ink-2">
-                      Your past days still count, and they stay lit on your calendar. One session
-                      today, even 20 minutes, starts a new streak.
-                    </p>
-                  </>
-                ) : (
-                  <h2 id="next-heading" className={`${HEADING} text-[18px] leading-tight break-words`}>
-                    {showPlanDone ? "Plan done. Today counts." : `Next up: ${nextTopic?.topic_name}`}
-                  </h2>
-                )}
+                  )}
 
-                {/* the topic picker stays out of the way until asked for: Change → pick → Start (NFR_2) */}
-                <div className="-mt-2 flex items-center justify-between gap-2">
-                  <p className="min-w-0 text-[13px] font-medium break-words text-ink-3">
-                    {nextTopic && (
-                      <span
-                        aria-hidden
-                        className={`mr-1.5 inline-block size-2 rounded-full align-[0.05em] ${subjectDot(nextTopic.subject_id)}`}
+                  {/* the topic picker stays out of the way until asked for: Change → pick → Start (NFR_2) */}
+                  <div className="-mt-2 flex items-center justify-between gap-2">
+                    <p className="min-w-0 text-[13px] font-medium break-words text-ink-3">
+                      {nextTopic && (
+                        <span
+                          aria-hidden
+                          className={`mr-1.5 inline-block size-2 rounded-full align-[0.05em] ${subjectDot(nextTopic.subject_id)}`}
+                        />
+                      )}
+                      {paused || showPlanDone ? `${nextTopic?.topic_name} · ` : ""}
+                      {nextTopic?.subject_name} · Est {formatDuration((nextTopic?.estimated_hours ?? 0) * 3600)}
+                    </p>
+                    <button
+                      type="button"
+                      aria-expanded={changing}
+                      aria-controls="next-topic-picker"
+                      onClick={() => setChanging(!changing)}
+                      className="min-h-11 shrink-0 cursor-pointer rounded-lg px-1 text-sm font-bold text-ember-ink hover:underline"
+                    >
+                      {changing ? "Done" : "Change topic"}
+                    </button>
+                  </div>
+                  <div id="next-topic-picker">
+                    {changing && (
+                      <TopicSelect
+                        id="next-topic"
+                        label="Topic to study"
+                        topics={topics}
+                        value={nextTopicId}
+                        onChange={setChosenTopicId}
+                        hideLabel
+                        autoFocus
                       />
                     )}
-                    {paused || showPlanDone ? `${nextTopic?.topic_name} · ` : ""}
-                    {nextTopic?.subject_name} · Est {formatDuration((nextTopic?.estimated_hours ?? 0) * 3600)}
+                  </div>
+
+                  <button
+                    ref={startRef}
+                    type="button"
+                    onClick={() => startTimer(nextTopicId)}
+                    className={`${BTN_PRIMARY} w-full py-3 leading-tight`}
+                  >
+                    {/* the heading right above names the topic, so the button stays short */}
+                    <PlayIcon aria-hidden className="size-5 shrink-0" />
+                    Start session
+                  </button>
+                  {/* two equal columns that may wrap a label to two lines; nothing gets wider than the phone.
+                      The desk right column is too narrow for two until 80rem, so they stack there first */}
+                  <div className="grid grid-cols-2 gap-2 desk:grid-cols-1 desk:min-[80rem]:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={openPomodoro}
+                      className={`${BTN_QUIET} min-h-12 px-3 text-sm leading-tight`}
+                    >
+                      <TimerIcon aria-hidden className="size-5 shrink-0" />
+                      <span className="min-w-0 break-words">Pomodoro</span>
+                    </button>
+                    <button
+                      ref={manualButtonRef}
+                      type="button"
+                      aria-expanded={manualOpen}
+                      onClick={() => setManualOpen(!manualOpen)}
+                      className={`${BTN_QUIET} min-h-12 px-3 text-sm leading-tight`}
+                    >
+                      <PlusIcon aria-hidden className="size-5 shrink-0" />
+                      <span className="min-w-0 break-words">Log past session</span>
+                    </button>
+                  </div>
+                </section>
+
+                {manualOpen && (
+                  <ManualEntry
+                    topics={topics}
+                    defaultTopicId={nextTopicId}
+                    today={today}
+                    onSave={saveSession}
+                    onClose={closeManual}
+                  />
+                )}
+
+                {paused && (
+                  <p className="mt-4.5 text-center text-[13px] font-medium text-ink-3 desk:text-left">
+                    Your longest streak is still {streak.longest}{" "}
+                    {streak.longest === 1 ? "day" : "days"}.
                   </p>
-                  <button
-                    type="button"
-                    aria-expanded={changing}
-                    aria-controls="next-topic-picker"
-                    onClick={() => setChanging(!changing)}
-                    className="min-h-11 shrink-0 cursor-pointer rounded-lg px-1 text-sm font-bold text-ember-ink hover:underline"
-                  >
-                    {changing ? "Done" : "Change topic"}
-                  </button>
-                </div>
-                <div id="next-topic-picker">
-                  {changing && (
-                    <TopicSelect
-                      id="next-topic"
-                      label="Topic to study"
-                      topics={topics}
-                      value={nextTopicId}
-                      onChange={setChosenTopicId}
-                      hideLabel
-                      autoFocus
-                    />
-                  )}
-                </div>
+                )}
+              </div>
 
-                <button
-                  ref={startRef}
-                  type="button"
-                  onClick={() => startTimer(nextTopicId)}
-                  className={`${BTN_PRIMARY} w-full py-3 leading-tight`}
-                >
-                  {/* the heading right above names the topic, so the button stays short */}
-                  <PlayIcon aria-hidden className="size-5 shrink-0" />
-                  Start session
-                </button>
-                {/* two equal columns that may wrap a label to two lines; nothing gets wider than the phone */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={openPomodoro}
-                    className={`${BTN_QUIET} min-h-12 px-3 text-sm leading-tight`}
-                  >
-                    <TimerIcon aria-hidden className="size-5 shrink-0" />
-                    <span className="min-w-0 break-words">Pomodoro</span>
-                  </button>
-                  <button
-                    ref={manualButtonRef}
-                    type="button"
-                    aria-expanded={manualOpen}
-                    onClick={() => setManualOpen(!manualOpen)}
-                    className={`${BTN_QUIET} min-h-12 px-3 text-sm leading-tight`}
-                  >
-                    <PlusIcon aria-hidden className="size-5 shrink-0" />
-                    <span className="min-w-0 break-words">Log past session</span>
-                  </button>
-                </div>
-              </section>
-
-              {manualOpen && (
-                <ManualEntry
+              {/* PlanList's own mt-7 is dropped on desk; the grid's row gap spaces it from the week */}
+              <div className="contents desk:col-span-7 desk:row-start-2 desk:block desk:*:mt-0">
+                <PlanList
+                  items={plan}
                   topics={topics}
-                  defaultTopicId={nextTopicId}
-                  today={today}
-                  onSave={saveSession}
-                  onClose={closeManual}
+                  studiedToday={studiedToday}
+                  onAdd={addPlanItem}
+                  onRemove={removePlanItem}
+                  onStart={startTimer}
                 />
-              )}
-
-              {paused && (
-                <p className="mt-4.5 text-center text-[13px] font-medium text-ink-3">
-                  Your longest streak is still {streak.longest}{" "}
-                  {streak.longest === 1 ? "day" : "days"}.
-                </p>
-              )}
-
-              <PlanList
-                items={plan}
-                topics={topics}
-                studiedToday={studiedToday}
-                onAdd={addPlanItem}
-                onRemove={removePlanItem}
-                onStart={startTimer}
-              />
+              </div>
             </>
           )}
 
@@ -398,7 +408,7 @@ export default function Today() {
               onClose={closeFocus}
             />
           )}
-        </>
+        </div>
       )}
     </main>
   );

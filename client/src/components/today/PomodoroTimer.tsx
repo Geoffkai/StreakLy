@@ -162,7 +162,7 @@ export default function PomodoroTimer({ topicId, topicName, shared, onSave, onRu
       )}
 
       <div className="mt-4.5 text-center">
-        <div role="timer" className="font-ui text-[clamp(56px,18vw,88px)] leading-none font-bold tabular-nums text-moon">
+        <div role="timer" className="font-ui text-[clamp(56px,18vw,88px)] leading-none font-bold tabular-nums text-moon desk:text-[112px]">
           {formatClock(remainingSeconds)}
         </div>
         <p className="mt-1.5 text-sm font-semibold text-dusk">

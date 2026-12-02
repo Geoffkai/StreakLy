@@ -128,7 +128,7 @@ export default function SessionTimer({ topicId, estimateSeconds, shared, onSave,
     <>
       <div className="mt-4.5 text-center">
         {/* clamped so "1:02:34" fits a 320px phone and still reads big on a wide one */}
-        <div role="timer" className="font-ui text-[clamp(56px,18vw,88px)] leading-none font-bold tabular-nums text-moon">
+        <div role="timer" className="font-ui text-[clamp(56px,18vw,88px)] leading-none font-bold tabular-nums text-moon desk:text-[112px]">
           {formatClock(elapsed)}
         </div>
         {estimateSeconds > 0 && (

@@ -32,17 +32,17 @@ export default function WeekStrip({ today, days, streak }: Props) {
   const [lead, rest] = caption(streak);
 
   return (
-    <section className={`${SHEET} p-4`} aria-label={`Last 7 days: ${litCount} of 7 studied`}>
+    <section className={`${SHEET} p-4 desk:border-0 desk:bg-transparent desk:shadow-none desk:p-0`} aria-label={`Last 7 days: ${litCount} of 7 studied`}>
       <ol className="flex justify-between gap-1.5">
         {week.map((day) => (
           <li key={day.date} className="flex min-w-0 flex-1 flex-col items-center gap-2">
             <span
-              className={`text-xs ${day.isToday ? "font-extrabold text-ink" : "font-semibold text-ink-2"}`}
+              className={`text-xs desk:text-sm ${day.isToday ? "font-extrabold text-ink" : "font-semibold text-ink-2"}`}
             >
               {day.label}
             </span>
             <span
-              className={`relative block aspect-square w-full max-w-[42px] rounded-[25%] ${
+              className={`relative block aspect-square w-full max-w-[42px] rounded-[25%] desk:max-w-[76px] ${
                 // only the lightest step gets the ember-deep edge (3:1 on white); dashed = no session
                 day.lit ? `border-[1.5px] ${studyLevel(day.seconds).edge}` : "border-[1.5px] border-dashed border-ink-3"
               } ${day.isToday ? "outline-2 outline-offset-2 outline-ember-deep" : ""}`}
@@ -56,6 +56,12 @@ export default function WeekStrip({ today, days, streak }: Props) {
                 }`}
               />
             </span>
+            {/* the sr-only line below already reads the time to screen readers */}
+            {day.lit && (
+              <span aria-hidden className="hidden text-xs font-semibold tabular-nums text-ink-2 desk:block">
+                {formatDuration(day.seconds)}
+              </span>
+            )}
             <span className="sr-only">
               {day.isToday ? "today, " : ""}
               {day.lit ? `studied ${formatDuration(day.seconds)}` : "no session"}
@@ -63,10 +69,11 @@ export default function WeekStrip({ today, days, streak }: Props) {
           </li>
         ))}
       </ol>
-      {/* same words as the Profile calendar legend, so the shades never rely on colour alone (screen readers get the minutes per day) */}
+      {/* same words as the Profile calendar legend, so the shades never rely on colour alone (screen readers get the minutes per day);
+          desk prints the time under each square, so the legend is not needed there */}
       <div
         aria-hidden
-        className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-ink-2"
+        className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-ink-2 desk:hidden"
       >
         <span className="inline-flex items-center gap-1">
           <span className="size-2.5 rounded-[25%] border border-dashed border-ink-3" />
@@ -79,7 +86,7 @@ export default function WeekStrip({ today, days, streak }: Props) {
           </span>
         ))}
       </div>
-      <p className="mt-3 text-sm font-medium text-ink-2">
+      <p className="mt-3 text-sm font-medium text-ink-2 desk:mt-4 desk:text-[17px]">
         <b className="text-ink">{lead}</b> {rest}
       </p>
     </section>

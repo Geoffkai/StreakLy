@@ -50,9 +50,17 @@ function hoursProblem(value: number) {
   return "";
 }
 
+// the desk rail links between subjects in place, so a fresh mount per subject drops the last one's
+// open forms, focus targets and undo note
 export default function SubjectTopics() {
   const { id } = useParams();
+  return <SubjectTopicsPage key={id} />;
+}
+
+function SubjectTopicsPage() {
+  const { id } = useParams();
   const [subject, setSubject] = useState<Subject | null>(null);
+  const [subjects, setSubjects] = useState<Subject[]>([]); // active subjects, for the desk rail
   const [topics, setTopics] = useState<Topic[]>([]);
   const [progress, setProgress] = useState<TopicProgress[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,6 +105,7 @@ export default function SubjectTopics() {
         );
         if (!found) return;
         setSubject(found);
+        setSubjects(data.subjects.filter((s: Subject) => !s.is_archived));
 
         const [topicData, progressData] = await Promise.all([
           apiFetch(`/topics?subjectId=${id}`),
@@ -253,7 +262,7 @@ export default function SubjectTopics() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
+      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16">
         <title>Topics · StreakLy</title>
         <p className="text-[15px] font-medium text-ink-2">Loading…</p>
       </main>
@@ -262,7 +271,7 @@ export default function SubjectTopics() {
 
   if (loadError) {
     return (
-      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
+      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16">
         <title>Topics · StreakLy</title>
         <p role="alert" className={ALERT}>
           {loadError}
@@ -277,7 +286,7 @@ export default function SubjectTopics() {
 
   if (!subject) {
     return (
-      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
+      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16">
         <title>Subject not found · StreakLy</title>
         <h1 className={PAGE_TITLE}>Subject not found</h1>
         <p className="mt-2 text-[15px] font-medium text-ink-2">
@@ -289,347 +298,382 @@ export default function SubjectTopics() {
   }
 
   return (
-    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
+    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16 desk:grid desk:grid-cols-12 desk:gap-x-6">
       <title>{`${subject.name} · StreakLy`}</title>
-      {/* the title gets the whole width; "+ Topic" sits on the count line so it never squeezes a long name */}
-      <header className="flex items-start gap-1.5">
-        <Link
-          to="/subjects"
-          aria-label="Back to subjects"
-          className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl text-ink transition hover:bg-sheet"
-        >
-          <CaretLeftIcon aria-hidden className="size-5" />
-        </Link>
-        <div className="min-w-0 flex-1 pt-1.5">
-          <h1 className={PAGE_TITLE}>
-            <span
-              aria-hidden
-              className={`mr-2.5 inline-block size-2.5 rounded-full align-middle ${subjectDot(subject.id)}`}
-            />
-            {subject.name}
-          </h1>
-          <div className="mt-1 flex items-center justify-between gap-3">
-            <p className="text-[13px] font-[550] text-ink-3">
-              {active.length} {active.length === 1 ? "topic" : "topics"}
-            </p>
-            <button
-              ref={addButtonRef}
-              type="button"
-              aria-label="Add topic"
-              aria-expanded={adding}
-              onClick={() => (adding ? closeAdd() : setAdding(true))}
-              className={`shrink-0 ${BTN_QUIET}`}
-            >
-              <PlusIcon aria-hidden className="size-5" />
-              Topic
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Add */}
-      {adding && (
-        <form
-          onSubmit={handleAdd}
-          className={`mt-4 flex flex-col gap-4 p-4 ${SHEET}`}
-        >
-          <h2 className={`${HEADING} text-[18px]`}>Add topic</h2>
-          <div>
-            <label htmlFor="topic-name" className="text-sm font-bold">
-              Topic name
-            </label>
-            <input
-              type="text"
-              id="topic-name"
-              value={name}
-              placeholder="e.g. Limits"
-              onChange={(e) => setName(e.target.value)}
-              required
-              autoFocus
-              className={`mt-1.5 ${INPUT}`}
-            />
-          </div>
-          <EstimateFields
-            idPrefix="new"
-            hours={hours}
-            minutes={minutes}
-            onHoursChange={setHours}
-            onMinutesChange={setMinutes}
-          />
-          {addError && (
-            <p role="alert" className={ALERT}>
-              {addError}
-            </p>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <button type="submit" className={BTN_PRIMARY}>
-              Save
-            </button>
-            <button
-              type="button"
-              onClick={closeAdd}
-              className={BTN_QUIET}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      {error && (
-        <p role="alert" className={`mt-4 ${ALERT}`}>
-          {error}
+      {/* the rail only shows from 80rem: at 1024 the topic list needs the whole width or names break mid-word.
+          It scrolls on its own when the list is taller than the window; the side padding keeps focus rings in view */}
+      <nav
+        aria-labelledby="subject-rail-label"
+        className="hidden desk:sticky desk:top-10 desk:-mx-1.5 desk:max-h-[calc(100dvh-5rem)] desk:self-start desk:overflow-y-auto desk:px-1.5 desk:pb-1.5 desk:min-[80rem]:col-span-3 desk:min-[80rem]:block"
+      >
+        <p id="subject-rail-label" className="mb-2 px-3 text-[13px] font-bold text-ink-2">
+          Your subjects
         </p>
-      )}
-
-      {/* always mounted so screen readers hear the change */}
-      <div role="status">
-        {lastArchived && (
-          <div
-            key={lastArchived.id}
-            className={`mt-4 flex items-center gap-3 py-1.5 pr-1.5 pl-3.5 text-sm font-semibold ${SHEET}`}
+        <ul className="flex flex-col gap-1">
+          {subjects.map((s) => (
+            <li key={s.id}>
+              <Link
+                to={`/subjects/${s.id}`}
+                aria-current={s.id === subject.id ? "page" : undefined}
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-[650] text-ink-2 hover:bg-sheet hover:text-ink aria-[current=page]:bg-sheet aria-[current=page]:font-bold aria-[current=page]:text-ink aria-[current=page]:ring-1 aria-[current=page]:ring-line"
+              >
+                <span aria-hidden className={`size-2 shrink-0 rounded-full ${subjectDot(s.id)}`} />
+                <span className="min-w-0 break-words">{s.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {/* display:contents on phone; on desk the page sits beside the rail (full width below 80rem, where the rail hides) */}
+      <div className="contents desk:col-span-12 desk:block desk:min-[80rem]:col-span-9">
+        {/* the title gets the whole width; "+ Topic" sits on the count line so it never squeezes a long name */}
+        <header className="flex items-start gap-1.5">
+          <Link
+            to="/subjects"
+            aria-label="Back to subjects"
+            className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl text-ink transition hover:bg-sheet"
           >
-            <span className="min-w-0 flex-1 break-words">
-              Archived {lastArchived.name}.
-            </span>
-            <button
-              type="button"
-              autoFocus
-              onClick={() => toggleArchived(lastArchived)}
-              className={BTN_QUIET}
-            >
-              Undo
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Estimated vs actual for the whole subject */}
-      {active.length > 0 && (
-        <section
-          aria-label="Estimated vs actual"
-          className={`mt-5 p-4 ${SHEET}`}
-        >
-          {/* two equal columns + a size that shrinks a little, so "100h 00m" still fits at 320px */}
-          <div className="mb-3.5 grid grid-cols-2 gap-4">
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[12.5px] font-[650] text-ink-2">
-                <span
-                  aria-hidden
-                  className="size-2.5 shrink-0 rounded-[3px] border-[1.5px] border-dashed border-indigo bg-indigo-wash"
-                />
-                Estimated
+            <CaretLeftIcon aria-hidden className="size-5" />
+          </Link>
+          <div className="min-w-0 flex-1 pt-1.5">
+            <h1 className={PAGE_TITLE}>
+              <span
+                aria-hidden
+                className={`mr-2.5 inline-block size-2.5 rounded-full align-middle ${subjectDot(subject.id)}`}
+              />
+              {subject.name}
+            </h1>
+            <div className="mt-1 flex items-center justify-between gap-3">
+              <p className="text-[13px] font-[550] text-ink-3">
+                {active.length} {active.length === 1 ? "topic" : "topics"}
               </p>
-              <p
-                className={`${HEADING} text-[clamp(24px,7.5vw,28px)] leading-tight break-words`}
-              >
-                {formatDuration(totalEstimated)}
-              </p>
-            </div>
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[12.5px] font-[650] text-ink-2">
-                <span
-                  aria-hidden
-                  className="size-2.5 shrink-0 rounded-[3px] bg-ember"
-                />
-                Actual
-              </p>
-              <p
-                className={`${HEADING} text-[clamp(24px,7.5vw,28px)] leading-tight break-words`}
-              >
-                {formatDuration(totalActual)}
-              </p>
-            </div>
-          </div>
-          <ProgressBar
-            estimatedSeconds={totalEstimated}
-            actualSeconds={totalActual}
-          />
-          <p className="mt-2.5 text-[13px] font-[550] text-ink-3">
-            {Math.round((totalActual / totalEstimated) * 100)}% of your
-            estimate studied so far
-          </p>
-        </section>
-      )}
-
-      {/* Empty state */}
-      {active.length === 0 && !adding && (
-        <div className="mt-5">
-          <EmptyState
-            title="No topics yet"
-            action={
               <button
+                ref={addButtonRef}
                 type="button"
-                onClick={() => setAdding(true)}
-                className={BTN_PRIMARY}
+                aria-label="Add topic"
+                aria-expanded={adding}
+                onClick={() => (adding ? closeAdd() : setAdding(true))}
+                className={`shrink-0 ${BTN_QUIET}`}
               >
                 <PlusIcon aria-hidden className="size-5" />
-                Add topic
+                Topic
               </button>
-            }
+            </div>
+          </div>
+        </header>
+
+        {/* Add */}
+        {adding && (
+          <form
+            onSubmit={handleAdd}
+            className={`mt-4 flex flex-col gap-4 p-4 ${SHEET}`}
           >
-            Add the topics this subject covers, each with a time estimate.
-          </EmptyState>
-        </div>
-      )}
-
-      {/* Active list */}
-      {active.length > 0 && (
-        <section aria-labelledby="topics-heading" className="mt-7">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h2 id="topics-heading" className={`${HEADING} min-w-0 text-[18px]`}>
-              Topics
-            </h2>
-            <button
-              ref={editToggleRef}
-              type="button"
-              onClick={toggleEditing}
-              className="min-h-11 shrink-0 cursor-pointer rounded-lg px-1 text-sm font-bold text-ember-ink hover:underline"
-            >
-              {editing ? "Done" : "Edit"}
-            </button>
-          </div>
-          <ul className={SHEET}>
-            {active.map((topic) => {
-              const estimated = topic.estimated_hours * 3600;
-              const actual = actualSeconds(topic.id);
-
-              return editingId === topic.id ? (
-                <li
-                  key={topic.id}
-                  className="border-line p-3.5 not-first:border-t"
-                >
-                  <form onSubmit={handleEdit} className="flex flex-col gap-4">
-                    <div>
-                      <label htmlFor="edit-name" className="text-sm font-bold">
-                        Topic name
-                      </label>
-                      <input
-                        type="text"
-                        id="edit-name"
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        required
-                        autoFocus
-                        className={`mt-1.5 ${INPUT}`}
-                      />
-                    </div>
-                    <EstimateFields
-                      idPrefix="edit"
-                      hours={editHours}
-                      minutes={editMinutes}
-                      onHoursChange={setEditHours}
-                      onMinutesChange={setEditMinutes}
-                    />
-                    {editError && (
-                      <p role="alert" className={ALERT}>
-                        {editError}
-                      </p>
-                    )}
-                    <div className="grid grid-cols-2 gap-2">
-                      <button type="submit" className={BTN_PRIMARY}>
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        onClick={closeEdit}
-                        className={BTN_QUIET}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                </li>
-              ) : (
-                <li
-                  key={topic.id}
-                  className="border-line px-4 pt-3.5 pb-4 not-first:border-t"
-                >
-                  {/* name + status on one line, meta below, bar last (Ember Evolved .topic);
-                      while editing the icons take the tag's place, pulled in so the row keeps its height */}
-                  <div className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 text-base font-bold break-words">
-                      {topic.name}
-                    </span>
-                    {editing ? (
-                      <div className="-my-2.5 -mr-2 flex shrink-0">
-                        <button
-                          type="button"
-                          aria-label={`Edit ${topic.name}`}
-                          autoFocus={focusId === topic.id}
-                          onClick={() => startEdit(topic)}
-                          className={ICON_BTN}
-                        >
-                          <PencilSimpleIcon aria-hidden className="size-5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Archive ${topic.name}`}
-                          onClick={() => toggleArchived(topic)}
-                          className={ICON_BTN}
-                        >
-                          <ArchiveIcon aria-hidden className="size-5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="shrink-0">
-                        <StatusTag
-                          estimatedSeconds={estimated}
-                          actualSeconds={actual}
-                        />
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 mb-2.5 text-[13px] font-[550] text-ink-3">
-                    Est {formatDuration(estimated)} · Actual{" "}
-                    {formatDuration(actual)}
-                  </p>
-                  <ProgressBar
-                    estimatedSeconds={estimated}
-                    actualSeconds={actual}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-          <div className="mt-3">
-            <BarLegend />
-          </div>
-        </section>
-      )}
-
-      {/* Archived */}
-      {archived.length > 0 && (
-        <details className="group mt-3.5">
-          <summary className="flex min-h-13 cursor-pointer list-none items-center gap-2.5 rounded-lg px-1 text-[15px] font-[650] text-ink-2 hover:text-ink">
-            <ArchiveIcon aria-hidden className="size-5" />
-            Archived topics ({archived.length})
-            <CaretDownIcon
-              aria-hidden
-              className="ml-auto size-5 transition group-open:rotate-180"
+            <h2 className={`${HEADING} text-[18px]`}>Add topic</h2>
+            <div>
+              <label htmlFor="topic-name" className="text-sm font-bold">
+                Topic name
+              </label>
+              <input
+                type="text"
+                id="topic-name"
+                value={name}
+                placeholder="e.g. Limits"
+                onChange={(e) => setName(e.target.value)}
+                required
+                autoFocus
+                className={`mt-1.5 ${INPUT}`}
+              />
+            </div>
+            <EstimateFields
+              idPrefix="new"
+              hours={hours}
+              minutes={minutes}
+              onHoursChange={setHours}
+              onMinutesChange={setMinutes}
             />
-          </summary>
-          <ul className="mt-1 flex flex-col gap-2">
-            {archived.map((topic) => (
-              <li
-                key={topic.id}
-                className="flex items-center gap-3 rounded-2xl border border-dashed border-line-2 py-2 pr-2 pl-4"
+            {addError && (
+              <p role="alert" className={ALERT}>
+                {addError}
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="submit" className={BTN_PRIMARY}>
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={closeAdd}
+                className={BTN_QUIET}
               >
-                <span className="min-w-0 flex-1 font-semibold break-words text-ink-3">
-                  {topic.name}
-                </span>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {error && (
+          <p role="alert" className={`mt-4 ${ALERT}`}>
+            {error}
+          </p>
+        )}
+
+        {/* always mounted so screen readers hear the change */}
+        <div role="status">
+          {lastArchived && (
+            <div
+              key={lastArchived.id}
+              className={`mt-4 flex items-center gap-3 py-1.5 pr-1.5 pl-3.5 text-sm font-semibold ${SHEET}`}
+            >
+              <span className="min-w-0 flex-1 break-words">
+                Archived {lastArchived.name}.
+              </span>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => toggleArchived(lastArchived)}
+                className={BTN_QUIET}
+              >
+                Undo
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Estimated vs actual for the whole subject */}
+        {active.length > 0 && (
+          <section
+            aria-label="Estimated vs actual"
+            className={`mt-5 p-4 ${SHEET} desk:p-6`}
+          >
+            {/* two equal columns + a size that shrinks a little, so "100h 00m" still fits at 320px */}
+            <div className="mb-3.5 grid grid-cols-2 gap-4">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-[12.5px] font-[650] text-ink-2">
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-[3px] border-[1.5px] border-dashed border-indigo bg-indigo-wash"
+                  />
+                  Estimated
+                </p>
+                <p
+                  className={`${HEADING} text-[clamp(24px,7.5vw,28px)] leading-tight break-words desk:text-[56px]`}
+                >
+                  {formatDuration(totalEstimated)}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-[12.5px] font-[650] text-ink-2">
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-[3px] bg-ember"
+                  />
+                  Actual
+                </p>
+                <p
+                  className={`${HEADING} text-[clamp(24px,7.5vw,28px)] leading-tight break-words desk:text-[56px]`}
+                >
+                  {formatDuration(totalActual)}
+                </p>
+              </div>
+            </div>
+            <ProgressBar
+              estimatedSeconds={totalEstimated}
+              actualSeconds={totalActual}
+            />
+            <p className="mt-2.5 text-[13px] font-[550] text-ink-3">
+              {Math.round((totalActual / totalEstimated) * 100)}% of your
+              estimate studied so far
+            </p>
+          </section>
+        )}
+
+        {/* Empty state */}
+        {active.length === 0 && !adding && (
+          <div className="mt-5">
+            <EmptyState
+              title="No topics yet"
+              action={
                 <button
                   type="button"
-                  onClick={() => toggleArchived(topic)}
-                  className={`text-sm ${BTN_QUIET}`}
+                  onClick={() => setAdding(true)}
+                  className={BTN_PRIMARY}
                 >
-                  Unarchive
+                  <PlusIcon aria-hidden className="size-5" />
+                  Add topic
                 </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+              }
+            >
+              Add the topics this subject covers, each with a time estimate.
+            </EmptyState>
+          </div>
+        )}
+
+        {/* Active list */}
+        {active.length > 0 && (
+          <section aria-labelledby="topics-heading" className="mt-7 desk:mt-10">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2 id="topics-heading" className={`${HEADING} min-w-0 text-[18px] desk:text-xl`}>
+                Topics
+              </h2>
+              {/* on desk the legend sits by the heading; the copy under the list is hidden there.
+                  Screen readers skip it: each row already reads its estimate and actual time */}
+              <div aria-hidden className="hidden desk:ml-auto desk:block">
+                <BarLegend />
+              </div>
+              <button
+                ref={editToggleRef}
+                type="button"
+                onClick={toggleEditing}
+                className="min-h-11 shrink-0 cursor-pointer rounded-lg px-1 text-sm font-bold text-ember-ink hover:underline"
+              >
+                {editing ? "Done" : "Edit"}
+              </button>
+            </div>
+            <ul className={SHEET}>
+              {active.map((topic) => {
+                const estimated = topic.estimated_hours * 3600;
+                const actual = actualSeconds(topic.id);
+
+                return editingId === topic.id ? (
+                  <li
+                    key={topic.id}
+                    className="border-line p-3.5 not-first:border-t"
+                  >
+                    <form onSubmit={handleEdit} className="flex flex-col gap-4">
+                      <div>
+                        <label htmlFor="edit-name" className="text-sm font-bold">
+                          Topic name
+                        </label>
+                        <input
+                          type="text"
+                          id="edit-name"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          required
+                          autoFocus
+                          className={`mt-1.5 ${INPUT}`}
+                        />
+                      </div>
+                      <EstimateFields
+                        idPrefix="edit"
+                        hours={editHours}
+                        minutes={editMinutes}
+                        onHoursChange={setEditHours}
+                        onMinutesChange={setEditMinutes}
+                      />
+                      {editError && (
+                        <p role="alert" className={ALERT}>
+                          {editError}
+                        </p>
+                      )}
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="submit" className={BTN_PRIMARY}>
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={closeEdit}
+                          className={BTN_QUIET}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  </li>
+                ) : (
+                  <li
+                    key={topic.id}
+                    className="border-line px-4 pt-3.5 pb-4 not-first:border-t desk:grid desk:grid-cols-[minmax(13rem,1fr)_minmax(0,1.4fr)] desk:items-center desk:gap-x-8"
+                  >
+                    {/* name + status on one line, meta below, bar last (Ember Evolved .topic);
+                        while editing the icons take the tag's place, pulled in so the row keeps its height */}
+                    <div className="flex items-center gap-2 desk:flex-wrap">
+                      {/* desk: a long name takes its own line and the tag drops below, instead of breaking mid-word */}
+                      <span className="min-w-0 flex-1 text-base font-bold break-words desk:basis-auto">
+                        {topic.name}
+                      </span>
+                      {editing ? (
+                        <div className="-my-2.5 -mr-2 flex shrink-0">
+                          <button
+                            type="button"
+                            aria-label={`Edit ${topic.name}`}
+                            autoFocus={focusId === topic.id}
+                            onClick={() => startEdit(topic)}
+                            className={ICON_BTN}
+                          >
+                            <PencilSimpleIcon aria-hidden className="size-5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Archive ${topic.name}`}
+                            onClick={() => toggleArchived(topic)}
+                            className={ICON_BTN}
+                          >
+                            <ArchiveIcon aria-hidden className="size-5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="shrink-0">
+                          <StatusTag
+                            estimatedSeconds={estimated}
+                            actualSeconds={actual}
+                          />
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 mb-2.5 text-[13px] font-[550] text-ink-3 desk:mb-0">
+                      Est {formatDuration(estimated)} · Actual{" "}
+                      {formatDuration(actual)}
+                    </p>
+                    <div className="contents desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:block">
+                      <ProgressBar
+                        estimatedSeconds={estimated}
+                        actualSeconds={actual}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-3 desk:hidden">
+              <BarLegend />
+            </div>
+          </section>
+        )}
+
+        {/* Archived */}
+        {archived.length > 0 && (
+          <details className="group mt-3.5">
+            <summary className="flex min-h-13 cursor-pointer list-none items-center gap-2.5 rounded-lg px-1 text-[15px] font-[650] text-ink-2 hover:text-ink">
+              <ArchiveIcon aria-hidden className="size-5" />
+              Archived topics ({archived.length})
+              <CaretDownIcon
+                aria-hidden
+                className="ml-auto size-5 transition group-open:rotate-180"
+              />
+            </summary>
+            <ul className="mt-1 flex flex-col gap-2">
+              {archived.map((topic) => (
+                <li
+                  key={topic.id}
+                  className="flex items-center gap-3 rounded-2xl border border-dashed border-line-2 py-2 pr-2 pl-4"
+                >
+                  <span className="min-w-0 flex-1 font-semibold break-words text-ink-3">
+                    {topic.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => toggleArchived(topic)}
+                    className={`text-sm ${BTN_QUIET}`}
+                  >
+                    Unarchive
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
     </main>
   );
 }

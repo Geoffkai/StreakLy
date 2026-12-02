@@ -85,7 +85,7 @@ export default function FocusView({
       // never wider than the screen: max-w-[100vw] plus border-box padding inside
       className="night m-0 box-border h-dvh max-h-none w-full max-w-[100vw] overflow-y-auto border-0 bg-night p-0 text-moon backdrop:bg-night"
     >
-      <div className="mx-auto box-border w-full max-w-xl px-4 pt-5 pb-10">
+      <div className="mx-auto box-border w-full max-w-xl px-4 pt-5 pb-10 desk:max-w-2xl desk:pt-12">
         <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 pb-4">
           <button
             type="button"

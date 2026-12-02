@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { apiFetch } from "../lib/api";
+import { formatDuration } from "../lib/dates";
 import {
   PlusIcon,
   PencilSimpleIcon,
@@ -9,6 +10,12 @@ import {
   CaretRightIcon,
 } from "@phosphor-icons/react";
 import EmptyState from "../components/ui/EmptyState";
+import {
+  ProgressBar,
+  BarLegend,
+  StatusTag,
+  estimateStatus,
+} from "../components/topics/TopicProgress";
 import {
   ALERT,
   BTN_PRIMARY,
@@ -22,7 +29,47 @@ import {
 import { subjectDot } from "../components/ui/subjectColor";
 
 type Subject = { id: string; name: string; is_archived: boolean };
-type TopicProgress = { subject_id: string };
+type TopicProgress = {
+  subject_id: string;
+  estimated_hours: number;
+  actual_seconds: number;
+};
+
+// the desk-only row cells (bar, totals, status); the bar is aria-hidden, the text joins the link's name
+function ProgressCells({ estimated, actual }: { estimated: number; actual: number }) {
+  const status = estimateStatus(estimated, actual);
+  // a tag only where it says something new (over, or on target); under the estimate, the time left is more useful
+  const tagged = status === "over" || status === "on-target";
+
+  return (
+    <>
+      <div className="hidden desk:block">
+        <ProgressBar estimatedSeconds={estimated} actualSeconds={actual} />
+      </div>
+      <span className="hidden text-[13px] font-[550] tabular-nums text-ink-2 desk:block">
+        {/* no estimate means no topics yet, so the row stays quiet */}
+        {estimated > 0 && (
+          <>
+            {formatDuration(actual)}
+            <span className="sr-only"> studied</span> of {formatDuration(estimated)}
+            <span className="sr-only"> estimated</span>
+          </>
+        )}
+      </span>
+      <span className="hidden desk:block">
+        {tagged ? (
+          <StatusTag estimatedSeconds={estimated} actualSeconds={actual} />
+        ) : (
+          estimated > 0 && (
+            <span className="text-[13px] font-medium tabular-nums text-ink-3">
+              {formatDuration(estimated - actual)} left
+            </span>
+          )
+        )}
+      </span>
+    </>
+  );
+}
 
 export default function Subjects() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -78,6 +125,15 @@ export default function Subjects() {
 
   function topicCount(subjectId: string) {
     return progress.filter((p) => p.subject_id === subjectId).length;
+  }
+
+  // estimate vs actual summed over a subject's active topics (desk rows)
+  function subjectTotals(subjectId: string) {
+    const rows = progress.filter((p) => p.subject_id === subjectId);
+    return {
+      estimated: rows.reduce((sum, p) => sum + p.estimated_hours * 3600, 0),
+      actual: rows.reduce((sum, p) => sum + p.actual_seconds, 0),
+    };
   }
 
   async function handleAdd(e: React.FormEvent) {
@@ -167,35 +223,41 @@ export default function Subjects() {
   const archived = subjects.filter((s) => s.is_archived === true);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-xl bg-paper px-4 pt-6 pb-28 text-ink sm:px-6">
+    <main className="mx-auto min-h-dvh max-w-xl bg-paper px-4 pt-6 pb-28 text-ink sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16">
       <title>Subjects · StreakLy</title>
-      <h1 className={PAGE_TITLE}>Subjects</h1>
-      <p className="mt-2 text-[15px] font-medium text-ink-2">
-        Group your topics by course.
-      </p>
+      {/* display:contents on phone; on desk the title and the add form share one row */}
+      <div className="contents desk:grid desk:grid-cols-12 desk:items-end desk:gap-x-6">
+        <h1 className={`${PAGE_TITLE} desk:col-span-7`}>Subjects</h1>
+        <p className="mt-2 text-[15px] font-medium text-ink-2 desk:col-span-7">
+          Group your topics by course.
+        </p>
 
-      {/* Add */}
-      <form onSubmit={handleAdd} className="mt-6">
-        {/* a visible label: the placeholder disappears once you type (WCAG 3.3.2) */}
-        <label htmlFor="name" className="mb-1 block text-[13px] font-bold text-ink-2">
-          Subject name
-        </label>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            id="name"
-            value={name}
-            placeholder="e.g. CMSC 128"
-            onChange={(e) => setName(e.target.value)}
-            required
-            className={`flex-1 ${INPUT}`}
-          />
-          <button type="submit" className={BTN_PRIMARY}>
-            <PlusIcon aria-hidden className="size-5" />
-            Add
-          </button>
-        </div>
-      </form>
+        {/* Add */}
+        <form
+          onSubmit={handleAdd}
+          className="mt-6 desk:col-span-5 desk:col-start-8 desk:row-span-2 desk:row-start-1 desk:mt-0"
+        >
+          {/* a visible label: the placeholder disappears once you type (WCAG 3.3.2) */}
+          <label htmlFor="name" className="mb-1 block text-[13px] font-bold text-ink-2">
+            Subject name
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              id="name"
+              value={name}
+              placeholder="e.g. CMSC 128"
+              onChange={(e) => setName(e.target.value)}
+              required
+              className={`flex-1 ${INPUT}`}
+            />
+            <button type="submit" className={BTN_PRIMARY}>
+              <PlusIcon aria-hidden className="size-5" />
+              Add
+            </button>
+          </div>
+        </form>
+      </div>
       {error && (
         <p role="alert" className={`mt-4 ${ALERT}`}>
           {error}
@@ -241,7 +303,7 @@ export default function Subjects() {
 
       {/* Empty state */}
       {!loading && !loadError && active.length === 0 && (
-        <div className="mt-5">
+        <div className="mt-5 desk:mt-10">
           <EmptyState title="No subjects yet">
             Add the courses you're taking this semester.
           </EmptyState>
@@ -250,9 +312,9 @@ export default function Subjects() {
 
       {/* Active list */}
       {active.length > 0 && (
-        <section aria-labelledby="subjects-heading" className="mt-5">
+        <section aria-labelledby="subjects-heading" className="mt-5 desk:mt-10">
           <div className="mb-2 flex items-center justify-between gap-3">
-            <h2 id="subjects-heading" className={`${HEADING} min-w-0 text-[18px]`}>
+            <h2 id="subjects-heading" className={`${HEADING} min-w-0 text-[18px] desk:text-xl`}>
               Your subjects
             </h2>
             <button
@@ -311,7 +373,7 @@ export default function Subjects() {
                   {/* the link wraps only the name so the buttons stay separate controls; dot + name are the identity */}
                   <Link
                     to={`/subjects/${subject.id}`}
-                    className="group flex min-h-11 min-w-0 flex-1 items-center rounded-xl"
+                    className="group flex min-h-11 min-w-0 flex-1 items-center rounded-xl desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_9rem_minmax(8rem,max-content)_auto] desk:gap-x-6"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start gap-2">
@@ -328,6 +390,7 @@ export default function Subjects() {
                         {topicCount(subject.id) === 1 ? "topic" : "topics"}
                       </span>
                     </span>
+                    <ProgressCells {...subjectTotals(subject.id)} />
                     <CaretRightIcon
                       aria-hidden
                       className="mx-1 size-5 shrink-0 text-ink-3 transition group-hover:translate-x-0.5 motion-reduce:transition-none"
@@ -358,6 +421,9 @@ export default function Subjects() {
               ),
             )}
           </ul>
+          <div aria-hidden className="mt-3 hidden desk:block">
+            <BarLegend />
+          </div>
         </section>
       )}
 
