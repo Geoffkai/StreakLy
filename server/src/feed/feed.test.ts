@@ -14,10 +14,12 @@ const POST_KEYS = [
   "proof_url",
   "reactions",
   "started_at",
+  "subject_id",
   "subject_name",
   "topic_name",
   "user_id",
   "user_name",
+  "user_streak",
 ];
 
 let token: string;
@@ -25,8 +27,14 @@ let userId: string;
 let subjectId: string;
 let ownSharedSessionId: string; //2021-04-05, shared by the caller themself
 
-function getFeed(as: string) {
-  return request(app).get("/feed").set("Authorization", `Bearer ${as}`);
+// the server only accepts a today within a day of its own utc date
+const serverToday = new Date().toISOString().slice(0, 10);
+
+function getFeed(as: string, today?: string) {
+  return request(app)
+    .get("/feed")
+    .query(today === undefined ? {} : { today })
+    .set("Authorization", `Bearer ${as}`);
 }
 
 function putReaction(as: string, sessionId: string, body: object) {
@@ -136,6 +144,34 @@ describe("GET /feed", () => {
     for (const post of res.body.posts) {
       expect(post.user_id).not.toBe(userId);
     }
+  });
+
+  test("user_streak is null on every post when no today is sent", async () => {
+    const res = await getFeed(token);
+
+    for (const post of res.body.posts) {
+      expect(post.user_streak).toBeNull();
+    }
+  });
+
+  test("rejects a today that isn't a real date", async () => {
+    const res = await getFeed(token, "2021-02-30");
+
+    expect(res.status).toBe(422);
+    expect(typeof res.body.message).toBe("string");
+  });
+
+  test("rejects a today that isn't YYYY-MM-DD", async () => {
+    const res = await getFeed(token, "April 11");
+
+    expect(res.status).toBe(422);
+  });
+
+  test("rejects a past today, so streaks can't be replayed day by day", async () => {
+    const res = await getFeed(token, "2021-04-11");
+
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ message: "today must be your current date" });
   });
 });
 
@@ -293,7 +329,16 @@ describe.skipIf(!process.env.TEST_USER2_EMAIL)("feed between two users", () => {
       local_date: "2021-04-10",
       reactions: { fire: 0, clap: 0, heart: 0 },
       my_reaction: null,
+      user_streak: null,
     });
+  });
+
+  // exact streak values are checked in progress.test.ts (findCurrentStreaks)
+  test("user_streak is the friend's current streak when today is sent", async () => {
+    const res = await getFeed(token, serverToday);
+
+    expect(res.status).toBe(200);
+    expect(findPost(res, sharedId).user_streak).toEqual(expect.any(Number));
   });
 
   test("friendship works in both directions: the addressee sees the requester's shared session", async () => {

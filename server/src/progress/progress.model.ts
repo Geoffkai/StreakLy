@@ -48,6 +48,35 @@ export async function findStreak(
   return result.rows[0];
 }
 
+// findStreak's current rule for many users at once; users with no live run are absent (0)
+export async function findCurrentStreaks(
+  userIds: string[],
+  today: string,
+): Promise<Map<string, number>> {
+  const result = await pool.query<{ user_id: string; current: number }>(
+    `WITH days AS (
+      SELECT DISTINCT user_id, local_date AS d
+      FROM study_sessions
+      WHERE user_id = ANY($1::uuid[]) AND local_date <= $2::date
+    ),
+    runs AS (
+      SELECT user_id, count(*)::int AS len, max(d) AS last_day
+      FROM (
+        SELECT user_id, d, d - (row_number() OVER (PARTITION BY user_id ORDER BY d))::int AS grp
+        FROM days
+      ) numbered
+      GROUP BY user_id, grp
+    )
+    SELECT user_id, max(len)::int AS current
+    FROM runs
+    WHERE last_day >= $2::date - 1
+    GROUP BY user_id`,
+    [userIds, today],
+  );
+
+  return new Map(result.rows.map((r) => [r.user_id, r.current]));
+}
+
 export async function findCalendarDays(
   userId: string,
   from: string,

@@ -7,6 +7,7 @@ export type Post = {
   user_id: string;
   user_name: string;
   topic_name: string;
+  subject_id: string;
   subject_name: string;
   duration_seconds: number;
   started_at: Date;
@@ -36,7 +37,7 @@ const VISIBLE_TO_CALLER = `ss.is_shared
 export async function findFeed(userId: string): Promise<Post[]> {
   const result = await pool.query<Post>(
     `SELECT ss.id, ss.user_id, p.name AS user_name, t.name AS topic_name,
-      s.name AS subject_name, ss.duration_seconds, ss.started_at,
+      s.id AS subject_id, s.name AS subject_name, ss.duration_seconds, ss.started_at,
       ss.local_date::text AS local_date, ss.proof_image_path,
       json_build_object(
         'fire', count(r.id) FILTER (WHERE r.type = 'fire'),
@@ -50,7 +51,7 @@ export async function findFeed(userId: string): Promise<Post[]> {
     JOIN subjects s ON s.id = t.subject_id
     LEFT JOIN reactions r ON r.study_session_id = ss.id
     WHERE ${VISIBLE_TO_CALLER}
-    GROUP BY ss.id, p.name, t.name, s.name
+    GROUP BY ss.id, p.name, t.name, s.id
     ORDER BY ss.started_at DESC, ss.id
     LIMIT 50`,
     [userId],

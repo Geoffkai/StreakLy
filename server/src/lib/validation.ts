@@ -43,3 +43,10 @@ export function parseLocalDate(value: unknown): string | null {
   //JS rolls 2026-02-30 over to 2026-03-02; if the day changed, it wasnt' real
   return date.toISOString().slice(0, 10) === value ? value : null;
 }
+
+// time zones span utc-12 to utc+14, so a client's real today is at most one day off the server's utc date
+export function isCurrentDay(date: string): boolean {
+  const serverToday = new Date().toISOString().slice(0, 10);
+  const diff = Date.parse(`${date}T00:00:00Z`) - Date.parse(`${serverToday}T00:00:00Z`);
+  return Math.abs(diff) <= 24 * 60 * 60 * 1000;
+}

@@ -9,6 +9,8 @@ import {
   deleteFriendship,
 } from "./friends.model";
 import { isDuplicate, isInvalidId } from "../lib/dbErrors";
+import { parseLocalDate, isCurrentDay } from "../lib/validation";
+import { findCurrentStreaks } from "../progress/progress.model";
 
 // foreign key failed: the user_id has no profile
 function isUnknownProfile(value: unknown): boolean {
@@ -39,10 +41,32 @@ export async function searchUsers(req: Request, res: Response) {
   }
 }
 
-export async function listFriends(_req: Request, res: Response) {
+export async function listFriends(req: Request, res: Response) {
   try {
+    const today = parseLocalDate(req.query.today);
+    if (req.query.today !== undefined && !today) {
+      return res.status(422).json({ message: "today must be YYYY-MM-DD" });
+    }
+    // a past today would let a friend replay your streak day by day and rebuild your study history
+    if (today && !isCurrentDay(today)) {
+      return res
+        .status(422)
+        .json({ message: "today must be your current date" });
+    }
+
     const lists = await findFriendships(res.locals.userId);
-    return res.status(200).json(lists);
+    // accepted friends only: pending requests and strangers get no streak
+    const streaks = today
+      ? await findCurrentStreaks(lists.friends.map((f) => f.user_id), today)
+      : null;
+
+    return res.status(200).json({
+      ...lists,
+      friends: lists.friends.map((f) => ({
+        ...f,
+        streak: streaks ? (streaks.get(f.user_id) ?? 0) : null,
+      })),
+    });
   } catch (err) {
     console.error(err);
     return res

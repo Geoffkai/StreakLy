@@ -1,9 +1,10 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, afterEach, vi } from "vitest";
 import {
   parseName,
   parseHours,
   parseLocalDate,
   parseTimeStamp,
+  isCurrentDay,
 } from "./validation";
 
 describe("parseName", () => {
@@ -83,5 +84,29 @@ describe("parseTimeStamp", () => {
 
   test("rejects text that isn't a date", () => {
     expect(parseTimeStamp("2026-11-32T01:00:00.000Z")).toBeNull();
+  });
+});
+
+describe("isCurrentDay", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("accepts the server's utc date and one day either side", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-03T12:00:00.000Z"));
+
+    expect(isCurrentDay("2026-12-03")).toBe(true);
+    expect(isCurrentDay("2026-12-02")).toBe(true);
+    expect(isCurrentDay("2026-12-04")).toBe(true);
+  });
+
+  test("rejects a day two or more days away", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-03T12:00:00.000Z"));
+
+    expect(isCurrentDay("2026-12-01")).toBe(false);
+    expect(isCurrentDay("2026-12-05")).toBe(false);
+    expect(isCurrentDay("2021-04-11")).toBe(false);
   });
 });

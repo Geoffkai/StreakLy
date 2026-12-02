@@ -10,6 +10,9 @@ let token: string;
 let userId: string;
 let userName: string;
 
+// the server only accepts a today within a day of its own utc date
+const serverToday = new Date().toISOString().slice(0, 10);
+
 function search(as: string, q: string) {
   return request(app)
     .get("/friends/search")
@@ -17,8 +20,11 @@ function search(as: string, q: string) {
     .set("Authorization", `Bearer ${as}`);
 }
 
-function getLists(as: string) {
-  return request(app).get("/friends").set("Authorization", `Bearer ${as}`);
+function getLists(as: string, today?: string) {
+  return request(app)
+    .get("/friends")
+    .query(today === undefined ? {} : { today })
+    .set("Authorization", `Bearer ${as}`);
 }
 
 function sendRequest(as: string, body: object) {
@@ -129,6 +135,43 @@ describe("GET /friends", () => {
     expect(Array.isArray(res.body.friends)).toBe(true);
     expect(Array.isArray(res.body.incoming)).toBe(true);
     expect(Array.isArray(res.body.outgoing)).toBe(true);
+  });
+
+  test("streak is null on every friend when no today is sent", async () => {
+    const res = await getLists(token);
+
+    for (const friend of res.body.friends) {
+      expect(friend.streak).toBeNull();
+    }
+  });
+
+  test("pending requests carry no streak, even with today", async () => {
+    const res = await getLists(token, serverToday);
+
+    expect(res.status).toBe(200);
+    for (const pending of [...res.body.incoming, ...res.body.outgoing]) {
+      expect(pending).not.toHaveProperty("streak");
+    }
+  });
+
+  test("rejects a today that isn't a real date", async () => {
+    const res = await getLists(token, "2022-02-30");
+
+    expect(res.status).toBe(422);
+    expect(typeof res.body.message).toBe("string");
+  });
+
+  test("rejects a today that isn't YYYY-MM-DD", async () => {
+    const res = await getLists(token, "tomorrow");
+
+    expect(res.status).toBe(422);
+  });
+
+  test("rejects a past today, so streaks can't be replayed day by day", async () => {
+    const res = await getLists(token, "2021-04-11");
+
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ message: "today must be your current date" });
   });
 });
 
@@ -245,6 +288,7 @@ describe.skipIf(!process.env.TEST_USER2_EMAIL)("friends between two users", () =
   let otherId: string;
   let otherName: string;
   let friendshipId: string;
+  let otherSubjectId: string; //the other user's study days: 2022-02-07, 08 and 09, unshared
 
   async function deleteFriendshipBetweenUs() {
     await pool.query(
@@ -268,10 +312,39 @@ describe.skipIf(!process.env.TEST_USER2_EMAIL)("friends between two users", () =
 
     //a leftover friendship from a crashed run would make the first request 409
     await deleteFriendshipBetweenUs();
+
+    const subject = await request(app)
+      .post("/subjects")
+      .set("Authorization", `Bearer ${otherToken}`)
+      .send({ name: "Friends Test Subject" });
+    expect(subject.status).toBe(201);
+    otherSubjectId = subject.body.subject.id;
+    const topic = await request(app)
+      .post("/topics")
+      .set("Authorization", `Bearer ${otherToken}`)
+      .send({ subject_id: otherSubjectId, name: "Friends Topic", estimated_hours: 1 });
+    for (const day of ["2022-02-07", "2022-02-08", "2022-02-09"]) {
+      const session = await request(app)
+        .post("/sessions")
+        .set("Authorization", `Bearer ${otherToken}`)
+        .send({
+          topic_id: topic.body.topic.id,
+          started_at: `${day}T09:00:00.000Z`,
+          ended_at: `${day}T10:00:00.000Z`,
+          local_date: day,
+          is_shared: false,
+        });
+      expect(session.status).toBe(201);
+    }
   });
 
   afterAll(async () => {
     await deleteFriendshipBetweenUs();
+    //deleting the subject also deletes its topics and sessions (on delete cascade)
+    await pool.query("DELETE FROM subjects WHERE id = $1 AND user_id = $2", [
+      otherSubjectId,
+      otherId,
+    ]);
   });
 
   test("search shows null status between strangers", async () => {
@@ -363,9 +436,22 @@ describe.skipIf(!process.env.TEST_USER2_EMAIL)("friends between two users", () =
       "friendship_id",
       "name",
       "since",
+      "streak",
       "user_id",
     ]);
     expect(friend.user_id).toBe(otherId);
+    expect(friend.streak).toBeNull();
+  });
+
+  // exact streak values are checked in progress.test.ts (findCurrentStreaks)
+  test("streak is the friend's current streak when today is sent", async () => {
+    const res = await getLists(token, serverToday);
+    const friend = res.body.friends.find(
+      (f: { user_id: string }) => f.user_id === otherId,
+    );
+
+    expect(res.status).toBe(200);
+    expect(friend.streak).toEqual(expect.any(Number));
   });
 
   test("search shows friends to both sides", async () => {

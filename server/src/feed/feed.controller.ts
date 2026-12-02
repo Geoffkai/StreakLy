@@ -6,12 +6,35 @@ import {
 } from "./feed.model";
 import { isInvalidId } from "../lib/dbErrors";
 import { withProofUrls } from "../lib/storage";
+import { parseLocalDate, isCurrentDay } from "../lib/validation";
+import { findCurrentStreaks } from "../progress/progress.model";
 
-export async function listFeed(_req: Request, res: Response) {
+export async function listFeed(req: Request, res: Response) {
   try {
+    // streaks are optional: without the client's today the server can't tell a live one
+    const today = parseLocalDate(req.query.today);
+    if (req.query.today !== undefined && !today) {
+      return res.status(422).json({ message: "today must be YYYY-MM-DD" });
+    }
+    // a past today would let a friend replay your streak day by day and rebuild your study history
+    if (today && !isCurrentDay(today)) {
+      return res
+        .status(422)
+        .json({ message: "today must be your current date" });
+    }
+
     // photos are signed only for rows the feed query already allowed (D31)
     const posts = await withProofUrls(await findFeed(res.locals.userId));
-    return res.status(200).json({ posts });
+    const streaks = today
+      ? await findCurrentStreaks(posts.map((p) => p.user_id), today)
+      : null;
+
+    return res.status(200).json({
+      posts: posts.map((p) => ({
+        ...p,
+        user_streak: streaks ? (streaks.get(p.user_id) ?? 0) : null,
+      })),
+    });
   } catch (err) {
     console.error(err);
     return res

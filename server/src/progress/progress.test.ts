@@ -3,6 +3,7 @@ import request from "supertest";
 import { app } from "../app";
 import { getTestToken } from "../test/getTestToken";
 import { pool } from "../config/db";
+import { findCurrentStreaks } from "./progress.model";
 
 let token: string;
 let userId: string;
@@ -182,6 +183,83 @@ describe("GET /progress/streak", () => {
     const res = await get("/progress/streak?today=2020-3-12");
 
     expect(res.status).toBe(422);
+  });
+});
+
+// the friends' streak behind GET /feed and GET /friends; those routes only take a current today,
+// so the exact values are checked here against this file's reserved 2020-03 days
+describe("findCurrentStreaks", () => {
+  test("counts a run that ends today, unshared sessions included", async () => {
+    const streaks = await findCurrentStreaks([userId], "2020-03-12");
+
+    expect(streaks.get(userId)).toBe(3);
+  });
+
+  test("ignores days after the given today", async () => {
+    const streaks = await findCurrentStreaks([userId], "2020-03-11");
+
+    expect(streaks.get(userId)).toBe(2);
+  });
+
+  test("keeps the run alive the day after, then leaves the user out", async () => {
+    const nextDay = await findCurrentStreaks([userId], "2020-03-13");
+    const twoDaysLater = await findCurrentStreaks([userId], "2020-03-14");
+
+    expect(nextDay.get(userId)).toBe(3);
+    //no entry means 0: the controllers fall back with ?? 0
+    expect(twoDaysLater.has(userId)).toBe(false);
+  });
+
+  test("returns only the ids asked for", async () => {
+    const NIL_ID = "00000000-0000-0000-0000-000000000000";
+    const streaks = await findCurrentStreaks([NIL_ID], "2020-03-12");
+
+    expect(streaks.size).toBe(0);
+  });
+
+  // needs TEST_USER2_EMAIL / TEST_USER2_PASSWORD in server/.env
+  describe.skipIf(!process.env.TEST_USER2_EMAIL)("with two users", () => {
+    let otherId: string;
+    let otherSubjectId: string; //the other user's only 2020-03 day: 03-11
+
+    beforeAll(async () => {
+      const other = await getTestToken(2);
+      otherId = other.userId;
+
+      const subject = await request(app)
+        .post("/subjects")
+        .set("Authorization", `Bearer ${other.token}`)
+        .send({ name: "Progress Test Other Subject" });
+      otherSubjectId = subject.body.subject.id;
+      const topic = await request(app)
+        .post("/topics")
+        .set("Authorization", `Bearer ${other.token}`)
+        .send({ subject_id: otherSubjectId, name: "Other Topic", estimated_hours: 1 });
+      const session = await request(app)
+        .post("/sessions")
+        .set("Authorization", `Bearer ${other.token}`)
+        .send({
+          topic_id: topic.body.topic.id,
+          started_at: "2020-03-11T09:00:00.000Z",
+          ended_at: "2020-03-11T10:00:00.000Z",
+          local_date: "2020-03-11",
+        });
+      expect(session.status).toBe(201);
+    });
+
+    afterAll(async () => {
+      await pool.query("DELETE FROM subjects WHERE id = $1 AND user_id = $2", [
+        otherSubjectId,
+        otherId,
+      ]);
+    });
+
+    test("counts each user's own run in one call", async () => {
+      const streaks = await findCurrentStreaks([userId, otherId], "2020-03-12");
+
+      expect(streaks.get(userId)).toBe(3);
+      expect(streaks.get(otherId)).toBe(1);
+    });
   });
 });
 
