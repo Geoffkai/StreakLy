@@ -63,8 +63,8 @@ export default function EstimateList({ refreshKey }: { refreshKey: number }) {
   if (!error && topics?.length === 0 && !hasSubjects) return null;
 
   return (
-    <section aria-labelledby="estimate-h" className="mt-7">
-      <h2 id="estimate-h" className={`${HEADING} text-[18px]`}>
+    <section aria-labelledby="estimate-h" className="mt-7 desk:mt-0">
+      <h2 id="estimate-h" className={`${HEADING} text-[18px] desk:text-xl`}>
         Estimated vs actual
       </h2>
       {groups.length > 0 && (

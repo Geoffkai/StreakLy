@@ -16,7 +16,7 @@ export default function ThisWeek({ refreshKey }: { refreshKey: number }) {
 
   return (
     <section aria-labelledby="this-week-h">
-      <h2 id="this-week-h" className={`${HEADING} text-[18px]`}>
+      <h2 id="this-week-h" className={`${HEADING} text-[18px] desk:text-xl`}>
         This week
       </h2>
       {error ? (

@@ -5,8 +5,10 @@ import type { Report, WeekDay } from "./useWeekReport";
 
 const LABEL = "text-[12.5px] font-[650] text-ink-2";
 // clamp: "12h 30m" fits a half-width card on a 320px phone (22px) and grows to 30px on wider screens
+// desk: on Analytics the card sits in the 5/12 column, so the size follows that column's width:
+// "12h 30m" stays on one line from 1024px (~31px) and reaches 48px by about 1300px
 const BIG =
-  "mt-0.5 mb-2 font-display text-[clamp(22px,7vw,30px)] leading-[1.1] font-[750] tracking-[-0.02em] break-words";
+  "mt-0.5 mb-2 font-display text-[clamp(22px,7vw,30px)] leading-[1.1] font-[750] tracking-[-0.02em] break-words desk:text-[clamp(30px,6vw_-_30px,48px)]";
 const META = "text-[13px] font-[550] text-ink-3";
 
 function plural(count: number, word: string) {
@@ -36,7 +38,8 @@ export default function WeekStats({ report, week }: { report: Report; week: Week
             <span
               key={d.date}
               // flex-1 + max-w so the seven squares shrink instead of overflowing at 320px
-              className={`aspect-square max-w-3.5 min-w-0 flex-1 rounded-[25%] ${
+              // desk: the cap rises to 18px; flex-1 still shrinks them in a narrow card
+              className={`aspect-square max-w-3.5 min-w-0 flex-1 rounded-[25%] desk:max-w-[18px] ${
                 d.seconds > 0
                   ? `border-[1.5px] ${studyLevel(d.seconds).edge} ${studyLevel(d.seconds).fill}`
                   : "border border-dashed border-ink-3"

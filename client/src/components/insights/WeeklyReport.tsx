@@ -59,7 +59,8 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
   return (
     <section aria-labelledby="week-h">
       {/* the selected "Weekly summary" chip already says it on screen; screen readers still get a labelled section */}
-      <h2 id="week-h" className="sr-only">
+      {/* desk hides the chips and shows both reports, so the heading becomes visible there */}
+      <h2 id="week-h" className="sr-only desk:not-sr-only desk:font-display desk:text-xl desk:font-[750] desk:tracking-[-0.02em]">
         Weekly summary
       </h2>
 
@@ -172,14 +173,15 @@ function DailyHours({ week }: { week: WeekDay[] }) {
               >
                 {shortHours(d.seconds)}
               </span>
+              {/* desk: 22px squares, so an 8-hour day (16 squares) stays under 400px tall */}
               <span className="flex w-full max-w-5.5 flex-col-reverse gap-0.75">
                 {squares === 0 ? (
-                  <span className="h-4 w-full rounded-sm border-[1.5px] border-dashed border-ink-3" />
+                  <span className="h-4 w-full rounded-sm border-[1.5px] border-dashed border-ink-3 desk:h-5.5" />
                 ) : (
                   Array.from({ length: squares }, (_, i) => (
                     <span
                       key={i}
-                      className={`h-4 w-full rounded-sm ${isToday ? "bg-ember-deep" : "bg-ember"}`}
+                      className={`h-4 w-full rounded-sm desk:h-5.5 ${isToday ? "bg-ember-deep" : "bg-ember"}`}
                     />
                   ))
                 )}

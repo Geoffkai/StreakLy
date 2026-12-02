@@ -111,7 +111,8 @@ export default function EstimationTrend({
   return (
     <section aria-labelledby="trend-h">
       {/* the selected "Estimation trend" chip already says it on screen; screen readers still get a labelled section */}
-      <h2 id="trend-h" className="sr-only">
+      {/* desk hides the chips and shows both reports, so the heading becomes visible there */}
+      <h2 id="trend-h" className="sr-only desk:not-sr-only desk:font-display desk:text-xl desk:font-[750] desk:tracking-[-0.02em]">
         Estimation trend
       </h2>
       <p className="mt-1 text-[13px] font-[550] text-ink-3">
@@ -148,7 +149,7 @@ export default function EstimationTrend({
               id="trend-subject"
               value={subject.subject_id}
               onChange={(e) => setSubjectId(e.target.value)}
-              className={`${INPUT} cursor-pointer`}
+              className={`${INPUT} cursor-pointer desk:max-w-xs`}
             >
               {subjects.map((s) => (
                 <option key={s.subject_id} value={s.subject_id}>

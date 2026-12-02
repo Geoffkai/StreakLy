@@ -184,14 +184,15 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
         id="history-h"
         ref={headingRef}
         tabIndex={-1}
-        className={`${HEADING} text-[18px] outline-none`}
+        className={`${HEADING} text-[18px] outline-none desk:text-xl`}
       >
         Session history
       </h2>
 
       {/* filters and Export only once there is something to filter, so "No sessions yet" stands alone */}
       {hasSessions && (
-        <div className="mt-3 flex flex-col gap-2.5">
+        // desk: one row of Subject, From, To and the buttons; the 10rem floor keeps "mm/dd/yyyy" clear of the calendar icon at 1024px
+        <div className="mt-3 flex flex-col gap-2.5 desk:grid desk:grid-cols-[minmax(9rem,14rem)_minmax(10rem,11rem)_minmax(10rem,11rem)_auto] desk:items-end desk:gap-x-4">
           <div>
             <label htmlFor="history-subject" className={LABEL}>
               Subject
@@ -211,7 +212,8 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
             </select>
           </div>
           {/* stacked under 380px: side by side, "mm/dd/yyyy" hides behind the calendar icon */}
-          <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+          {/* desk: contents, so From and To become their own toolbar cells; each keeps its own label */}
+          <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 desk:contents">
             <div className="min-w-0">
               <label htmlFor="history-from" className={LABEL}>
                 From
@@ -239,7 +241,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
               />
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 desk:justify-end desk:justify-self-end">
             {filtered && (
               <button
                 type="button"
@@ -253,7 +255,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
               type="button"
               onClick={() => downloadSessionsCsv(sessions)}
               disabled={loadError !== "" || sessions.length === 0}
-              className={`${BTN_QUIET} text-sm`}
+              className={`${BTN_QUIET} text-sm desk:whitespace-nowrap`}
             >
               <DownloadSimpleIcon aria-hidden className="size-5" />
               Export CSV
@@ -312,8 +314,8 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
             const day = shortDate(fromLocalDate(s.local_date));
             const name = `${s.topic_name} session from ${day}`;
             return (
-              <li key={s.id} className="py-2 pr-2 pl-4">
-                <div className="flex items-start gap-3">
+              <li key={s.id} className="py-2 pr-2 pl-4 desk:flex desk:flex-wrap desk:items-center desk:gap-x-4">
+                <div className="flex items-start gap-3 desk:min-w-0 desk:flex-1">
                   <div className="min-w-0 flex-1 pt-1.5">
                     <p className="text-[15.5px] font-bold break-words">
                       {s.topic_name}
@@ -341,7 +343,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
                   )}
                 </div>
                 {/* one controls row: share on the left, photo and delete as icon buttons on the right; wraps instead of overflowing while "Uploading photo…" shows */}
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2">
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 desk:mt-0">
                   <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-ink-2">
                     <input
                       type="checkbox"
@@ -395,8 +397,9 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
                     )}
                   </div>
                 </div>
+                {/* desk: own line, buttons kept to their words and set under the controls they replace */}
                 {s.proof_url && removingPhotoId === s.id && (
-                  <div className="mt-1 mr-2 mb-1 grid grid-cols-2 gap-2">
+                  <div className="mt-1 mr-2 mb-1 grid grid-cols-2 gap-2 desk:basis-full desk:grid-cols-[repeat(2,minmax(7rem,max-content))] desk:justify-end">
                     <button
                       type="button"
                       autoFocus
@@ -416,7 +419,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
                   </div>
                 )}
                 {confirmingId === s.id && (
-                  <div className="mt-1 mr-2 mb-1 grid grid-cols-2 gap-2">
+                  <div className="mt-1 mr-2 mb-1 grid grid-cols-2 gap-2 desk:basis-full desk:grid-cols-[repeat(2,minmax(7rem,max-content))] desk:justify-end">
                     <button
                       type="button"
                       autoFocus
@@ -436,7 +439,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
                   </div>
                 )}
                 {photoError?.id === s.id && (
-                  <p role="alert" className={`mr-2 mb-1.5 ${ALERT}`}>
+                  <p role="alert" className={`mr-2 mb-1.5 ${ALERT} desk:basis-full`}>
                     {photoError.message}
                   </p>
                 )}
