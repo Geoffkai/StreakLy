@@ -9,13 +9,13 @@
 
 The demo data is created by one script, `npm run seed`. This page lists exactly what it creates, so a tester knows what each screen should show. The numbers come from `seed.ts` as of 2026-12-02.
 
-**Being added on 2026-12-02** (in `seed.ts` now, not yet committed or run on the live database): spreading each topic's `created_at` over about 6 weeks, a new session order that produces a visible estimation trend, the third account Ari Cruz, and removal of old proof photos on re-run. The tables below already describe the new version. The new seed **requires `SUPABASE_SERVICE_ROLE_KEY`** in `server/.env` (section 8).
+The new seed **requires `SUPABASE_SERVICE_ROLE_KEY`** in `server/.env` (section 8).
 
 ---
 
 ## 1. Summary
 
-| | Sam Reyes (test user 1) | Mika Santos (test user 2) | Ari Cruz (test user 3, being added) |
+| | Sam Reyes (test user 1) | Mika Santos (test user 2) | Ari Cruz (test user 3) |
 |---|---|---|---|
 | Subjects | 5 (1 archived) | 2 | 0 |
 | Topics | 14 (1 archived) | 3 | 0 |
@@ -29,8 +29,10 @@ The demo data is created by one script, `npm run seed`. This page lists exactly 
 | Pending requests | 1 incoming, from Ari | none | 1 outgoing, to Sam |
 | Reactions given | 6 (on Mika's posts) | 7 (on Sam's posts) | 0 |
 | Proof photos | none | none | none |
+| Profile page "all time" stats (`GET /me`) | "25h 30m", 29 sessions, 4 subjects, 1 friend | "7h 05m", 8 sessions, 2 subjects, 1 friend | "0m", 0 sessions, 0 subjects, 0 friends |
+| Streak shown to friends on Socials | 6 (seen by Mika) | 4 (seen by Sam) | none (no friends) |
 
-The seed creates **no proof photos**. To test SID_22, attach one by hand (TC_219, TC_222).
+The seed creates **no proof photos**. To test SID_22, attach one by hand (TC_263, TC_266).
 
 ## 2. How dates work
 
@@ -43,7 +45,7 @@ The seed creates **no proof photos**. To test SID_22, attach one by hand (TC_219
 
 ### 3.1 Subjects and topics (tables `subjects`, `topics`)
 
-"Created" sets the topic's `created_at` (being added). Actual time is the sum of the topic's sessions. Status uses the app's estimate rule (D38: within ±10% or ±5 min is "On target").
+"Created" sets the topic's `created_at`. Actual time is the sum of the topic's sessions. Status uses the app's estimate rule (D38: within ±10% or ±5 min is "On target").
 
 | Subject | Topic | Estimate | Created | Actual | Actual ÷ estimate | Status |
 |---|---|---|---|---|---|---|
@@ -89,7 +91,7 @@ One plan dated the seed day with Partial Derivatives (3 h), Software Testing (2.
 - Streak: current 4 (days 1–4), longest 4.
 - Mika's Math 55 is a separate subject from Sam's Math 55; the names match only to make the feed look realistic.
 
-## 5. Ari Cruz: new user (being added)
+## 5. Ari Cruz: new user
 
 - `TEST_USER3_EMAIL` must belong to a different account from Sam and Mika; the seed refuses to run otherwise.
 - If `TEST_USER3_EMAIL` and `TEST_USER3_PASSWORD` are set, the seed creates the account through the Supabase admin API (email already confirmed) when it does not exist yet, and names it "Ari Cruz".
@@ -101,7 +103,7 @@ One plan dated the seed day with Partial Derivatives (3 h), Software Testing (2.
 | Pair | Status | Notes |
 |---|---|---|
 | Mika → Sam | accepted | Mika sent it; `responded_at` is 20 days before the seed run |
-| Ari → Sam | pending (being added) | Shows in Sam's "Incoming" and Ari's "Outgoing" |
+| Ari → Sam | pending | Shows in Sam's "Incoming" and Ari's "Outgoing" |
 
 Reactions: each user reacts to the other's shared posts in order, skipping every fourth post, cycling fire → clap → heart.
 
@@ -123,8 +125,11 @@ Reactions: each user reacts to the other's shared posts in order, skipping every
 | Insights → Reports | Weekly reports for any of the last 6 weeks; PE 2 appears only in the weeks 40–42 days ago; estimation trend for CMSC 128 and Math 55 | Sam |
 | Socials | Friend Mika; incoming request from Ari; Mika's 8 shared posts with Sam's reactions | Sam |
 | Socials (other side) | Sam's 9 shared posts with Mika's reactions; Sam's unshared sessions never appear | Mika |
-| Profile | Current 6, longest 9; calendar marks the studied days | Sam |
-| Every screen, empty | Empty states; outgoing request to Sam on Socials | Ari |
+| Profile | Current 6, longest 9; all-time stats "25h 30m", 29 sessions, 4 subjects, 1 friend; calendar marks the studied days | Sam |
+| Socials (friends' streak) | Mika's row and her newest post show a "4-day streak" chip | Sam |
+| Every screen, empty | Empty states; zero stats on Profile; outgoing request to Sam on Socials | Ari |
+
+**Do not test "Delete account" on these accounts.** Deleting Sam or Mika removes the account and all its data; the seed cannot bring them back (it only recreates Ari). Test account deletion and password changes only on an account signed up for that purpose (TC_271, TC_272). The subject counts above leave out archived subjects, and the friend count leaves out pending requests, as `GET /me` does.
 
 ## 8. Re-running the seed
 
@@ -148,8 +153,8 @@ npm run seed
 |---|---|
 | Sam | Subjects with the seed's names (CMSC 128, Math 55, Physics 71, STAT 105, PE 2), and through cascades their topics, sessions, plan items and reactions; the plan for the seed day; the Sam–Mika friendship |
 | Mika | Subjects with the seed's names (CMSC 142, Math 55), with the same cascades |
-| Ari | All subjects, plans, reactions and friendships (being added) |
-| Storage | Proof photos of the sessions removed above (being added; done after the database commit) |
+| Ari | All subjects, plans, reactions and friendships |
+| Storage | Proof photos of the sessions removed above (done after the database commit) |
 
 **What it keeps:** anything else in the accounts, such as a subject with another name, or plans on other days.
 

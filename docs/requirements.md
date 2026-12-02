@@ -294,7 +294,7 @@ As of **2026-12-02**:
 | Design models (UCD, SD, CD) | ✅ Completed |
 | Package diagram + schema | ✅ Completed |
 | Implementation (all features) | ✅ Done (all 28 stories) |
-| Test specification | 🔄 Drafted (`docs/submission/TEST-SPECIFICATION.md`: 225 cases; 214 automated pass, 11 manual not run yet) |
+| Test specification | 🔄 Drafted (`docs/submission/TEST-SPECIFICATION.md`: 274 cases; 258 automated pass, 2 manual pass, 14 manual not run yet) |
 | Demo videos | ⬜ Not started |
 
 ---

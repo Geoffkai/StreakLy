@@ -4,7 +4,7 @@
 |---|---|
 | **Project** | StreakLy, CMSC 128 |
 | **Version / date** | Draft, 2026-12-02 |
-| **Schema** | `db/001_tables.sql`, `db/002_profile_trigger.sql`, `db/003_proof_photos.sql` |
+| **Schema** | `db/001_tables.sql`, `db/002_profile_trigger.sql`, `db/003_proof_photos.sql`, `db/004_profile_name_rules.sql` |
 | **Related** | NFR_1 (security), NFR_3 (data integrity), decisions D4, D7, D9, D17, D19, D21–D23, D31, D33 in `docs/STREAKLY-DEVLOG.md` |
 
 This worksheet describes what data StreakLy keeps, who can reach it, how it is kept correct, how it is deleted and backed up, and how secrets are handled. It ends with the known limits.
@@ -18,7 +18,7 @@ All data lives in one Supabase project: a PostgreSQL database, Supabase Auth, an
 | Store | What it holds | Personal data? | Owner column |
 |---|---|---|---|
 | `auth.users` (Supabase Auth) | Email, password hash, sign-in times | **Yes**: email. The password is stored only as a hash by Supabase; StreakLy code never sees or stores it | `id` |
-| `profiles` | Display name, created date. One row per user, made by a trigger on sign-up (`002_profile_trigger.sql`) | **Yes**: name. Visible to other logged-in users through search | `id` (= `auth.users.id`) |
+| `profiles` | Display name, created date. One row per user, made by a trigger on sign-up (`002_profile_trigger.sql`, replaced by `004_profile_name_rules.sql`) | **Yes**: name. Visible to other logged-in users through search | `id` (= `auth.users.id`) |
 | `subjects` | Subject name, archived flag | Study data | `user_id` |
 | `topics` | Topic name, estimated hours, archived flag | Study data | through `subject_id` → `subjects.user_id` |
 | `study_sessions` | Start and end time, duration, local date, shared flag, photo path | **Yes**: when a person studies (daily habits) | `user_id` |
@@ -47,22 +47,32 @@ Browser ──(signed link, 1 h)───► Storage bucket "proofs"  (read or u
 | The user id comes **only** from the token | `requireAuth` puts the checked id in `res.locals.userId`. No route reads the caller's id from the body, query or URL | All controllers |
 | Every query is limited to the owner | Each SQL statement filters by the caller's id (`WHERE user_id = $1`, or a join to `subjects.user_id` for topics, D19). Another user's row gives "0 rows", which the API answers with 404, the same as a row that does not exist | All `*.model.ts` files; tested with `NIL_ID` (D26) |
 | The browser cannot read tables directly | Row Level Security is **enabled on every table with no policies**. The public anon key in the browser can therefore read nothing through Supabase's own API. Only the server, which connects with the database password, can query the tables | `db/001_tables.sql` |
-| Feed visibility | One SQL rule, `VISIBLE_TO_CALLER`, decides what a user can see and react to: the session is **shared**, is **not the caller's own**, and its owner is an **accepted friend** in either direction. Pending requests and strangers see nothing (D31) | `server/src/feed/feed.model.ts`; TC_161–TC_170 |
-| Feed posts carry only listed fields | A post has exactly: id, user id and name, topic, subject, duration, date, start time, reaction counts, the caller's reaction, and `proof_url` (a signed link or null). No `ended_at`, raw photo path or shared flag | TC_164, TC_201 |
-| Search shows names, not emails | User search returns only id, name and friendship status, at most 10 results, never the caller | `server/src/friends/friends.model.ts`; TC_114, TC_115 |
-| Only the addressee answers a request | Accept and decline match only rows where the caller is the addressee and the status is pending; either side may remove a friendship (D33) | TC_140, TC_141, TC_146 |
-| Proof photos are private | The `proofs` bucket is **private** (5 MB limit; JPEG, PNG, WebP only) and has **no storage policies**, so the browser cannot list, read or write it on its own. The server decides who may see a photo using the same SQL that decides who may see the session (owner: `GET /sessions`; friends: `GET /feed`). For those rows only, it creates a **signed link that lasts 1 hour**. The raw file path is never sent to the browser | `server/src/lib/storage.ts`, `server/src/sessions/sessions.controller.ts`; TC_187, TC_195, TC_201, TC_202 |
-| Photo uploads go only where the server allows | The owner asks for an upload slot; the server gives a one-time signed upload slot at `<callerId>/<sessionId>/<new uuid>.<jpg\|png\|webp>`. When the photo is attached, the server accepts the path only if it is inside that exact folder with a lowercase-uuid file name and an allowed extension, and the file really exists. Another user's session gives 404 | TC_171–TC_186, TC_191, TC_192, TC_203–TC_205 |
+| Feed visibility | One SQL rule, `VISIBLE_TO_CALLER`, decides what a user can see and react to: the session is **shared**, is **not the caller's own**, and its owner is an **accepted friend** in either direction. Pending requests and strangers see nothing (D31) | `server/src/feed/feed.model.ts`; TC_204–TC_214 |
+| Feed posts carry only listed fields | A post has exactly: id, user id and name, topic, subject, duration, date, start time, reaction counts, the caller's reaction, and `proof_url` (a signed link or null). No `ended_at`, raw photo path or shared flag | TC_207, TC_245 |
+| Friends' streaks | `GET /friends?today=` and `GET /feed?today=` add each friend's **current** streak. Only **accepted** friends get one; pending requests carry no streak field. The streak counts **all** of the friend's sessions, shared or not, and the Socials page says so under its title: "Friends see your current streak, which counts every session, shared or not." The server accepts `today` only within **one day of its own UTC date** (time zones span UTC−12 to UTC+14), so a caller cannot send past dates one by one to rebuild a friend's day-by-day study history; any other date gives 422 "today must be your current date". Without `today` the streak is null | `server/src/progress/progress.model.ts` (`findCurrentStreaks`), `isCurrentDay` in `lib/validation.ts`; TC_019–TC_020, TC_116–TC_120, TC_152–TC_156, TC_181, TC_191–TC_194, TC_208 |
+| Search shows names, not emails | User search returns only id, name and friendship status, at most 10 results, never the caller | `server/src/friends/friends.model.ts`; TC_147, TC_148 |
+| Only the addressee answers a request | Accept and decline match only rows where the caller is the addressee and the status is pending; either side may remove a friendship (D33) | TC_178, TC_179, TC_185 |
+| Proof photos are private | The `proofs` bucket is **private** (5 MB limit; JPEG, PNG, WebP only) and has **no storage policies**, so the browser cannot list, read or write it on its own. The server decides who may see a photo using the same SQL that decides who may see the session (owner: `GET /sessions`; friends: `GET /feed`). For those rows only, it creates a **signed link that lasts 1 hour**. The raw file path is never sent to the browser | `server/src/lib/storage.ts`, `server/src/sessions/sessions.controller.ts`; TC_231, TC_239, TC_245, TC_246 |
+| Photo uploads go only where the server allows | The owner asks for an upload slot; the server gives a one-time signed upload slot at `<callerId>/<sessionId>/<new uuid>.<jpg\|png\|webp>`. When the photo is attached, the server accepts the path only if it is inside that exact folder with a lowercase-uuid file name and an allowed extension, and the file really exists. Another user's session gives 404 | TC_215–TC_230, TC_235, TC_236, TC_247–TC_249 |
 | Upload slots are capped | If a session's folder already holds **3 or more files**, a new slot is refused with **429** ("Too many photo uploads for this session"). A session with one attached photo has one file, so this only stops repeated slots that were never used | `startProofUpload` in `sessions.controller.ts` |
-| Photo folders are cleaned up | After a photo is **attached or replaced**, every other file in that session's folder is removed (including abandoned uploads). **Removing** the photo or **deleting** the session removes the whole folder. Clean-up is best effort: a Storage error is logged and the request still succeeds | `removeProofFolder` in `lib/storage.ts`; TC_197, TC_198, TC_200 |
+| Photo folders are cleaned up | After a photo is **attached or replaced**, every other file in that session's folder is removed (including abandoned uploads). **Removing** the photo or **deleting** the session removes the whole folder. Clean-up is best effort: a Storage error is logged and the request still succeeds | `removeProofFolder` in `lib/storage.ts`; TC_241, TC_242, TC_244 |
 | Browser origin | The API accepts browser requests only from `CLIENT_ORIGIN` (CORS) | `server/src/app.ts` |
 
-### 2.2 Accounts with special access
+### 2.2 Passwords and sign-in sessions
+
+| Rule | How it is done |
+|---|---|
+| Passwords are handled only by Supabase Auth | The app never stores or sees a password hash (D4). Sign-up, reset and change forms require at least 8 characters |
+| Changing the password signs out other devices | Profile → Change password calls Supabase `updateUser`, then `signOut({ scope: "others" })`. Other browsers lose their session; an access token they already hold stops working at the latest when it expires |
+| A deleted account's token stops working at once | `requireAuth` asks Supabase about every token (`getUser`), so after `DELETE /me` the old token gets 401 (TC_045) |
+| Recommended Supabase Auth settings | **Secure password change** on (asks for a recent login before a password change) and **minimum password length 8**. Status: **to be confirmed in the dashboard** (Authentication settings). If Supabase asks for a recent login, the app already says "For safety, log out and log in again, then change your password." |
+
+### 2.3 Accounts with special access
 
 | Who | Access | Used for |
 |---|---|---|
 | Server database connection (`DATABASE_URL`) | Full read and write on all tables (bypasses RLS) | All API queries. This is why the owner filter in every query matters |
-| Service role key (`SUPABASE_SERVICE_ROLE_KEY`) | Full access to Storage and the Auth admin API | Signing photo links and upload slots, removing photo files, and creating the demo account Ari in the seed script. Used only in `server/src/lib/storage.ts` and the seed |
+| Service role key (`SUPABASE_SERVICE_ROLE_KEY`) | Full access to Storage and the Auth admin API | Signing photo links and upload slots, removing photo files, deleting an account (`auth.admin.deleteUser` in `DELETE /me`), and creating the demo account Ari in the seed script. The client is created only in `server/src/lib/storage.ts` |
 | Project owner (Supabase dashboard) | Everything | Administration, backups, deleting accounts |
 
 ## 3. Validation and data integrity (NFR_3)
@@ -74,6 +84,8 @@ Every input is checked twice: by the server before the query, and by database co
 | Input | Rule | Wrong input gives |
 |---|---|---|
 | Subject and topic names | Must be text; spaces trimmed; not empty | 422 |
+| Profile name (`PATCH /me`) | Text; spaces trimmed; 1 to 50 characters; no control characters and no invisible or direction-changing characters (zero-width spaces, left-to-right and right-to-left marks and overrides, word joiners, byte-order mark). The zero-width joiner stays allowed so emoji work. These characters could make a name look like someone else's in search and the feed | 422 "Name must be 1 to 50 characters" |
+| `today` for friends' streaks | A real `YYYY-MM-DD` day within one day of the server's UTC date | 422 |
 | Estimated hours | A number (not text), above 0, at most 999.99 | 422 |
 | Session start and end | Real timestamps; end after start; duration at least 1 second; end not in the future | 422 |
 | Session duration | **Computed by the server** from start and end. A duration sent by the client is ignored (D23) | (ignored) |
@@ -93,6 +105,7 @@ Every input is checked twice: by the server before the query, and by database co
 
 | Table | Constraint |
 |---|---|
+| `profiles` | Name 1 to 50 characters after trimming, no control characters (`profiles_name_ok`, `db/004_profile_name_rules.sql`, applied 2026-12-02). The sign-up trigger cleans the name from sign-up data first: control characters removed, spaces trimmed, cut to 50, and the email's first part used if nothing is left. This also covers a sign-up sent straight to Supabase, which never passes through `PATCH /me` |
 | `topics` | `estimated_hours > 0`; `numeric(5,2)` (max 999.99) |
 | `study_sessions` | `duration_seconds > 0`; `ended_at > started_at` |
 | `friendships` | `status` is `pending` or `accepted`; requester ≠ addressee; one row per pair in either direction (unique index on the lower and higher id) |
@@ -117,17 +130,17 @@ Data is kept until the user or the project owner deletes it. Nothing expires on 
 | Remove a topic from a plan | That plan item |
 | Decline, cancel or remove a friendship | The friendship row (D33). Friends' feeds stop showing each other's posts at once |
 | Remove a reaction | The reaction row |
-| Delete an account (project owner, in the Supabase dashboard) | `auth.users` → `profiles` → every subject, topic, session, plan, friendship and reaction of that user, through `on delete cascade`. Photo files are **not** removed (see section 7) |
+| Delete my account (the user: Profile → Delete account, then type DELETE; `DELETE /me`) | 1. The server lists the user's photo files first: the paths saved on their sessions plus everything in their storage folder, so abandoned uploads are found too. 2. It calls Supabase `auth.admin.deleteUser`. 3. The database cascades from `auth.users` → `profiles` → `subjects` → `topics` → `study_sessions` → `reactions` on those sessions and `daily_plan_items`; and from `profiles` → the user's own `study_sessions`, `daily_plans`, `friendships` (as requester or addressee) and `reactions`. 4. The photo files are removed in batches of 1000 (Storage's limit per call). This is best effort: a Storage failure does not stop the delete, and the number of files left behind is logged with the user id. 5. The old token stops working, because `requireAuth` asks Supabase about every token. Tested end to end on a throwaway account (TC_037–TC_046) |
+| Delete an account (project owner, in the Supabase dashboard) | The same database cascade. Photo files are **not** removed (see section 7) |
 | Delete a subject (project owner, direct SQL only) | Its topics, sessions, plan items and reactions, through cascades. Photo files are **not** removed. The API has no endpoint that deletes a subject or topic; users archive them |
 
-There is no "delete my account" button in the app; a user asks the project owner.
 
 ## 5. Backups and recovery
 
 | Item | Protocol |
 |---|---|
 | Database | Hosted and managed by Supabase. Supabase takes automatic backups depending on the project's plan; the plan and backup schedule are visible under Database → Backups in the dashboard |
-| Schema | The full schema is in `db/001`–`003` in the repository and can rebuild an empty database |
+| Schema | The full schema is in `db/001`–`004` in the repository and can rebuild an empty database |
 | Demo data | Can be rebuilt at any time with `npm run seed` (`TEST-DATASETS.md`) |
 | Submission copy | A `pg_dump` of the `public` schema with the seeded data (Checklist A) |
 | Proof photos | Stored only in Supabase Storage. They are not part of a database dump |
@@ -155,9 +168,13 @@ There is no "delete my account" button in the app; a user asks the project owner
 | **Abandoned uploads stay for a while** | If a user uploads a file but never attaches it (`PUT /sessions/:id/proof`), the file stays until that session's photo is next attached, replaced or removed, or the session is deleted. The 3-file cap (429) limits this to a few files per session | A periodic clean-up of files with no matching session |
 | **Signed links are not revoked** | A photo link works for its full hour. Unsharing the session or removing a friend hides the post from the next feed request, but a link the friend already received keeps working until it expires | Shorter link lifetime if this matters |
 | **File content is not checked** | Storage trusts the declared content type, not the bytes (see section 3.1). Photos are only shown as images from `supabase.co`, so a disguised file cannot run script in the app | Server-side image check if needed |
-| **Cascade deletes leave photo files** | Deleting an account (dashboard) or a subject (direct SQL; no API endpoint does this) cascades through the database but not through Storage, so the files in `proofs/<userId>/…` stay. The seed script removes its own sessions' photos itself | Remove the folder by hand when deleting an account or subject |
+| **Cascade deletes outside the app leave photo files** | Deleting an account in the dashboard, or a subject with direct SQL (no API endpoint deletes a subject), cascades through the database but not through Storage, so the files in `proofs/<userId>/…` stay. `DELETE /me` and the seed script remove photos themselves | Remove the folder by hand after such a delete |
+| **Account deletion needs no password** | Anyone using an unlocked, logged-in device can delete the account after typing DELETE. The app does not ask for the password again | Ask for the password (or a fresh login) before deleting |
+| **A late upload can land after a delete** | An upload slot is a signed URL that Supabase keeps valid for up to 2 hours. If a user asked for one just before deleting the account, a file uploaded with it afterwards ends up in the deleted user's folder with no account pointing to it | A periodic clean-up of folders with no matching user |
+| **Account deletion lists at most 1000 session folders** | `DELETE /me` finds abandoned uploads by listing the user's storage folder, first 1000 session folders only. Attached photos are always found through the database | Page through the folder list if users get that many sessions with photos |
 | **Photo removal is best effort** | If Storage fails while a session or photo is deleted, the database change still happens and the file is left behind (logged on the server) | Same clean-up as above |
 | **Names are visible to all logged-in users** | Search by name shows display names (not emails) to anyone with an account | Acceptable for a friends feature; names can be changed |
+| **Two users can have the same name** | Names are not unique. Hidden characters are blocked, but someone can still pick exactly the name of another student to pose as them in search | Friend requests should be accepted only from people you know; a unique username would fix it |
 | **Tests use the real database** (D21) | `npm test` creates and deletes rows in the test accounts, and removes the Sam–Mika friendship | Re-run `npm run seed` after tests. A separate test database is the better setup |
 | **No rate limiting in the API** | The API does not limit how often a user calls it. Supabase Auth limits login and sign-up attempts on its side | Add a rate limiter if the app goes public |
 | **Feed shows the newest 50 posts** | Older friend posts are not reachable | Add paging if feeds get long |
