@@ -56,6 +56,7 @@ export default function RequestList({
             </div>
           </div>
           {/* ! beats BTN_PRIMARY's 52px: request buttons are 44px in the design */}
+          {/* desk: 40px for a mouse; Confirm and Keep match so the row doesn't jump between steps */}
           {confirmingId === request.friendship_id ? (
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -63,7 +64,7 @@ export default function RequestList({
                 autoFocus
                 aria-label={`Confirm declining ${request.name}`}
                 onClick={() => onDecline(request.friendship_id)}
-                className={`${BTN_PRIMARY} min-h-11! text-[15px]`}
+                className={`${BTN_PRIMARY} min-h-11! text-[15px] desk:min-h-10!`}
               >
                 Confirm
               </button>
@@ -71,7 +72,7 @@ export default function RequestList({
                 type="button"
                 aria-label={`Keep request from ${request.name}`}
                 onClick={() => keep(request.friendship_id)}
-                className={`${BTN_QUIET} text-[15px]`}
+                className={`${BTN_QUIET} text-[15px] desk:min-h-10`}
               >
                 Keep
               </button>
@@ -82,7 +83,7 @@ export default function RequestList({
                 type="button"
                 aria-label={`Accept ${request.name}`}
                 onClick={() => onAccept(request.friendship_id)}
-                className={`${BTN_PRIMARY} min-h-11! text-[15px]`}
+                className={`${BTN_PRIMARY} min-h-11! text-[15px] desk:min-h-10!`}
               >
                 Accept
               </button>
@@ -91,7 +92,7 @@ export default function RequestList({
                 id={`decline-${request.friendship_id}`}
                 aria-label={`Decline ${request.name}`}
                 onClick={() => setConfirmingId(request.friendship_id)}
-                className={`${BTN_QUIET} text-[15px]`}
+                className={`${BTN_QUIET} text-[15px] desk:min-h-10`}
               >
                 Decline
               </button>

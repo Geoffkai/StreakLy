@@ -66,7 +66,8 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
   const offset = (month.getDay() + 6) % 7;
 
   return (
-    <section aria-labelledby="calendar-h" className="mt-7">
+    // desk:mt-5 matches ProfileHeader's top margin, so both Profile columns start on one line
+    <section aria-labelledby="calendar-h" className="mt-7 desk:mt-5">
       <h2 id="calendar-h" className={`${HEADING} text-[18px]`}>
         Study calendar
       </h2>
@@ -110,7 +111,7 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
           <p className="py-6 text-center text-sm text-ink-3">Loading…</p>
         ) : (
           <>
-            <div aria-hidden className="mb-1.5 grid grid-cols-7 gap-1.5">
+            <div aria-hidden className="mb-1.5 grid grid-cols-7 gap-1.5 desk:gap-2.5">
               {WEEKDAYS.map((w) => (
                 <span
                   key={w}
@@ -122,7 +123,7 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
             </div>
             <ol
               aria-label={`${title} study days`}
-              className="grid grid-cols-7 gap-1.5"
+              className="grid grid-cols-7 gap-1.5 desk:gap-2.5"
             >
               {dates.map((d, i) => {
                 const date = toLocalDate(d);
@@ -142,11 +143,20 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
                   <li
                     key={date}
                     style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
-                    className={`grid aspect-square min-w-0 place-items-center rounded-[25%] text-[13px] tabular-nums ${look} ${
+                    className={`grid aspect-square min-w-0 place-items-center rounded-[25%] text-[13px] tabular-nums desk:content-center desk:gap-0.5 desk:text-[15px] ${look} ${
                       date === today ? "outline-2 outline-offset-2 outline-ember-deep" : ""
                     }`}
                   >
                     <span aria-hidden>{d.getDate()}</span>
+                    {/* desk cells are ~95px, room for the time itself; the sr-only label already says it */}
+                    {seconds > 0 && !isFuture && (
+                      <span
+                        aria-hidden
+                        className="hidden text-[11px] leading-none font-semibold desk:block"
+                      >
+                        {formatDuration(seconds)}
+                      </span>
+                    )}
                     <span className="sr-only">
                       {shortDate(d)}: {label}
                       {date === today && ", today"}

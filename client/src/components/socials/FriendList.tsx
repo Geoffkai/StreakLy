@@ -1,6 +1,7 @@
 import { useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { CaretRightIcon, UsersIcon } from "@phosphor-icons/react";
+import { useDesk } from "../../lib/useDesk";
 import { BTN_PRIMARY, BTN_QUIET } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
 import Avatar from "./Avatar";
@@ -14,6 +15,7 @@ type Props = {
 
 export default function FriendList({ friends, onRemove, summaryRef }: Props) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null); // friendship waiting for "Remove?" confirm
+  const isDesk = useDesk();
 
   function keep(friendshipId: string) {
     // render the Remove button again first, so there is something to focus
@@ -22,16 +24,19 @@ export default function FriendList({ friends, onRemove, summaryRef }: Props) {
   }
 
   return (
-    <details className="group mb-7">
+    // open by default on desk, where the rail has room. React only writes `open` when the prop
+    // changes, so the user's own toggle sticks across re-renders; touch devices start closed as before
+    <details open={isDesk} className="group mb-7">
+      {/* desk: reads as a section heading like "Requests" above it; the caret still turns, and hover tints it, so it stays a toggle */}
       <summary
         ref={summaryRef}
-        className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-[20px] border border-line bg-sheet px-4 font-[650] transition hover:bg-paper"
+        className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-[20px] border border-line bg-sheet px-4 font-[650] transition hover:bg-paper desk:min-h-10 desk:rounded-lg desk:border-0 desk:bg-transparent desk:px-0 desk:font-display desk:text-[18px] desk:leading-tight desk:font-[750] desk:tracking-[-0.02em] desk:hover:bg-transparent desk:hover:text-ember-ink"
       >
-        <UsersIcon aria-hidden className="size-5" />
+        <UsersIcon aria-hidden className="size-5 desk:hidden" />
         Friends · {friends.length}
         <CaretRightIcon
           aria-hidden
-          className="ml-auto size-5 text-ink-3 transition group-open:rotate-90"
+          className="ml-auto size-5 text-ink-3 transition group-open:rotate-90 desk:text-current"
         />
       </summary>
 

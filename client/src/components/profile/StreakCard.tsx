@@ -15,13 +15,15 @@ export default function StreakCard({ label, days, squareClass, paused }: Props) 
     // min-w-0: the card is a grid column, so it may shrink below its widest word on a 320px phone
     <div className={`min-w-0 p-4 ${SHEET}`}>
       {paused ? (
-        // smaller than a number so the word fits the 105px card on a 320px phone
-        <p className="font-display text-2xl leading-7.5 font-extrabold tracking-[-0.02em] text-ink-2">
+        // smaller than a number so the word fits the 105px card on a 320px phone; on desk it grows with the
+        // card (102px wide at 1024, 115px at 1280) and takes the number's 48px line so the labels line up
+        <p className="font-display text-2xl leading-7.5 font-extrabold tracking-[-0.02em] text-ink-2 desk:text-[clamp(26px,2.3vw,34px)] desk:leading-[48px]">
           Paused
         </p>
       ) : (
-        // wraps "days" under a long number instead of pushing the card wider
-        <p className="flex flex-wrap items-baseline gap-x-1 font-display text-[30px] leading-none font-extrabold tracking-[-0.02em]">
+        // wraps "days" under a long number instead of pushing the card wider; a 3-digit streak at 48px is
+        // about 84px, inside the narrowest desk card (102px at 1024)
+        <p className="flex flex-wrap items-baseline gap-x-1 font-display text-[30px] leading-none font-extrabold tracking-[-0.02em] desk:text-[48px]">
           {days}
           <span className="font-ui text-sm font-[650] tracking-normal text-ink-2">
             {days === 1 ? "day" : "days"}

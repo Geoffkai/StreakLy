@@ -97,9 +97,9 @@ export default function Socials() {
   }
 
   return (
-    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
+    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16 desk:w-full desk:grid desk:grid-cols-12 desk:gap-x-6">
       <title>Socials · StreakLy</title>
-      <header className="flex items-center justify-between gap-3 pb-1.5">
+      <header className="flex items-center justify-between gap-3 pb-1.5 desk:col-span-12">
         <h1
           ref={titleRef}
           tabIndex={-1}
@@ -114,12 +114,13 @@ export default function Socials() {
           aria-controls="friend-search"
           onClick={() => setSearchOpen(!searchOpen)}
           // the screen's one start action gets the Brand tint, like the play button on Today
-          className={BTN_TINT}
+          // desk: the rail's own "Add a friend" button replaces it, next to the panel it opens
+          className={`${BTN_TINT} desk:hidden`}
         >
           <UserPlusIcon aria-hidden className="size-5" />
         </button>
       </header>
-      <p className="mb-6 flex items-start gap-1.5 text-[13px] font-[550] text-ink-2">
+      <p className="mb-6 flex items-start gap-1.5 text-[13px] font-[550] text-ink-2 desk:col-span-12">
         <LockSimpleIcon aria-hidden className="mt-px size-4 shrink-0" />
         {/* the streak counts every session, so say so: sharing a session isn't the only thing friends learn */}
         <span>
@@ -129,7 +130,7 @@ export default function Socials() {
       </p>
 
       {loadError && (
-        <div className="mb-4 flex flex-col items-start gap-2">
+        <div className="mb-4 flex flex-col items-start gap-2 desk:col-span-12">
           <p role="alert" className={`w-full ${ALERT}`}>
             {loadError}
           </p>
@@ -140,48 +141,67 @@ export default function Socials() {
       )}
 
       {error && (
-        <p role="alert" className={`mb-4 ${ALERT}`}>
+        <p role="alert" className={`mb-4 ${ALERT} desk:col-span-12`}>
           {error}
         </p>
       )}
 
-      {searchOpen && (
-        <FriendSearch
-          lists={lists}
-          onAdd={addFriend}
-          onAccept={(id) => respond(id, "accept")}
-          onCancel={removeFriendship}
-        />
-      )}
-
-      {loading && (
-        <p className="mb-7 text-[13px] font-[550] text-ink-3">Loading…</p>
-      )}
-
-      {!loading && !loadError && (
-        <>
-          <RequestList
-            incoming={lists.incoming}
-            outgoing={lists.outgoing}
-            onAccept={(id) => focusFriendsAfter(respond(id, "accept"))}
-            onDecline={(id) => focusFriendsAfter(respond(id, "decline"))}
-            onCancel={(id) => focusFriendsAfter(removeFriendship(id))}
+      {/* desk: the friend rail sits left of the feed; `contents` keeps the phone stack unchanged */}
+      {/* it scrolls on its own when taller than the screen (WCAG 2.4.11); p-1 inside -m-1 leaves room for focus rings */}
+      <div className="contents desk:-m-1 desk:block desk:col-span-4 desk:sticky desk:top-10 desk:self-start desk:max-h-[calc(100dvh-5rem)] desk:overflow-y-auto desk:overscroll-contain desk:p-1">
+        {/* desk only: the same toggle as the header button, which is hidden there; opening still moves focus to the search box */}
+        <div className="mb-4 hidden desk:block">
+          <button
+            type="button"
+            aria-expanded={searchOpen}
+            aria-controls="friend-search"
+            onClick={() => setSearchOpen(!searchOpen)}
+            className={`${BTN_QUIET} w-full aria-expanded:border-ember-ink aria-expanded:bg-ember-wash aria-expanded:text-ember-ink`}
+          >
+            <UserPlusIcon aria-hidden className="size-5" />
+            Add a friend
+          </button>
+        </div>
+        {searchOpen && (
+          <FriendSearch
+            lists={lists}
+            onAdd={addFriend}
+            onAccept={(id) => respond(id, "accept")}
+            onCancel={removeFriendship}
           />
+        )}
 
-          <FriendList
-            friends={lists.friends}
-            onRemove={(id) => focusFriendsAfter(removeFriendship(id))}
-            summaryRef={friendsRef}
-          />
-        </>
-      )}
+        {loading && (
+          <p className="mb-7 text-[13px] font-[550] text-ink-3">Loading…</p>
+        )}
+
+        {!loading && !loadError && (
+          <>
+            <RequestList
+              incoming={lists.incoming}
+              outgoing={lists.outgoing}
+              onAccept={(id) => focusFriendsAfter(respond(id, "accept"))}
+              onDecline={(id) => focusFriendsAfter(respond(id, "decline"))}
+              onCancel={(id) => focusFriendsAfter(removeFriendship(id))}
+            />
+
+            <FriendList
+              friends={lists.friends}
+              onRemove={(id) => focusFriendsAfter(removeFriendship(id))}
+              summaryRef={friendsRef}
+            />
+          </>
+        )}
+      </div>
 
       {/* a new key remounts the feed, so a new or removed friend's sessions show up right */}
-      <FeedList
-        key={feedKey}
-        hasFriends={lists.friends.length > 0}
-        onFindFriends={() => setSearchOpen(true)}
-      />
+      <div className="contents desk:block desk:col-span-8 desk:max-w-[42rem]">
+        <FeedList
+          key={feedKey}
+          hasFriends={lists.friends.length > 0}
+          onFindFriends={() => setSearchOpen(true)}
+        />
+      </div>
     </main>
   );
 }
