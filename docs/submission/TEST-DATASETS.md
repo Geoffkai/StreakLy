@@ -169,6 +169,6 @@ npm run seed
 Proposal, to be confirmed by the lead:
 
 1. Run `npm run seed` on the day of export.
-2. Export the `public` schema with data, for example `pg_dump "$DATABASE_URL" --schema=public --no-owner --no-privileges -f streakly-db.sql`, and zip it with `db/001_tables.sql`, `db/002_profile_trigger.sql` and `db/003_proof_photos.sql`.
+2. Export the `public` schema with data, for example `pg_dump "$DATABASE_URL" --schema=public --no-owner --no-privileges -f streakly-db.sql`, and zip it with `db/001_tables.sql`, `db/002_profile_trigger.sql`, `db/003_proof_photos.sql` and `db/004_profile_name_rules.sql`.
 
-Limit: `public.profiles` points to Supabase's `auth.users`, which a `public`-only dump does not include. The simplest way to rebuild the demo on a fresh Supabase project is to run the three SQL files, create the sample accounts, and run `npm run seed`.
+Limit: `public.profiles` points to Supabase's `auth.users`, which a `public`-only dump does not include. The simplest way to rebuild the demo on a fresh Supabase project is to run the four SQL files, create the sample accounts, and run `npm run seed`.
