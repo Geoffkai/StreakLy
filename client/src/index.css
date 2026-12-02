@@ -26,6 +26,16 @@
   --color-ember-night: #ff8a4c;
   --color-indigo-wash: #e6e8f7;
 
+  /* Ember Paper (StreakLy Brand & UI): the ember ramp, status and subject colours for the app */
+  --color-ember-200: #fbd3bc;
+  --color-ember-300: #f7a072;
+  --color-sage-wash: #e4f2ea;
+  --color-danger: #b42318; /* 5.7:1 on danger-wash */
+  --color-danger-wash: #fdecea;
+  --color-plum: #a3307a; /* berry: further from indigo than violet, for colour-blind readers */
+  --color-teal: #0f7a7a;
+  --color-gold: #a16207; /* fifth subject colour; 3.7:1 on the line track */
+
   /* squares filling bottom-up */
   --animate-fill-up: fill-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-fade-in: fade-in 0.4s ease both;
@@ -161,6 +171,16 @@
     --mk-off: var(--color-night-3);
     --mk-lit: var(--color-ember-night);
     --mk-today: var(--color-ember-night);
+  }
+
+  /* logged-in app only: Brand & UI's warmer paper and white cards; the landing keeps Ember Evolved's grey.
+     ink-3 stays 4.9:1 on this paper; sage text stays on sheet only (4.5:1 on paper is too close) */
+  .app-theme {
+    --color-paper: #f7f2ea;
+    --color-sheet: #ffffff;
+    --color-line: #e7ded2;
+    --color-line-2: #d5cbbd;
+    --color-indigo-wash: #e6e9fa;
   }
 }
 
