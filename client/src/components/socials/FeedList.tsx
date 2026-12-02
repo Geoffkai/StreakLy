@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api";
-import { ALERT, BTN_QUIET, HEADING } from "../ui/classes";
+import { localToday } from "../../lib/dates";
+import { ALERT, BTN_QUIET, HEADING, SHEET } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
 import FeedPostCard from "./FeedPostCard";
 import type { Post, ReactionType } from "./types";
@@ -26,7 +27,8 @@ export default function FeedList({ hasFriends, onFindFriends }: Props) {
   useEffect(() => {
     async function load() {
       try {
-        const data = await apiFetch("/feed");
+        // today: the server counts each friend's streak from my calendar day
+        const data = await apiFetch(`/feed?today=${localToday()}`);
         setPosts(data.posts);
       } catch (error) {
         setLoadError(
@@ -74,13 +76,22 @@ export default function FeedList({ hasFriends, onFindFriends }: Props) {
     }
   }
 
+  // posts arrive newest first, so a friend's first post here is their newest: only it shows today's streak
+  const newestPostIds = new Set<string>();
+  const seenUsers = new Set<string>();
+  for (const post of posts) {
+    if (seenUsers.has(post.user_id)) continue;
+    seenUsers.add(post.user_id);
+    newestPostIds.add(post.id);
+  }
+
   return (
     <section aria-labelledby="feed-h">
       <h2
         id="feed-h"
         ref={headingRef}
         tabIndex={-1}
-        className={`mb-2.5 text-[17px] leading-[1.08] ${HEADING}`}
+        className={`mb-3 text-[18px] leading-tight ${HEADING}`}
       >
         Friends' activity
       </h2>
@@ -129,9 +140,14 @@ export default function FeedList({ hasFriends, onFindFriends }: Props) {
         ))}
 
       {posts.length > 0 && (
-        <ul className="divide-y divide-line rounded-[20px] border border-line bg-sheet">
+        <ul className={`${SHEET} divide-y divide-line`}>
           {posts.map((post) => (
-            <FeedPostCard key={post.id} post={post} onReact={handleReact} />
+            <FeedPostCard
+              key={post.id}
+              post={post}
+              showStreak={newestPostIds.has(post.id)}
+              onReact={handleReact}
+            />
           ))}
         </ul>
       )}

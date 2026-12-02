@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { LockSimpleIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { apiFetch } from "../lib/api";
-import { ALERT, BTN_QUIET, HEADING, ICON_BTN } from "../components/ui/classes";
+import { localToday } from "../lib/dates";
+import { ALERT, BTN_QUIET, BTN_TINT, PAGE_TITLE } from "../components/ui/classes";
 import FriendSearch from "../components/socials/FriendSearch";
 import RequestList from "../components/socials/RequestList";
 import FriendList from "../components/socials/FriendList";
@@ -26,7 +27,7 @@ export default function Socials() {
   useEffect(() => {
     async function load() {
       try {
-        const data = await apiFetch("/friends");
+        const data = await apiFetch(`/friends?today=${localToday()}`); // today makes the server include each friend's streak
         setLists(data);
       } catch (error) {
         setLoadError(
@@ -55,7 +56,7 @@ export default function Socials() {
     setError("");
     try {
       await apiFetch(path, options);
-      const data = await apiFetch("/friends");
+      const data = await apiFetch(`/friends?today=${localToday()}`); // today makes the server include each friend's streak
       setLists(data);
       setFeedKey((key) => key + 1);
       return true;
@@ -96,13 +97,13 @@ export default function Socials() {
   }
 
   return (
-    <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
       <title>Socials · StreakLy</title>
-      <header className="flex items-center justify-between pt-1 pb-1.5">
+      <header className="flex items-center justify-between gap-3 pb-1.5">
         <h1
           ref={titleRef}
           tabIndex={-1}
-          className={`text-[30px] leading-tight ${HEADING}`}
+          className={`min-w-0 ${PAGE_TITLE}`}
         >
           Socials
         </h1>
@@ -112,14 +113,19 @@ export default function Socials() {
           aria-expanded={searchOpen}
           aria-controls="friend-search"
           onClick={() => setSearchOpen(!searchOpen)}
-          className={`${ICON_BTN} border border-line bg-sheet`}
+          // the screen's one start action gets the Brand tint, like the play button on Today
+          className={BTN_TINT}
         >
           <UserPlusIcon aria-hidden className="size-5" />
         </button>
       </header>
-      <p className="mb-4.5 flex items-center gap-1.5 text-[13px] font-[550] text-ink-2">
-        <LockSimpleIcon aria-hidden className="size-4 shrink-0" />
-        Only friends see the sessions you share.
+      <p className="mb-6 flex items-start gap-1.5 text-[13px] font-[550] text-ink-2">
+        <LockSimpleIcon aria-hidden className="mt-px size-4 shrink-0" />
+        {/* the streak counts every session, so say so: sharing a session isn't the only thing friends learn */}
+        <span>
+          Only friends see the sessions you share. Friends see your current streak,
+          which counts every session, shared or not.
+        </span>
       </p>
 
       {loadError && (
@@ -149,7 +155,7 @@ export default function Socials() {
       )}
 
       {loading && (
-        <p className="mb-5 text-[13px] font-[550] text-ink-3">Loading…</p>
+        <p className="mb-7 text-[13px] font-[550] text-ink-3">Loading…</p>
       )}
 
       {!loading && !loadError && (

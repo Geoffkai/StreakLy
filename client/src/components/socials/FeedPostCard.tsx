@@ -20,22 +20,35 @@ function timeAgo(post: Post): string {
 
 type Props = {
   post: Post;
+  showStreak: boolean; // only on the friend's newest post, so an old post doesn't look like it carried today's streak
   onReact: (post: Post, type: ReactionType) => void;
 };
 
-export default function FeedPostCard({ post, onReact }: Props) {
+export default function FeedPostCard({ post, showStreak, onReact }: Props) {
   return (
-    <li className="p-3.5">
-      <div className="mb-2.5 flex items-center gap-3">
-        <Avatar name={post.user_name} />
+    // the list is one sheet with dividers (Ember .post + .post), so a post only brings its padding
+    <li className="p-4">
+      <div className="mb-3 flex items-center gap-3">
+        <Avatar name={post.user_name} userId={post.user_id} />
         <div className="min-w-0 flex-1">
-          <b className="block text-[15px] break-words">{post.user_name}</b>
+          {/* the chip sits next to the name and drops under it when the name is long */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <b className="min-w-0 text-[15px] break-words">{post.user_name}</b>
+            {showStreak && (post.user_streak ?? 0) > 0 && (
+              // a lit square, not the flame: the flame belongs to your own streak on Today
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ember-wash px-2 py-0.5 text-[12px] font-bold text-ember-ink">
+                <i aria-hidden className="size-2 rounded-[25%] bg-ember" />
+                {post.user_streak}-day streak
+              </span>
+            )}
+          </div>
           <span className="text-[13px] font-[550] text-ink-3">
             {timeAgo(post)}
           </span>
         </div>
       </div>
-      <p className="mb-2.5 text-[14.5px] text-ink-2">
+      <p className="mb-3 text-[15px] break-words text-ink-2">
+        {/* plain prose: no subject dot inside a sentence */}
         Studied <b className="text-ink">{post.topic_name}</b> in{" "}
         {post.subject_name} for{" "}
         <b className="whitespace-nowrap text-ink">
@@ -52,7 +65,7 @@ export default function FeedPostCard({ post, onReact }: Props) {
           onError={(e) => {
             e.currentTarget.hidden = true;
           }}
-          className="mb-2.5 aspect-16/10 w-full rounded-[14px] border border-line bg-paper object-cover"
+          className="mb-3 aspect-16/10 w-full rounded-[14px] border border-line bg-paper object-cover"
         />
       )}
       <ReactionBar post={post} onReact={onReact} />

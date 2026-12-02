@@ -105,11 +105,11 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
     <section
       id="friend-search"
       aria-labelledby="search-h"
-      className={`mb-5 p-3.5 ${SHEET}`}
+      className={`mb-7 p-4 ${SHEET}`}
     >
       <h2
         id="search-h"
-        className={`mb-2.5 text-[17px] leading-[1.08] ${HEADING}`}
+        className={`mb-3 text-[18px] leading-tight ${HEADING}`}
       >
         Add a friend
       </h2>
@@ -149,9 +149,10 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
           {results.users.map((user) => {
             const action = rowAction(user);
             return (
-              <li key={user.id} className="flex items-center gap-3">
-                <Avatar name={user.name} />
-                <b className="min-w-0 flex-1 text-[15px] break-words">
+              // wraps: on a narrow phone a long button drops below instead of squeezing the name
+              <li key={user.id} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Avatar name={user.name} userId={user.id} />
+                <b className="min-w-0 flex-1 basis-24 text-[15px] break-words">
                   {user.name}
                 </b>
                 {/* ! beats BTN_PRIMARY's 52px: row buttons are 44px in the design */}
@@ -162,8 +163,8 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
                   onClick={action.onClick}
                   className={
                     action.primary
-                      ? `${BTN_PRIMARY} min-h-11! text-[15px]`
-                      : `${BTN_QUIET} text-[15px] aria-disabled:cursor-default aria-disabled:text-ink-2`
+                      ? `ml-auto ${BTN_PRIMARY} min-h-11! text-[15px]`
+                      : `ml-auto ${BTN_QUIET} text-[15px] aria-disabled:cursor-default aria-disabled:text-ink-2`
                   }
                 >
                   {action.text}

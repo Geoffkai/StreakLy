@@ -18,27 +18,37 @@ type Props = {
   onReact: (post: Post, type: ReactionType) => void;
 };
 
+// "Spark, 3 reactions" reads better than "Spark · 3"; it starts with the visible word (WCAG 2.5.3)
+function reactionName(label: string, count: number) {
+  if (count === 0) return `${label}, no reactions`;
+  return `${label}, ${count} ${count === 1 ? "reaction" : "reactions"}`;
+}
+
 export default function ReactionBar({ post, onReact }: Props) {
   return (
-    <div className="flex flex-wrap gap-2">
+    // three equal columns: flex-wrap left Heart alone on a second line at 360px
+    <div className="grid grid-cols-3 gap-2">
       {REACTIONS.map(({ type, label, Icon }) => {
         const count = post.reactions[type];
         const pressed = post.my_reaction === type;
         return (
-          // no aria-label: the visible "Spark · 3" is the button's name
           <button
             key={type}
             type="button"
             aria-pressed={pressed}
+            aria-label={reactionName(label, count)}
             onClick={() => onReact(post, type)}
-            className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-sm font-bold transition ${
+            // phones stack the icon over the label: a 320px column has ~65px for "Spark · 99" (62px), not icon + label side by side
+            className={`inline-flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 py-1.5 text-center font-bold transition sm:flex-row sm:gap-1 sm:px-1.5 sm:py-0 ${
               pressed
                 ? "border-ember-ink bg-ember-wash text-ember-ink"
                 : "border-line-2 text-ink hover:bg-paper"
             }`}
           >
-            <Icon aria-hidden className="size-5" />
-            {count > 0 ? `${label} · ${count}` : label}
+            <Icon aria-hidden className="size-4.5 shrink-0" />
+            <span className="text-[13px] leading-4 whitespace-nowrap">
+              {count > 0 ? `${label} · ${count}` : label}
+            </span>
           </button>
         );
       })}

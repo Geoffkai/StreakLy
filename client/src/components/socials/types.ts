@@ -9,6 +9,7 @@ export type Friend = {
   user_id: string;
   name: string;
   since: string;
+  streak: number | null; // null when GET /friends had no ?today=
 };
 
 export type FriendRequest = {
@@ -31,6 +32,7 @@ export type Post = {
   user_id: string;
   user_name: string;
   topic_name: string;
+  subject_id: string;
   subject_name: string;
   duration_seconds: number;
   started_at: string;
@@ -38,4 +40,5 @@ export type Post = {
   reactions: Record<ReactionType, number>;
   my_reaction: ReactionType | null;
   proof_url: string | null; // signed link, good for an hour
+  user_streak: number | null; // null when GET /feed had no ?today=
 };

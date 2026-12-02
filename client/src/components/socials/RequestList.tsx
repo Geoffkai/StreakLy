@@ -30,14 +30,14 @@ export default function RequestList({
   }
 
   return (
-    <section aria-labelledby="requests-h" className="mb-5">
+    <section aria-labelledby="requests-h" className="mb-7">
       <h2
         id="requests-h"
-        className={`mb-2.5 flex items-center gap-2 text-[17px] leading-[1.08] ${HEADING}`}
+        className={`mb-3 flex items-center gap-2 text-[18px] leading-tight ${HEADING}`}
       >
         Requests
         {incoming.length > 0 && (
-          <span className="inline-grid h-5.5 min-w-5.5 place-items-center rounded-md bg-ember-deep px-1 font-ui text-xs font-extrabold tracking-normal text-sheet">
+          <span className="inline-grid h-5.5 min-w-5.5 place-items-center rounded-full bg-ember-deep px-1.5 font-ui text-xs font-extrabold tracking-normal text-sheet">
             {incoming.length}
             <span className="sr-only"> waiting for you</span>
           </span>
@@ -45,10 +45,10 @@ export default function RequestList({
       </h2>
 
       {incoming.map((request) => (
-        <div key={request.friendship_id} className={`mb-3 p-3.5 ${SHEET}`}>
+        <div key={request.friendship_id} className={`mb-3 p-4 ${SHEET}`}>
           <div className="mb-3 flex items-center gap-3">
-            <Avatar name={request.name} />
-            <div className="min-w-0">
+            <Avatar name={request.name} userId={request.user_id} />
+            <div className="min-w-0 flex-1">
               <b className="block text-[15px] break-words">{request.name}</b>
               <span className="text-[13px] font-[550] text-ink-3">
                 sent you a friend request
@@ -105,10 +105,10 @@ export default function RequestList({
           {outgoing.map((request) => (
             <li
               key={request.friendship_id}
-              className="flex items-center gap-3 px-3.5 py-2.5"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
             >
-              <Avatar name={request.name} />
-              <div className="min-w-0 flex-1">
+              <Avatar name={request.name} userId={request.user_id} />
+              <div className="min-w-0 flex-1 basis-24">
                 <b className="block text-[15px] break-words">{request.name}</b>
                 <span className="text-[13px] font-[550] text-ink-3">
                   Request sent
@@ -118,7 +118,7 @@ export default function RequestList({
                 type="button"
                 aria-label={`Cancel request to ${request.name}`}
                 onClick={() => onCancel(request.friendship_id)}
-                className={`${BTN_QUIET} text-sm`}
+                className={`ml-auto ${BTN_QUIET} text-sm`}
               >
                 Cancel
               </button>
