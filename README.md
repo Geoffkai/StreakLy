@@ -1,8 +1,7 @@
-<!-- TODO: replace placeholder URLs (https://<your-app>.vercel.app and https://<your-api>.onrender.com) with the real Vercel and Render URLs -->
 <a id="readme-top"></a>
 
 <p align="center">
-  <a href="https://<your-app>.vercel.app"><img src="client/public/logo.svg" alt="StreakLy logo" width="88" height="88"></a>
+  <a href="https://streakly-ashen-two.vercel.app/"><img src="client/public/logo.svg" alt="StreakLy logo" width="88" height="88"></a>
 </p>
 
 <h1 align="center">StreakLy</h1>
@@ -14,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://<your-app>.vercel.app"><strong>Open the app »</strong></a>
+  <a href="https://streakly-ashen-two.vercel.app/"><strong>Open the app »</strong></a>
   <br>
   <br>
   <a href="#getting-started">Getting started</a>
@@ -123,7 +122,7 @@ Phone screens (390 × 844) from the seeded demo account, Sam Reyes.
 ## Built with
 
 | Layer | Technology |
-|---|---|
+| --- | --- |
 | Front end | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 7, Phosphor Icons |
 | Back end | Node.js 22+, Express 5, TypeScript, `pg` (node-postgres) |
 | Database, auth and storage | Supabase: PostgreSQL, Supabase Auth, Supabase Storage |
@@ -205,12 +204,12 @@ You need [Node.js](https://nodejs.org/) 22 or later and a [Supabase](https://sup
    cd client && npm run dev   # client on port 5173
    ```
 
-   Open http://localhost:5173. To check the API, visit http://localhost:3000/health/db.
+   Open <http://localhost:5173>. To check the API, visit <http://localhost:3000/health/db>.
 
 ### Environment variables
 
 | Variable | Where | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `PORT` | `server/.env` | API port (default 3000) |
 | `CLIENT_ORIGIN` | `server/.env` | Site allowed to call the API (default `http://localhost:5173`) |
 | `DATABASE_URL` | `server/.env` | Postgres connection string (Project Settings → Database, pooler) |
