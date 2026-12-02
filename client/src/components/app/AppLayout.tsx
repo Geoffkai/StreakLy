@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import {
   BookOpenIcon,
   ChartBarIcon,
@@ -44,11 +44,49 @@ export default function AppLayout() {
 
   return (
     // app-theme swaps in the Ember Paper colours for every logged-in screen (index.css)
-    <div className="app-theme min-h-dvh bg-paper text-ink">
+    <div className="app-theme min-h-dvh bg-paper text-ink desk:grid desk:grid-cols-[15rem_minmax(0,1fr)]">
+      {/* desk sidebar comes first in the DOM so Tab reaches it before the page; the page lands in column 2.
+          The active link gets a bar as well as the tint, so the current page is not marked by colour alone */}
+      <header className="hidden desk:flex sticky top-0 h-dvh self-start flex-col border-r border-line px-4 py-6">
+        <Link to="/today" aria-label="streakly, Today" className="flex w-fit items-center gap-2.5 px-3">
+          <img src="/logo.svg" alt="" className="size-8" />
+          <span className="font-display text-[26px] leading-none font-extrabold tracking-[-0.035em]">
+            streakly
+          </span>
+        </Link>
+        <nav aria-label="Main" className="mt-8">
+          <ul className="flex flex-col gap-1">
+            {TABS.map(({ to, label, Icon }) => (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  className="relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-[650] text-ink-2 transition hover:bg-sheet hover:text-ink aria-[current=page]:bg-ember-wash aria-[current=page]:text-ember-ink aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2 aria-[current=page]:before:left-0 aria-[current=page]:before:w-[3px] aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-ember-ink"
+                >
+                  <Icon aria-hidden className="size-[22px] shrink-0" />
+                  {label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {sessionRunning && (
+          <button
+            type="button"
+            onClick={() => navigate("/today", { state: { openTimer: true } })}
+            className="mt-auto flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-night px-4 py-3 text-left text-moon transition hover:bg-night-2"
+          >
+            <span aria-hidden className="size-2.5 shrink-0 animate-pulse rounded-[25%] bg-ember-night motion-reduce:animate-none" />
+            <span className="flex flex-col">
+              <span className="text-sm font-bold">Session running</span>
+              <span className="text-[13px] text-dusk">Open timer</span>
+            </span>
+          </button>
+        )}
+      </header>
       {colorsReady && <Outlet />}
       {/* room for the running-session bar, so it never covers the end of a page */}
-      {sessionRunning && <div aria-hidden className="h-16" />}
-      <div className="fixed inset-x-0 bottom-0 z-10">
+      {sessionRunning && <div aria-hidden className="h-16 desk:hidden" />}
+      <div className="fixed inset-x-0 bottom-0 z-10 desk:hidden">
         {sessionRunning && (
           <div className="mx-auto max-w-xl px-4 pb-2">
             <button

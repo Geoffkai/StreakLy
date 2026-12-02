@@ -26,4 +26,4 @@ export const SHEET =
 export const HEADING = "font-display font-[750] tracking-[-0.02em]";
 
 // page titles: one line on a 320px phone for short titles, wraps cleanly for long ones
-export const PAGE_TITLE = `${HEADING} text-[26px] leading-tight break-words sm:text-[30px]`;
+export const PAGE_TITLE = `${HEADING} text-[26px] leading-tight break-words sm:text-[30px] desk:text-[40px] desk:leading-[1.05] desk:tracking-[-0.025em]`;

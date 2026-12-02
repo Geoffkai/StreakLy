@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* laptop and desktop layout; touch tablets keep the phone layout even when wide */
+@custom-variant desk (@media (min-width: 64rem) and (hover: hover) and (pointer: fine));
+
 @theme {
   --color-paper: #f1efeb;
   --color-sheet: #fcfbf9;
@@ -136,6 +139,12 @@
     scroll-behavior: smooth;
     /* keeps focused controls clear of the fixed bottom tab bar (WCAG 2.4.11) */
     scroll-padding-bottom: 6rem;
+    /* desk has no bottom tab bar, so only a small margin is needed */
+    @variant desk {
+      scroll-padding-bottom: 1.5rem;
+      /* reserve the scrollbar's space so pages don't shift sideways between short and long routes */
+      scrollbar-gutter: stable;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     html {
