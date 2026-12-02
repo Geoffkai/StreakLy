@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ShareNetworkIcon } from "@phosphor-icons/react";
-import { ALERT, BTN_PRIMARY, BTN_QUIET, HEADING, INPUT } from "../ui/classes";
+import { ALERT, BTN_PRIMARY, BTN_QUIET, HEADING, INPUT, SHEET } from "../ui/classes";
 import TopicSelect from "./TopicSelect";
 import ToggleRow from "./ToggleRow";
 import { toTimeInput, type NewSession, type Topic } from "./shared";
@@ -88,9 +88,9 @@ export default function ManualEntry({ topics, defaultTopicId, today, onSave, onC
   return (
     <section
       aria-labelledby="manual-heading"
-      className="mt-3 rounded-[20px] border border-line bg-sheet p-4.5"
+      className={`mt-4 ${SHEET} p-4`}
     >
-      <h2 id="manual-heading" className={`${HEADING} text-lg`}>
+      <h2 id="manual-heading" className={`${HEADING} text-[18px]`}>
         Log a past session
       </h2>
       <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
@@ -110,7 +110,8 @@ export default function ManualEntry({ topics, defaultTopicId, today, onSave, onC
           />
         </div>
 
-        <div role="group" aria-label="Length" className="flex flex-wrap gap-2">
+        {/* four equal columns: flex-wrap left "2h" alone on a second line at 320px */}
+        <div role="group" aria-label="Length" className="grid grid-cols-4 gap-2">
           {/* each chip keeps the end time and moves the start back */}
           {CHIPS.map((chip) => (
             <button
@@ -118,7 +119,7 @@ export default function ManualEntry({ topics, defaultTopicId, today, onSave, onC
               type="button"
               aria-pressed={minutes === chip.minutes}
               onClick={() => setStartTime(fromMinutes(toMinutes(endTime) - chip.minutes))}
-              className="min-h-11 min-w-14 cursor-pointer rounded-xl border border-line-2 bg-sheet px-3 text-sm font-bold text-ink transition hover:border-ink-2 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-sheet"
+              className="min-h-11 min-w-0 cursor-pointer rounded-xl border border-line-2 bg-sheet px-2 text-sm font-bold text-ink transition hover:border-ink-2 aria-pressed:border-ember-deep aria-pressed:bg-ember-wash aria-pressed:text-ember-ink"
             >
               {chip.label}
             </button>
@@ -158,7 +159,7 @@ export default function ManualEntry({ topics, defaultTopicId, today, onSave, onC
         {(endError || crossesMidnight) && (
           <div className="-mt-2 flex flex-col gap-1 text-sm font-semibold">
             {endError && (
-              <p id="manual-end-error" role="alert" className="text-ember-ink">
+              <p id="manual-end-error" role="alert" className="text-danger">
                 {endError}
               </p>
             )}
@@ -170,7 +171,7 @@ export default function ManualEntry({ topics, defaultTopicId, today, onSave, onC
           </div>
         )}
 
-        <div className="-mx-4.5 border-y border-line">
+        <div className="-mx-4 border-y border-line">
           <ToggleRow
             id="manual-share"
             icon={<ShareNetworkIcon />}

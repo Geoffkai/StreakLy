@@ -106,9 +106,9 @@ export function toTimeInput(date: Date): string {
 
 // the focus screen's controls (Ember Evolved .night .btn-primary, night alerts)
 export const NIGHT_PRIMARY =
-  "flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ember-night px-4 text-base font-bold text-night transition hover:bg-[#FF9E6A] active:scale-98 aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
+  "flex min-h-14 w-full min-w-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-ember-night px-4 text-center text-base font-bold text-night transition hover:bg-[#FF9E6A] active:scale-98 aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
 export const NIGHT_QUIET =
-  "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-night-3 bg-night-2 px-4 text-sm font-bold text-moon transition hover:bg-night-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
+  "flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-night-3 bg-night-2 px-4 text-sm font-bold text-moon transition hover:bg-night-3 aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
 export const NIGHT_ALERT = "rounded-xl bg-night-2 px-3.5 py-3 text-sm font-semibold text-ember-night";
 
 // 754 -> "12:34", 3754 -> "1:02:34"

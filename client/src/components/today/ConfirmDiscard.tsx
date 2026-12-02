@@ -20,10 +20,10 @@ export default function ConfirmDiscard({ label, question, onConfirm }: Props) {
   if (asking) {
     return (
       <div role="group" aria-labelledby={questionId} className="mt-3.5 flex flex-col items-center gap-2.5">
-        <p id={questionId} className="text-sm font-semibold text-dusk">
+        <p id={questionId} className="text-center text-sm font-semibold text-dusk">
           {question}
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <button type="button" autoFocus onClick={onConfirm} className={NIGHT_QUIET}>
             Confirm
           </button>

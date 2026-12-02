@@ -18,10 +18,11 @@ export default function ToggleRow({ id, icon, label, hint, checked, onChange, ni
       htmlFor={id}
       className={`flex min-h-15 cursor-pointer items-center gap-3 px-4 py-3 ${night ? "text-moon" : "text-ink"}`}
     >
-      <span aria-hidden className={`text-[21px] ${night ? "text-dusk" : "text-ink-2"}`}>
+      <span aria-hidden className={`shrink-0 text-[21px] ${night ? "text-dusk" : "text-ink-2"}`}>
         {icon}
       </span>
-      <span className="flex-1 text-[15px] font-semibold">
+      {/* min-w-0: a long label wraps beside the switch instead of pushing it off screen */}
+      <span className="min-w-0 flex-1 text-[15px] font-semibold break-words">
         <span id={`${id}-label`}>{label}</span>
         <small
           id={`${id}-hint`}

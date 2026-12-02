@@ -118,16 +118,17 @@ export default function SessionTimer({ topicId, estimateSeconds, shared, onSave,
     primaryRef.current?.focus(); // the same button becomes Start
   }
 
-  // the estimate as squares (15 min each, or bigger blocks so it fits on one row)
+  // the estimate as at most 6 squares (one row on a 320px phone): 15 min each, or bigger 15-min multiples
   const estimateMinutes = estimateSeconds / 60;
-  const unit = estimateMinutes <= 180 ? 15 : Math.ceil(estimateMinutes / 12 / 15) * 15;
+  const unit = Math.max(15, Math.ceil(estimateMinutes / 6 / 15) * 15);
   const cellCount = Math.ceil(estimateMinutes / unit);
   const elapsedMinutes = elapsed / 60;
 
   return (
     <>
       <div className="mt-4.5 text-center">
-        <div role="timer" className="font-ui text-[68px] leading-none font-bold tabular-nums text-moon">
+        {/* clamped so "1:02:34" fits a 320px phone and still reads big on a wide one */}
+        <div role="timer" className="font-ui text-[clamp(56px,18vw,88px)] leading-none font-bold tabular-nums text-moon">
           {formatClock(elapsed)}
         </div>
         {estimateSeconds > 0 && (
@@ -142,12 +143,12 @@ export default function SessionTimer({ topicId, estimateSeconds, shared, onSave,
           <div
             role="img"
             aria-label={`${formatDuration(elapsed)} of a ${formatDuration(estimateSeconds)} estimate`}
-            className="mt-5.5 mb-1.5 flex flex-wrap justify-center gap-2.5"
+            className="mt-5.5 mb-1.5 flex flex-wrap justify-center gap-2"
           >
             {Array.from({ length: cellCount }, (_, i) => {
               const fill = Math.min(1, Math.max(0, (elapsedMinutes - i * unit) / unit));
               return (
-                <span key={i} className="relative block size-9.5 rounded-[25%] border-[1.5px] border-dashed border-dusk">
+                <span key={i} className="relative block size-9 rounded-[25%] border-[1.5px] border-dashed border-dusk">
                   <span
                     className="absolute -inset-[1.5px] rounded-[inherit] bg-ember-night"
                     style={{ clipPath: `inset(${(1 - fill) * 100}% 0 0 0)` }}
@@ -171,7 +172,7 @@ export default function SessionTimer({ topicId, estimateSeconds, shared, onSave,
           <h3 id="overnight-heading" className="font-display text-xl font-[750] tracking-[-0.02em] text-moon">
             Were you studying the whole time?
           </h3>
-          <p className="-mt-1 text-sm font-medium text-dusk">
+          <p className="-mt-1 text-sm font-medium break-words text-dusk">
             This timer started{" "}
             {new Date(startedAt).toLocaleString(undefined, {
               weekday: "short",

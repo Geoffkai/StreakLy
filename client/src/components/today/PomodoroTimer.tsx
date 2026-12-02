@@ -149,11 +149,11 @@ export default function PomodoroTimer({ topicId, topicName, shared, onSave, onRu
   return (
     <>
       {/* which part of the cycle is on; Focus is shown when idle because that's what starts next */}
-      <p aria-hidden className="mt-5 flex justify-center gap-2 text-sm font-bold">
-        <span className={`rounded-lg px-3 py-1.5 ${phase !== "break" ? "bg-moon text-night" : "text-dusk"}`}>
+      <p aria-hidden className="mt-5 flex flex-wrap justify-center gap-2 text-sm font-bold">
+        <span className={`rounded-full px-3 py-1.5 ${phase !== "break" ? "bg-moon text-night" : "text-dusk"}`}>
           Focus 25 min
         </span>
-        <span className={`rounded-lg px-3 py-1.5 ${phase === "break" ? "bg-moon text-night" : "text-dusk"}`}>
+        <span className={`rounded-full px-3 py-1.5 ${phase === "break" ? "bg-moon text-night" : "text-dusk"}`}>
           Break 5 min
         </span>
       </p>
@@ -162,7 +162,7 @@ export default function PomodoroTimer({ topicId, topicName, shared, onSave, onRu
       )}
 
       <div className="mt-4.5 text-center">
-        <div role="timer" className="font-ui text-[68px] leading-none font-bold tabular-nums text-moon">
+        <div role="timer" className="font-ui text-[clamp(56px,18vw,88px)] leading-none font-bold tabular-nums text-moon">
           {formatClock(remainingSeconds)}
         </div>
         <p className="mt-1.5 text-sm font-semibold text-dusk">
@@ -174,7 +174,7 @@ export default function PomodoroTimer({ topicId, topicName, shared, onSave, onRu
 
       <div role="status" className="mt-4">
         {message && (
-          <p className="rounded-xl bg-night-2 px-3.5 py-3 text-sm font-semibold text-moon">{message}</p>
+          <p className="rounded-xl bg-night-2 px-3.5 py-3 text-sm font-semibold break-words text-moon">{message}</p>
         )}
       </div>
       {error && (

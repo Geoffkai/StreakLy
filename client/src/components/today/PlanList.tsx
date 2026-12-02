@@ -2,7 +2,8 @@ import React, { useRef, useState } from "react";
 import { CheckIcon, PlayIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import { formatDuration } from "../../lib/dates";
 import EmptyState from "../ui/EmptyState";
-import { ALERT, BTN_PRIMARY, BTN_QUIET, HEADING, ICON_BTN } from "../ui/classes";
+import { ALERT, BTN_PRIMARY, BTN_QUIET, BTN_TINT, HEADING, ICON_BTN, SHEET } from "../ui/classes";
+import { subjectDot } from "../ui/subjectColor";
 import TopicSelect from "./TopicSelect";
 import { isDone, type PlanItem, type Topic } from "./shared";
 
@@ -46,19 +47,18 @@ export default function PlanList({ items, topics, studiedToday, onAdd, onRemove,
   const addable = topics.filter((t) => !items.some((i) => i.topic_id === t.topic_id));
   const plannedSeconds = items.reduce((sum, i) => sum + i.estimated_hours * 3600, 0);
   const doneSeconds = items.reduce((sum, i) => sum + studiedToday(i.topic_id), 0);
-  const donePercent = plannedSeconds > 0 ? Math.min(100, (doneSeconds / plannedSeconds) * 100) : 0;
 
   return (
-    <section className="mt-6" aria-labelledby="plan-heading">
-      <div className="mb-2.5 flex items-center justify-between">
-        <h2 id="plan-heading" ref={headingRef} tabIndex={-1} className={`${HEADING} text-lg`}>
+    <section className="mt-7" aria-labelledby="plan-heading">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 id="plan-heading" ref={headingRef} tabIndex={-1} className={`${HEADING} min-w-0 text-[18px]`}>
           Today's plan
         </h2>
         {(items.length > 0 || editing) && (
           <button
             type="button"
             onClick={() => setEditing(!editing)}
-            className="min-h-11 cursor-pointer rounded-lg px-1 text-sm font-bold text-ember-ink hover:underline"
+            className="min-h-11 shrink-0 cursor-pointer rounded-lg px-1 text-sm font-bold text-ember-ink hover:underline"
           >
             {editing ? "Done editing" : "Edit plan"}
           </button>
@@ -87,44 +87,50 @@ export default function PlanList({ items, topics, studiedToday, onAdd, onRemove,
 
       {items.length > 0 && (
         <>
-          {/* dashed outline = the estimate, solid fill = time studied today */}
-          <div
-            role="img"
-            aria-label={`${formatDuration(doneSeconds)} done of ${formatDuration(plannedSeconds)} planned`}
-            className="relative h-2.5"
-          >
-            <span className="absolute inset-0 rounded-[3px] border-[1.5px] border-dashed border-indigo" />
-            <span
-              className="absolute inset-y-0 left-0 rounded-[3px] bg-ink-2"
-              style={{ width: `${donePercent}%` }}
-            />
-          </div>
-          <p className="mt-2 mb-3 text-[13px] font-medium text-ink-2">
-            {formatDuration(doneSeconds)} done of {formatDuration(plannedSeconds)} planned
-          </p>
+          {/* plain progress (Brand & UI): a slim ember fill on a line track; the text says the numbers */}
+          {plannedSeconds > 0 && (
+            <div className="mb-3">
+              <p className="text-[13px] font-medium text-ink-2">
+                {formatDuration(doneSeconds)} done of {formatDuration(plannedSeconds)} planned
+              </p>
+              <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
+                {/* no fill at 0m: even a 0% rounded fill can leave an ember sliver */}
+                {doneSeconds > 0 && (
+                  <div
+                    className="h-full rounded-full bg-ember"
+                    style={{ width: `${Math.min(100, (doneSeconds / plannedSeconds) * 100)}%` }}
+                  />
+                )}
+              </div>
+            </div>
+          )}
 
-          <ul className="divide-y divide-line rounded-[20px] border border-line bg-sheet">
+          <ul className={`${SHEET} divide-y divide-line`}>
             {items.map((item) => {
               const estimate = item.estimated_hours * 3600;
               const studied = studiedToday(item.topic_id);
               const done = isDone(studied, estimate);
               return (
-                <li key={item.topic_id} className="flex min-h-16 items-center gap-3 px-3.5 py-3">
+                <li key={item.topic_id} className="flex min-h-16 items-center gap-3 px-4 py-3">
+                  {/* status square (streak-grid motif), not a checkbox: a soft solid fill when not done so it
+                      doesn't invite tapping, sage + check when done; the "Done" word says it in text */}
                   <span
                     aria-hidden
-                    className={`grid size-6.5 shrink-0 place-items-center rounded-lg ${
-                      done ? "bg-sage text-sheet" : "border-[1.5px] border-dashed border-line-2"
+                    className={`grid size-6.5 shrink-0 place-items-center rounded-[25%] ${
+                      done ? "bg-sage text-sheet" : "bg-line-2"
                     }`}
                   >
                     {done && <CheckIcon className="size-4" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <b className="block text-[15.5px] font-bold break-words">{item.topic_name}</b>
-                    <span className="text-[13px] font-medium text-ink-3">
-                      {item.subject_name} ·{" "}
-                      {studied > 0
-                        ? `${formatDuration(studied)} of ${formatDuration(estimate)}`
-                        : `Est ${formatDuration(estimate)}`}
+                    <b className="block text-[15.5px] leading-snug font-bold break-words">{item.topic_name}</b>
+                    <span className="block text-[13px] font-medium break-words text-ink-3">
+                      <span
+                        aria-hidden
+                        className={`mr-1.5 inline-block size-2 rounded-full align-[0.05em] ${subjectDot(item.subject_id)}`}
+                      />
+                      {/* one format for every row, "0m of 3h 00m" before the first session */}
+                      {item.subject_name} · {formatDuration(studied)} of {formatDuration(estimate)}
                     </span>
                   </div>
                   {editing ? (
@@ -137,13 +143,13 @@ export default function PlanList({ items, topics, studiedToday, onAdd, onRemove,
                       <XIcon aria-hidden className="size-5" />
                     </button>
                   ) : done ? (
-                    <span className="text-[13px] font-bold text-sage">Done</span>
+                    <span className="shrink-0 text-[13px] font-bold text-sage">Done</span>
                   ) : (
                     <button
                       type="button"
                       aria-label={`Start ${item.topic_name}`}
                       onClick={() => onStart(item.topic_id)}
-                      className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-line bg-sheet text-ember-ink transition hover:bg-paper"
+                      className={BTN_TINT}
                     >
                       <PlayIcon aria-hidden className="size-5" />
                     </button>
@@ -157,7 +163,7 @@ export default function PlanList({ items, topics, studiedToday, onAdd, onRemove,
 
       {editing &&
         (addable.length > 0 ? (
-          <form onSubmit={handleAdd} className="mt-3 flex items-end gap-2">
+          <form onSubmit={handleAdd} className="mt-3 flex min-w-0 items-end gap-2">
             <TopicSelect
               id="plan-add"
               label="Add a topic to today's plan"

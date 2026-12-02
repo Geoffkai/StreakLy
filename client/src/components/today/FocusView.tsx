@@ -4,6 +4,7 @@ import SessionTimer from "./SessionTimer";
 import PomodoroTimer from "./PomodoroTimer";
 import FocusAudio from "./FocusAudio";
 import ToggleRow from "./ToggleRow";
+import { subjectDot } from "../ui/subjectColor";
 import { isSessionRunning, type NewSession, type Topic } from "./shared";
 
 export type FocusMode = "timer" | "pomodoro";
@@ -48,7 +49,7 @@ export default function FocusView({
     dialog.showModal();
     return () => {
       dialog.close();
-      // back to the button that opened it ("Start next…" or "Session running · Open timer")
+      // back to the button that opened it ("Start session" or "Session running · Open timer")
       if (opener?.isConnected && opener !== document.body) opener.focus();
       else fallback?.focus();
     };
@@ -81,26 +82,27 @@ export default function FocusView({
       ref={dialogRef}
       aria-labelledby="focus-heading"
       onClose={handleNativeClose}
-      className="night m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto border-0 bg-night p-0 text-moon backdrop:bg-night"
+      // never wider than the screen: max-w-[100vw] plus border-box padding inside
+      className="night m-0 box-border h-dvh max-h-none w-full max-w-[100vw] overflow-y-auto border-0 bg-night p-0 text-moon backdrop:bg-night"
     >
-      <div className="mx-auto max-w-xl px-4 pt-6 pb-10">
-        <div className="flex items-center justify-between pb-3.5">
+      <div className="mx-auto box-border w-full max-w-xl px-4 pt-5 pb-10">
+        <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 pb-4">
           <button
             type="button"
             aria-label={running ? "Minimise timer" : "Close timer"}
             onClick={running ? onMinimise : onClose}
-            className="grid size-11 cursor-pointer place-items-center rounded-xl border border-night-3 bg-night-2 text-moon transition hover:bg-night-3"
+            className="grid size-11 cursor-pointer place-items-center rounded-full border border-night-3 bg-night-2 text-moon transition hover:bg-night-3"
           >
             <CaretDownIcon aria-hidden className="size-5" />
           </button>
-          <h2 id="focus-heading" className="text-[15px] font-bold text-dusk">
+          <h2 id="focus-heading" className="text-center text-[13px] font-bold tracking-[0.12em] text-dusk uppercase">
             Focus session
           </h2>
-          <span aria-hidden className="w-11" />
+          <span aria-hidden />
         </div>
 
         {/* switching modes mid-session would lose it, so it locks while running */}
-        <div role="group" aria-label="Timer mode" className="grid grid-cols-2 gap-1 rounded-[14px] bg-night-2 p-1">
+        <div role="group" aria-label="Timer mode" className="grid grid-cols-2 gap-1 rounded-full bg-night-2 p-1">
           {(["timer", "pomodoro"] as const).map((m) => (
             <button
               key={m}
@@ -108,7 +110,7 @@ export default function FocusView({
               aria-pressed={mode === m}
               disabled={running}
               onClick={() => setMode(m)}
-              className="min-h-11 cursor-pointer rounded-[10px] text-[15px] font-bold text-dusk transition aria-pressed:bg-moon aria-pressed:text-night disabled:cursor-not-allowed"
+              className="min-h-11 min-w-0 cursor-pointer rounded-full px-2 text-[15px] font-bold text-dusk transition aria-pressed:bg-moon aria-pressed:text-night disabled:cursor-not-allowed"
             >
               {m === "timer" ? "Timer" : "Pomodoro"}
             </button>
@@ -117,13 +119,21 @@ export default function FocusView({
 
         <div role="status">
           {notice && (
-            <p className="mt-4 rounded-xl bg-night-2 px-3.5 py-3 text-sm font-semibold text-moon">{notice}</p>
+            <p className="mt-4 rounded-xl bg-night-2 px-3.5 py-3 text-sm font-semibold break-words text-moon">{notice}</p>
           )}
         </div>
 
-        <div className="mt-7.5 mb-2 text-center">
-          <p className="text-sm font-semibold text-dusk">{topic?.subject_name}</p>
-          <p className="mt-1 font-display text-[32px] leading-tight font-[750] tracking-[-0.02em] break-words text-moon">
+        <div className="mt-6 mb-2 text-center">
+          {topic && (
+            <p className="text-sm font-semibold break-words text-dusk">
+              <span
+                aria-hidden
+                className={`mr-1.5 inline-block size-2 rounded-full align-[0.05em] ${subjectDot(topic.subject_id)}`}
+              />
+              {topic.subject_name}
+            </p>
+          )}
+          <p className="mt-1 font-display text-[clamp(26px,8vw,32px)] leading-tight font-[750] tracking-[-0.02em] break-words text-moon">
             {topic?.topic_name ?? "Study session"}
           </p>
         </div>

@@ -3,7 +3,8 @@ import { Link, useLocation } from "react-router";
 import { CheckCircleIcon, PlayIcon, PlusIcon, TimerIcon } from "@phosphor-icons/react";
 import { apiFetch } from "../lib/api";
 import { formatDuration, localToday } from "../lib/dates";
-import { ALERT, BTN_PRIMARY, BTN_QUIET, HEADING } from "../components/ui/classes";
+import { ALERT, BTN_PRIMARY, BTN_QUIET, HEADING, PAGE_TITLE, SHEET } from "../components/ui/classes";
+import { subjectDot } from "../components/ui/subjectColor";
 import EmptyState from "../components/ui/EmptyState";
 import StreakBadge from "../components/today/StreakBadge";
 import WeekStrip from "../components/today/WeekStrip";
@@ -196,20 +197,23 @@ export default function Today() {
     manualButtonRef.current?.focus(); // the form took focus with it
   }
 
-  const title = fromLocalDate(today).toLocaleDateString(undefined, {
+  const dateLine = fromLocalDate(today).toLocaleDateString(undefined, {
     weekday: "long",
     month: "short",
     day: "numeric",
   });
 
   return (
-    <main className="mx-auto max-w-xl px-4 pt-8 pb-28">
+    <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6">
       <title>Today · StreakLy</title>
-      <header className="flex items-center justify-between gap-3 pt-1.5 pb-4.5">
-        <h1 className={`${HEADING} text-[30px] leading-tight`}>
-          <span className="sr-only">Today, </span>
-          {title}
-        </h1>
+      {/* date eyebrow + "Today" (Brand & UI); the badge never squeezes the title */}
+      <header className="flex items-center justify-between gap-3 pb-5">
+        <div className="min-w-0">
+          <p className="text-[13px] font-bold tracking-[0.08em] break-words text-ink-2 uppercase">
+            {dateLine}
+          </p>
+          <h1 className={PAGE_TITLE}>Today</h1>
+        </div>
         {!loading && !error && <StreakBadge streak={streak} />}
       </header>
 
@@ -218,7 +222,7 @@ export default function Today() {
         {toast && (
           <p className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-sheet px-3.5 py-3 text-sm font-semibold">
             <CheckCircleIcon aria-hidden className="size-5 shrink-0 text-sage" />
-            {toast}
+            <span className="min-w-0 break-words">{toast}</span>
           </p>
         )}
       </div>
@@ -251,41 +255,47 @@ export default function Today() {
           <WeekStrip today={today} days={days} streak={streak} />
 
           {topics.length === 0 ? (
-            <EmptyState
-              title="No topics yet"
-              action={
-                <Link to="/subjects" className={BTN_PRIMARY}>
-                  Go to Subjects
-                </Link>
-              }
-            >
-              Add a subject and its topics first, then plan and time your study here.
-            </EmptyState>
+            <div className="mt-7">
+              <EmptyState
+                title="No topics yet"
+                action={
+                  <Link to="/subjects" className={BTN_PRIMARY}>
+                    Go to Subjects
+                  </Link>
+                }
+              >
+                Add a subject and its topics first, then plan and time your study here.
+              </EmptyState>
+            </div>
           ) : (
             <>
-              <section
-                aria-labelledby="next-heading"
-                className="flex flex-col gap-3 rounded-[20px] border border-line bg-sheet p-4.5"
-              >
+              {/* the next action leads, right under the week (Ember Evolved .next card); the plan follows */}
+              <section aria-labelledby="next-heading" className={`mt-4 flex flex-col gap-3 p-4 ${SHEET}`}>
                 {paused ? (
                   <>
-                    <h2 id="next-heading" className={`${HEADING} text-[28px] leading-tight`}>
+                    <h2 id="next-heading" className={`${HEADING} text-[18px] leading-tight`}>
                       Streak paused
                     </h2>
-                    <p className="text-[15.5px] text-ink-2">
+                    <p className="-mt-1 text-[15px] text-ink-2">
                       Your past days still count, and they stay lit on your calendar. One session
                       today, even 20 minutes, starts a new streak.
                     </p>
                   </>
                 ) : (
-                  <h2 id="next-heading" className={`${HEADING} text-2xl leading-tight break-words`}>
+                  <h2 id="next-heading" className={`${HEADING} text-[18px] leading-tight break-words`}>
                     {showPlanDone ? "Plan done. Today counts." : `Next up: ${nextTopic?.topic_name}`}
                   </h2>
                 )}
 
                 {/* the topic picker stays out of the way until asked for: Change → pick → Start (NFR_2) */}
-                <div className="-mt-1.5 flex items-center justify-between gap-2">
-                  <p className="min-w-0 text-sm font-medium break-words text-ink-3">
+                <div className="-mt-2 flex items-center justify-between gap-2">
+                  <p className="min-w-0 text-[13px] font-medium break-words text-ink-3">
+                    {nextTopic && (
+                      <span
+                        aria-hidden
+                        className={`mr-1.5 inline-block size-2 rounded-full align-[0.05em] ${subjectDot(nextTopic.subject_id)}`}
+                      />
+                    )}
                     {paused || showPlanDone ? `${nextTopic?.topic_name} · ` : ""}
                     {nextTopic?.subject_name} · Est {formatDuration((nextTopic?.estimated_hours ?? 0) * 3600)}
                   </p>
@@ -317,31 +327,31 @@ export default function Today() {
                   ref={startRef}
                   type="button"
                   onClick={() => startTimer(nextTopicId)}
-                  className={`${BTN_PRIMARY} w-full py-3 text-center`}
+                  className={`${BTN_PRIMARY} w-full py-3 leading-tight`}
                 >
+                  {/* the heading right above names the topic, so the button stays short */}
                   <PlayIcon aria-hidden className="size-5 shrink-0" />
-                  <span className="min-w-0 break-words">
-                    {paused || showPlanDone ? "Start a session" : `Start next: ${nextTopic?.topic_name}`}
-                  </span>
+                  Start session
                 </button>
-                <div className="mt-0.5 grid grid-cols-[1fr_1.25fr] gap-2">
+                {/* two equal columns that may wrap a label to two lines; nothing gets wider than the phone */}
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={openPomodoro}
-                    className={`${BTN_QUIET} px-2.5 text-sm whitespace-nowrap`}
+                    className={`${BTN_QUIET} min-h-12 px-3 text-sm leading-tight`}
                   >
-                    <TimerIcon aria-hidden className="size-5" />
-                    Pomodoro
+                    <TimerIcon aria-hidden className="size-5 shrink-0" />
+                    <span className="min-w-0 break-words">Pomodoro</span>
                   </button>
                   <button
                     ref={manualButtonRef}
                     type="button"
                     aria-expanded={manualOpen}
                     onClick={() => setManualOpen(!manualOpen)}
-                    className={`${BTN_QUIET} px-2.5 text-sm whitespace-nowrap`}
+                    className={`${BTN_QUIET} min-h-12 px-3 text-sm leading-tight`}
                   >
-                    <PlusIcon aria-hidden className="size-5" />
-                    Log past session
+                    <PlusIcon aria-hidden className="size-5 shrink-0" />
+                    <span className="min-w-0 break-words">Log past session</span>
                   </button>
                 </div>
               </section>
