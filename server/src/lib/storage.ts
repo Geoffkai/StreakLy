@@ -64,9 +64,21 @@ export async function withProofUrls<T extends { proof_image_path: string | null 
 
 // best effort: a leftover file costs storage, failing the request would cost the user
 export async function removeProofs(paths: string[]) {
-  if (paths.length === 0) return;
-  const { error } = await proofs().remove(paths);
-  if (error) console.error(error);
+  let leftover = 0;
+  // storage removes at most 1000 objects per call
+  for (let i = 0; i < paths.length; i += 1000) {
+    const { error } = await proofs().remove(paths.slice(i, i + 1000));
+    if (error) {
+      console.error(error);
+      leftover += Math.min(1000, paths.length - i);
+    }
+  }
+  // paths start with the owner's id, enough to find the leftovers and remove them by hand
+  if (leftover > 0) {
+    console.error(
+      `proof cleanup left ${leftover} file(s) for user ${paths[0].split("/")[0]}`,
+    );
+  }
 }
 
 export async function listProofs(folder: string): Promise<string[]> {
@@ -82,4 +94,15 @@ export async function removeProofFolder(folder: string, keep: string | null = nu
   } catch (error) {
     console.error(error);
   }
+}
+
+// storage has no recursive list: <userId>/ holds one folder per session
+// shortcut: first 1000 session folders only
+export async function listUserProofs(userId: string): Promise<string[]> {
+  const { data, error } = await proofs().list(userId, { limit: 1000 });
+  if (error) throw error;
+  const files = await Promise.all(
+    data.map((folder) => listProofs(`${userId}/${folder.name}`)),
+  );
+  return files.flat();
 }
