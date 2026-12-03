@@ -4,10 +4,16 @@
 @custom-variant desk (@media (min-width: 64rem) and (hover: hover) and (pointer: fine));
 
 @theme {
+  /* motion curves (Emil Kowalski's values): strong ease-out for anything entering or responding, ease-in-out for
+     on-screen movement. Defining them here also upgrades Tailwind's ease-out / ease-in-out utilities */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --color-paper: #f1efeb;
   --color-sheet: #fcfbf9;
   --color-line: #e3dfd8;
   --color-line-2: #cfcac2;
+  /* laptops only: the warm sand frame the sidebar sits on, one tonal step under the app paper (ink-2 on it: 6.6:1) */
+  --color-frame: #ece3d5;
   --color-ink: #1e1b2e;
   --color-ink-2: #4f4a63;
   --color-ink-3: #6b6580;
@@ -40,8 +46,8 @@
   --color-gold: #a16207; /* fifth subject colour; 3.7:1 on the line track */
 
   /* squares filling bottom-up */
-  --animate-fill-up: fill-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-fade-in: fade-in 0.4s ease both;
+  --animate-fill-up: fill-up 0.5s var(--ease-out) both;
+  --animate-fade-in: fade-in 0.4s var(--ease-out) both;
   @keyframes fill-up {
     from {
       clip-path: inset(100% 0 0 0);
@@ -98,7 +104,9 @@
     }
   }
 
-  --animate-word-rise: word-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-word-rise: word-rise 0.6s var(--ease-out) both;
+  /* the loader's letters: the same rise at UI speed, so the name is spelled before a short wait ends */
+  --animate-letter-rise: word-rise 300ms var(--ease-out) both;
   @keyframes word-rise {
     from {
       opacity: 0;
@@ -122,6 +130,24 @@
     }
   }
 
+  /* the loader's ember line under "streakly": draws while the staircase lights (same 1.6s cycle, so they read as
+     one motion), then fades as the squares dim. Starts at width 0, so the restart can't flash */
+  --animate-streak-draw: streak-draw 1.6s linear infinite both;
+  @keyframes streak-draw {
+    0%,
+    10% {
+      transform: scaleX(0);
+    }
+    80% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    100% {
+      transform: scaleX(1);
+      opacity: 0;
+    }
+  }
+
   /* skeleton blocks breathe instead of sweeping a shimmer across */
   --animate-skeleton: skeleton 1.6s ease-in-out infinite;
   @keyframes skeleton {
@@ -131,7 +157,7 @@
   }
 
   /* skeleton -> content: opacity only, and no fill-mode, so nothing (no stacking context) is left once it ends */
-  --animate-content-in: content-in 150ms ease-out;
+  --animate-content-in: content-in 150ms var(--ease-out);
   @keyframes content-in {
     from {
       opacity: 0;
@@ -272,6 +298,14 @@
       animation-range: var(--range, cover 0% cover 30%);
     }
   }
+}
+
+/* laptops only: the page canvas catches a soft ember light in its top corner and a faint warm glow at the
+   bottom, so the page reads as a lit sheet on the frame instead of one flat colour. Brand tints only */
+@utility canvas-wash {
+  background-image:
+    radial-gradient(60rem 30rem at 100% 0%, rgb(253 234 223 / 0.9), transparent 70%),
+    radial-gradient(44rem 26rem at 0% 100%, rgb(251 211 188 / 0.22), transparent 70%);
 }
 
 @utility bg-streak-grid {

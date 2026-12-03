@@ -50,12 +50,13 @@ export default function AppLayout() {
 
   return (
     // app-theme swaps in the Ember Paper colours for every logged-in screen (index.css)
-    <div className="app-theme min-h-dvh bg-paper text-ink desk:grid desk:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="app-theme min-h-dvh bg-paper text-ink desk:grid desk:grid-cols-[15rem_minmax(0,1fr)] desk:bg-frame">
       {/* desk sidebar comes first in the DOM so Tab reaches it before the page; the page lands in column 2.
           The active link gets a bar as well as the tint, so the current page is not marked by colour alone */}
-      <header className="hidden desk:flex sticky top-0 h-dvh self-start flex-col border-r border-line px-4 py-6">
+      <header className="hidden desk:flex sticky top-0 h-dvh self-start flex-col px-4 py-6">
         <Link to="/today" aria-label="streakly, Today" className="flex w-fit items-center gap-2.5 px-3">
-          <img src="/logo.svg" alt="" className="size-8" />
+          {/* white empty squares: the usual light grey ones vanish into the sand frame */}
+          <img src="/logo-sidebar.svg" alt="" className="size-8" />
           <span className="font-display text-[26px] leading-none font-extrabold tracking-[-0.035em]">
             streakly
           </span>
@@ -66,7 +67,7 @@ export default function AppLayout() {
               <li key={to}>
                 <NavLink
                   to={to}
-                  className="relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-[650] text-ink-2 transition hover:bg-sheet hover:text-ink aria-[current=page]:bg-ember-wash aria-[current=page]:text-ember-ink aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2 aria-[current=page]:before:left-0 aria-[current=page]:before:w-[3px] aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-ember-ink"
+                  className="relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-[650] text-ink-2 transition-colors hover:bg-sheet hover:text-ink aria-[current=page]:bg-ember-wash aria-[current=page]:text-ember-ink aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2 aria-[current=page]:before:left-0 aria-[current=page]:before:w-[3px] aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-ember-ink"
                 >
                   <Icon aria-hidden className="size-[22px] shrink-0" />
                   {label}
@@ -89,7 +90,11 @@ export default function AppLayout() {
           </button>
         )}
       </header>
-      <Outlet />
+      {/* phones: no box at all. Laptops: the page is a raised canvas on the sand frame, lit from its top corner,
+          with a warm-tinted shadow. No overflow clip, so sticky rails inside still stick */}
+      <div className="contents desk:my-2 desk:mr-2 desk:block desk:min-h-[calc(100dvh-1rem)] desk:rounded-[24px] desk:border desk:border-line desk:bg-paper desk:canvas-wash desk:shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_1px_2px_rgb(120_72_32/0.06),0_16px_40px_-20px_rgb(120_72_32/0.28)]">
+        <Outlet />
+      </div>
       {/* room for the running-session bar, so it never covers the end of a page */}
       {sessionRunning && <div aria-hidden className="h-16 desk:hidden" />}
       <div className="fixed inset-x-0 bottom-0 z-10 desk:hidden">

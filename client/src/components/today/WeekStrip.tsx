@@ -74,7 +74,7 @@ export default function WeekStrip({ today, days, streak, className = "" }: Props
                   is saved, this fill rises from the bottom */}
               <span
                 aria-hidden
-                className={`absolute inset-0 rounded-[inherit] ${studyFill(day.seconds)} motion-safe:transition-[clip-path] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+                className={`absolute inset-0 rounded-[inherit] ${studyFill(day.seconds)} motion-safe:transition-[clip-path] motion-safe:duration-500 motion-safe:ease-out ${
                   day.lit ? "[clip-path:inset(0)]" : "[clip-path:inset(100%_0_0_0)]"
                 }`}
               />

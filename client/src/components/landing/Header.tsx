@@ -35,7 +35,7 @@ export default function Header() {
           </Link>
           <Link
             to="/signup"
-            className="inline-flex min-h-11 items-center rounded-xl border border-ember-deep px-4 text-[15px] font-bold text-ink transition hover:bg-sheet active:scale-98"
+            className="inline-flex min-h-11 items-center rounded-xl border border-ember-deep px-4 text-[15px] font-bold text-ink transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-sheet active:scale-97"
           >
             Sign up
           </Link>

@@ -342,7 +342,7 @@ export default function Subjects() {
   const archived = subjects.filter((s) => s.is_archived === true);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-xl bg-paper px-4 pt-6 pb-28 text-ink sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16">
+    <main className="mx-auto min-h-dvh max-w-xl bg-paper px-4 pt-6 pb-28 text-ink sm:px-6 desk:w-full desk:max-w-[80rem] desk:min-h-0 desk:bg-transparent desk:px-10 desk:pt-10 desk:pb-16">
       <title>Subjects · StreakLy</title>
       {/* display:contents on phone; on desk the title and the add form share one row */}
       <div className="contents desk:grid desk:grid-cols-12 desk:items-end desk:gap-x-6">
@@ -520,7 +520,7 @@ export default function Subjects() {
                     <ProgressCells {...subjectTotals(subject.id)} />
                     <CaretRightIcon
                       aria-hidden
-                      className="mx-1 size-5 shrink-0 text-ink-3 transition group-hover:translate-x-0.5 motion-reduce:transition-none"
+                      className="mx-1 size-5 shrink-0 text-ink-3 transition desk:group-hover:translate-x-0.5 motion-reduce:transition-none"
                     />
                   </Link>
                   {editing && (

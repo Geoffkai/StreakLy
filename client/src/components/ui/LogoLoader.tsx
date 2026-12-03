@@ -46,6 +46,31 @@ export default function LogoLoader({ size = 48, label = "Loading", className = "
   );
 }
 
+const NAME = "streakly";
+
+// The wordmark as in the header and sidebar. Its letters rise in one after another (the landing hero's
+// word-rise at 300ms), then an ember line draws under it in step with the staircase. Reduced motion: the letters only
+// fade in and the line sits still. Decorative: the status above already says "Loading StreakLy"
+function Wordmark() {
+  return (
+    <span aria-hidden className="mt-5 flex flex-col">
+      <span className="font-display text-[28px] leading-none font-extrabold tracking-[-0.035em] text-ink">
+        {[...NAME].map((letter, i) => (
+          <span
+            key={i}
+            // inline, so the animate-* shorthand can't reset it
+            style={{ animationDelay: `${i * 40}ms` }}
+            className="inline-block motion-safe:animate-letter-rise motion-reduce:animate-content-in"
+          >
+            {letter}
+          </span>
+        ))}
+      </span>
+      <span className="mt-2 h-[3px] origin-left rounded-full bg-ember motion-safe:animate-streak-draw" />
+    </span>
+  );
+}
+
 // a server on Render's free plan sleeps between visits and can take up to a minute to answer
 const SLOW_AFTER = 6000;
 
@@ -68,10 +93,11 @@ function AppLoaderCover() {
     // app paper on top of everything, so nothing half-built shows through. No aria-busy here:
     // it would hold back the status messages inside
     <div className="app-theme fixed inset-0 z-50 grid place-items-center bg-paper text-ink">
-      {/* the hint hangs below the mark, so the mark never moves when it appears */}
-      <div className="relative">
+      {/* the hint hangs below the brand, so nothing moves when it appears */}
+      <div className="relative flex flex-col items-center">
         <LogoLoader label="Loading StreakLy" />
-        <p role="status" className="absolute top-full left-1/2 mt-5 w-max max-w-[30ch] -translate-x-1/2 text-center text-sm font-medium text-ink-2">
+        <Wordmark />
+        <p role="status" className="absolute top-full left-1/2 mt-6 w-max max-w-[30ch] -translate-x-1/2 text-center text-sm font-medium text-ink-2">
           {slow && "Waking up the server. After a quiet spell this can take up to a minute."}
         </p>
       </div>

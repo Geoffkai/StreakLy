@@ -68,7 +68,7 @@ export default function HowItWorks() {
               <button
                 type="button"
                 aria-label="Play the how-it-works video (placeholder)"
-                className="relative grid size-18 place-items-center rounded-[24%] bg-ember-deep text-sheet transition hover:bg-ember-ink active:scale-98 sm:size-20"
+                className="relative grid size-18 place-items-center rounded-[24%] bg-ember-deep text-sheet transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-ember-ink active:scale-97 sm:size-20"
               >
                 <svg
                   viewBox="0 0 24 24"

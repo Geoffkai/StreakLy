@@ -7,7 +7,7 @@ import { clearTimers } from "./timerKeys";
 // a destructive action: danger red (Brand "Discard, errors"), white text 6.6:1
 // while locked it turns danger-wash with red text (5.7:1), so the label stays readable instead of a faded button
 const BTN_DANGER =
-  "inline-flex min-h-12 min-w-0 cursor-pointer items-center justify-center rounded-2xl bg-danger px-3 py-2 text-center leading-tight font-bold text-sheet transition hover:bg-danger/90 active:scale-98 aria-disabled:cursor-not-allowed aria-disabled:bg-danger-wash aria-disabled:text-danger aria-disabled:hover:bg-danger-wash aria-disabled:active:scale-100";
+  "inline-flex min-h-12 min-w-0 cursor-pointer items-center justify-center rounded-2xl bg-danger px-3 py-2 text-center leading-tight font-bold text-sheet transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-danger/90 active:scale-97 aria-disabled:cursor-not-allowed aria-disabled:bg-danger-wash aria-disabled:text-danger aria-disabled:hover:bg-danger-wash aria-disabled:active:scale-100";
 
 const CONFIRM_WORD = "DELETE";
 

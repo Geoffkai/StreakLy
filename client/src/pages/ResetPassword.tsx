@@ -53,7 +53,7 @@ export default function ResetPassword() {
         </p>
         <Link
           to="/forgot-password"
-          className="flex min-h-13 items-center justify-center rounded-xl bg-ember-deep text-base font-bold text-sheet transition hover:bg-ember-ink active:scale-98"
+          className="flex min-h-13 items-center justify-center rounded-xl bg-ember-deep text-base font-bold text-sheet transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-ember-ink active:scale-97"
         >
           Request a new link
         </Link>
@@ -110,7 +110,7 @@ export default function ResetPassword() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-2 min-h-13 cursor-pointer rounded-xl bg-ember-deep text-base font-bold text-sheet transition hover:bg-ember-ink active:scale-98 disabled:opacity-60"
+          className="mt-2 min-h-13 cursor-pointer rounded-xl bg-ember-deep text-base font-bold text-sheet transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-ember-ink active:scale-97 disabled:opacity-60"
         >
           {loading ? "Saving" : "Save new password"}
         </button>

@@ -59,7 +59,7 @@ export default function ForgotPassword() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-2 min-h-13 cursor-pointer rounded-xl bg-ember-deep text-base font-bold text-sheet transition hover:bg-ember-ink active:scale-98 disabled:opacity-60"
+          className="mt-2 min-h-13 cursor-pointer rounded-xl bg-ember-deep text-base font-bold text-sheet transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-ember-ink active:scale-97 disabled:opacity-60"
         >
           {loading ? "Sending link" : "Send reset link"}
         </button>

@@ -34,7 +34,7 @@ const LABEL = "mb-1 block text-[13px] font-bold text-ink-2";
 
 // a destructive confirm: danger red (Brand "Discard, errors"), white text 6.6:1
 const BTN_DANGER =
-  "min-h-11 min-w-0 cursor-pointer rounded-2xl bg-danger px-3.5 text-sm font-bold text-sheet transition hover:bg-danger/90 active:scale-98";
+  "min-h-11 min-w-0 cursor-pointer rounded-2xl bg-danger px-3.5 text-sm font-bold text-sheet transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-danger/90 active:scale-97";
 
 // the history and its export share one filtered list, so both live here
 function sessionsPath(subjectId: string, from: string, to: string) {
