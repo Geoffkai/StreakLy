@@ -12,6 +12,7 @@ import SubjectTopics from "./pages/SubjectTopics";
 import Insights from "./pages/Insights";
 import Socials from "./pages/Socials";
 import Profile from "./pages/Profile";
+import NotFound from "./pages/NotFound";
 import AppLayout from "./components/app/AppLayout";
 import { AppLoader } from "./components/ui/LogoLoader";
 
@@ -36,6 +37,8 @@ function App() {
         </Route>
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        {/* anything else, signed in or out */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
       {/* one loader for app-level waits (auth check, subject colours), on top of every route */}
       <AppLoader />
