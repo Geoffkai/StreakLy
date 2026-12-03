@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { CheckCircleIcon, PlayIcon, PlusIcon, TimerIcon } from "@phosphor-icons/react";
-import { apiFetch } from "../lib/api";
+import { apiFetch, cachedGet } from "../lib/api";
 import { formatDuration, localToday } from "../lib/dates";
-import { ALERT, BTN_PRIMARY, BTN_QUIET, HEADING, PAGE_TITLE, SHEET } from "../components/ui/classes";
+import { lastCount, saveCount } from "../lib/listCount";
+import { ALERT, BTN_PRIMARY, BTN_QUIET, FADE_IN, HEADING, PAGE_TITLE, SHEET } from "../components/ui/classes";
+import { Skeleton, SkeletonLine, SkeletonRegion } from "../components/ui/Skeleton";
 import { subjectDot } from "../components/ui/subjectColor";
 import EmptyState from "../components/ui/EmptyState";
 import StreakBadge from "../components/today/StreakBadge";
-import WeekStrip from "../components/today/WeekStrip";
-import PlanList from "../components/today/PlanList";
+import WeekStrip, { WeekStripSkeleton } from "../components/today/WeekStrip";
+import PlanList, { PlanListSkeleton } from "../components/today/PlanList";
 import TopicSelect from "../components/today/TopicSelect";
 import ManualEntry from "../components/today/ManualEntry";
 import FocusView, { type FocusMode } from "../components/today/FocusView";
@@ -29,16 +31,40 @@ import {
   type Topic,
 } from "../components/today/shared";
 
+// the exact paths, so cachedGet finds what the last visit fetched
+const streakPath = (today: string) => `/progress/streak?today=${today}`;
+const weekPath = (today: string) => `/progress/calendar?from=${addDays(today, -6)}&to=${today}`;
+const planPath = (today: string) => `/plans/${today}`;
+const sessionsPath = (today: string) => `/sessions?from=${today}&to=${today}`;
+
+// all five replies or none: a half-cached page would mix old and new numbers
+function cachedToday(today: string) {
+  const streak = cachedGet<{ streak: Streak }>(streakPath(today));
+  const week = cachedGet<{ days: CalendarDay[] }>(weekPath(today));
+  const plan = cachedGet<{ plan: { items: PlanItem[] } }>(planPath(today));
+  const topics = cachedGet<{ topics: Topic[] }>("/progress/topics");
+  const sessions = cachedGet<{ sessions: Session[] }>(sessionsPath(today));
+  if (!streak || !week || !plan || !topics || !sessions) return undefined;
+  return {
+    streak: streak.streak,
+    days: week.days,
+    plan: plan.plan.items,
+    topics: topics.topics,
+    sessions: sessions.sessions,
+  };
+}
+
 export default function Today() {
   const today = localToday();
   const location = useLocation();
   const openTimerAsked = (location.state as { openTimer?: boolean } | null)?.openTimer === true;
-  const [streak, setStreak] = useState<Streak>({ current: 0, longest: 0, studied_today: false });
-  const [days, setDays] = useState<CalendarDay[]>([]);
-  const [plan, setPlan] = useState<PlanItem[]>([]);
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [todaySessions, setTodaySessions] = useState<Session[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [cached] = useState(() => cachedToday(today));
+  const [streak, setStreak] = useState<Streak>(cached?.streak ?? { current: 0, longest: 0, studied_today: false });
+  const [days, setDays] = useState<CalendarDay[]>(cached?.days ?? []);
+  const [plan, setPlan] = useState<PlanItem[]>(cached?.plan ?? []);
+  const [topics, setTopics] = useState<Topic[]>(cached?.topics ?? []);
+  const [todaySessions, setTodaySessions] = useState<Session[]>(cached?.sessions ?? []);
+  const [loading, setLoading] = useState(!cached); // with the last visit's data: no skeleton, a silent refresh
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState("");
@@ -62,6 +88,9 @@ export default function Today() {
   const [seenLocationKey, setSeenLocationKey] = useState(location.key);
   const startRef = useRef<HTMLButtonElement>(null);
   const manualButtonRef = useRef<HTMLButtonElement>(null);
+  const writes = useRef(0); // bumped by every change, so a refresh that started before one is dropped
+  // content that replaces a skeleton fades in; a cached revisit just appears
+  const fadeIn = cached ? "" : FADE_IN;
 
   // the running-session bar was tapped while already on Today: open the timer
   if (location.key !== seenLocationKey) {
@@ -70,28 +99,33 @@ export default function Today() {
   }
 
   useEffect(() => {
+    const seen = writes.current;
     async function load() {
       try {
         const [streakData, calendarData, planData, topicData, sessionData] = await Promise.all([
-          apiFetch(`/progress/streak?today=${today}`),
-          apiFetch(`/progress/calendar?from=${addDays(today, -6)}&to=${today}`),
-          apiFetch(`/plans/${today}`),
+          apiFetch(streakPath(today)),
+          apiFetch(weekPath(today)),
+          apiFetch(planPath(today)),
           apiFetch("/progress/topics"),
-          apiFetch(`/sessions?from=${today}&to=${today}`),
+          apiFetch(sessionsPath(today)),
         ]);
+        // a change made meanwhile is newer than these replies
+        if (writes.current !== seen) return;
         setStreak(streakData.streak);
         setDays(calendarData.days);
         setPlan(planData.plan.items);
         setTopics(topicData.topics);
         setTodaySessions(sessionData.sessions);
+        saveCount(`plan:${today}`, planData.plan.items.length);
       } catch (error) {
-        setError(error instanceof Error ? error.message : "Could not load today");
+        // the last visit's data stays on screen when only the silent refresh fails
+        if (!cached) setError(error instanceof Error ? error.message : "Could not load today");
       } finally {
         setLoading(false);
       }
     }
     load();
-  }, [today, reloadKey]);
+  }, [today, reloadKey, cached]);
 
   function retryLoad() {
     setError("");
@@ -116,22 +150,33 @@ export default function Today() {
   const paused = streak.current === 0 && streak.longest > 0;
 
   async function saveSession(body: NewSession) {
+    writes.current += 1;
     const data = await apiFetch("/sessions", {
       method: "POST",
       body: JSON.stringify(body),
     });
     const session: Session = data.session;
-    if (session.local_date === today) setTodaySessions((prev) => [...prev, session]);
+    if (session.local_date === today) {
+      setTodaySessions((prev) => [...prev, session]);
+      // "day counted": light today's square and count the day now; the refetch below confirms it
+      setDays((prev) =>
+        prev.some((d) => d.date === today)
+          ? prev.map((d) => (d.date === today ? { ...d, total_seconds: d.total_seconds + session.duration_seconds } : d))
+          : [...prev, { date: today, total_seconds: session.duration_seconds }],
+      );
+      setStreak((prev) =>
+        prev.studied_today
+          ? prev
+          : { current: prev.current + 1, longest: Math.max(prev.longest, prev.current + 1), studied_today: true },
+      );
+    }
     const name = topics.find((t) => t.topic_id === session.topic_id)?.topic_name ?? "your topic";
     const logged = `Logged: ${formatDuration(session.duration_seconds)} on ${name}.${session.local_date === today ? " Today counts." : ""}`;
     setToast(logged);
     setSavedSession(session);
     // the streak and week strip are worked out by the server, so ask again
     try {
-      const [streakData, calendarData] = await Promise.all([
-        apiFetch(`/progress/streak?today=${today}`),
-        apiFetch(`/progress/calendar?from=${addDays(today, -6)}&to=${today}`),
-      ]);
+      const [streakData, calendarData] = await Promise.all([apiFetch(streakPath(today)), apiFetch(weekPath(today))]);
       setStreak(streakData.streak);
       setDays(calendarData.days);
     } catch {
@@ -140,17 +185,38 @@ export default function Today() {
     }
   }
 
+  // optimistic: the row is built from the topic and shows at once, then the server's item replaces it.
+  // On failure the change is undone and the error rethrown for PlanList's alert
   async function addPlanItem(topicId: string) {
-    const data = await apiFetch(`/plans/${today}/items`, {
-      method: "POST",
-      body: JSON.stringify({ topic_id: topicId }),
-    });
-    setPlan([...plan, data.item]);
+    const topic = topics.find((t) => t.topic_id === topicId);
+    if (!topic) return;
+    writes.current += 1;
+    const { topic_name, subject_id, subject_name, estimated_hours } = topic;
+    setPlan((prev) => [...prev, { topic_id: topicId, topic_name, subject_id, subject_name, estimated_hours }]);
+    try {
+      const data = await apiFetch(`/plans/${today}/items`, {
+        method: "POST",
+        body: JSON.stringify({ topic_id: topicId }),
+      });
+      setPlan((prev) => prev.map((i) => (i.topic_id === topicId ? data.item : i)));
+    } catch (error) {
+      setPlan((prev) => prev.filter((i) => i.topic_id !== topicId));
+      throw error;
+    }
   }
 
   async function removePlanItem(topicId: string) {
-    await apiFetch(`/plans/${today}/items/${topicId}`, { method: "DELETE" });
-    setPlan(plan.filter((i) => i.topic_id !== topicId));
+    const index = plan.findIndex((i) => i.topic_id === topicId);
+    if (index === -1) return;
+    const item = plan[index];
+    writes.current += 1;
+    setPlan((prev) => prev.filter((i) => i.topic_id !== topicId));
+    try {
+      await apiFetch(`/plans/${today}/items/${topicId}`, { method: "DELETE" });
+    } catch (error) {
+      setPlan((prev) => [...prev.slice(0, index), item, ...prev.slice(index)]); // back where it was
+      throw error;
+    }
   }
 
   // one tap from Today starts the clock; only one session runs at a time
@@ -214,7 +280,13 @@ export default function Today() {
           </p>
           <h1 className={PAGE_TITLE}>Today</h1>
         </div>
-        {!loading && !error && <StreakBadge streak={streak} />}
+        {loading ? (
+          <SkeletonRegion className="shrink-0">
+            <Skeleton className="h-11 w-[5.5rem] rounded-full" />
+          </SkeletonRegion>
+        ) : (
+          !error && <StreakBadge streak={streak} className={fadeIn} />
+        )}
       </header>
 
       {/* always mounted, so screen readers hear "Logged…" and "Break over" even when the timer is minimised */}
@@ -240,7 +312,20 @@ export default function Today() {
       )}
 
       {loading ? (
-        <p className="text-[15px] font-medium text-ink-2">Loading…</p>
+        <SkeletonRegion
+          label="today"
+          className="contents desk:grid desk:grid-cols-12 desk:grid-rows-[auto_1fr] desk:gap-x-6 desk:gap-y-8"
+        >
+          <div className="contents desk:col-span-7 desk:row-start-1 desk:block">
+            <WeekStripSkeleton />
+          </div>
+          <div className="contents desk:col-span-5 desk:col-start-8 desk:row-span-2 desk:row-start-1 desk:block">
+            <NextUpSkeleton />
+          </div>
+          <div className="contents desk:col-span-7 desk:row-start-2 desk:block desk:*:mt-0">
+            <PlanListSkeleton count={lastCount(`plan:${today}`, 0)} />
+          </div>
+        </SkeletonRegion>
       ) : error ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className={`w-full ${ALERT}`}>
@@ -254,11 +339,11 @@ export default function Today() {
         // display:contents on phone, so these wrappers draw no box and the stacked order is unchanged
         <div className="contents desk:grid desk:grid-cols-12 desk:grid-rows-[auto_1fr] desk:gap-x-6 desk:gap-y-8">
           <div className="contents desk:col-span-7 desk:row-start-1 desk:block">
-            <WeekStrip today={today} days={days} streak={streak} />
+            <WeekStrip today={today} days={days} streak={streak} className={fadeIn} />
           </div>
 
           {topics.length === 0 ? (
-            <div className="mt-7 desk:col-span-5 desk:col-start-8 desk:row-start-1 desk:mt-0">
+            <div className={`mt-7 desk:col-span-5 desk:col-start-8 desk:row-start-1 desk:mt-0 ${fadeIn}`}>
               <EmptyState
                 title="No topics yet"
                 action={
@@ -275,7 +360,7 @@ export default function Today() {
               {/* right column on desk; it comes before the plan in the DOM so Tab reaches Start session first */}
               <div className="contents desk:col-span-5 desk:col-start-8 desk:row-span-2 desk:row-start-1 desk:block">
                 {/* the next action leads, right under the week (Ember Evolved .next card); the plan follows */}
-                <section aria-labelledby="next-heading" className={`mt-4 flex flex-col gap-3 p-4 ${SHEET} desk:mt-0`}>
+                <section aria-labelledby="next-heading" className={`mt-4 flex flex-col gap-3 p-4 ${SHEET} desk:mt-0 ${fadeIn}`}>
                   {paused ? (
                     <>
                       <h2 id="next-heading" className={`${HEADING} text-[18px] leading-tight`}>
@@ -389,6 +474,7 @@ export default function Today() {
                   onAdd={addPlanItem}
                   onRemove={removePlanItem}
                   onStart={startTimer}
+                  className={fadeIn}
                 />
               </div>
             </>
@@ -411,5 +497,27 @@ export default function Today() {
         </div>
       )}
     </main>
+  );
+}
+
+// the Next up card's boxes: heading, meta line + "Change topic", the empty picker slot (it takes a flex gap
+// of its own), the Start button and the two quiet buttons
+function NextUpSkeleton() {
+  return (
+    <div className={`mt-4 flex flex-col gap-3 p-4 ${SHEET} desk:mt-0`}>
+      <SkeletonLine className={`${HEADING} w-3/5 text-[18px] leading-tight`} />
+      <div className="-mt-2 flex items-center justify-between gap-2">
+        <SkeletonLine className="w-40 min-w-0 text-[13px]" />
+        <span className="flex min-h-11 shrink-0 items-center px-1">
+          <SkeletonLine className="w-24 text-sm" />
+        </span>
+      </div>
+      <div />
+      <Skeleton className="h-12 w-full rounded-2xl" />
+      <div className="grid grid-cols-2 gap-2 desk:grid-cols-1 desk:min-[80rem]:grid-cols-2">
+        <Skeleton className="min-h-12 rounded-2xl" />
+        <Skeleton className="min-h-12 rounded-2xl" />
+      </div>
+    </div>
   );
 }

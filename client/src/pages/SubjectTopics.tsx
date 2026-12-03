@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { apiFetch } from "../lib/api";
+import { apiFetch, cachedGet } from "../lib/api";
 import { formatDuration } from "../lib/dates";
+import { lastCount, saveCount } from "../lib/listCount";
 import {
   PlusIcon,
   PencilSimpleIcon,
@@ -20,12 +21,14 @@ import {
   ALERT,
   BTN_PRIMARY,
   BTN_QUIET,
+  FADE_IN,
   HEADING,
   ICON_BTN,
   INPUT,
   PAGE_TITLE,
   SHEET,
 } from "../components/ui/classes";
+import { Skeleton, SkeletonLine, SkeletonRegion } from "../components/ui/Skeleton";
 import { subjectDot } from "../components/ui/subjectColor";
 
 type Subject = { id: string; name: string; is_archived: boolean };
@@ -50,20 +53,36 @@ function hoursProblem(value: number) {
   return "";
 }
 
-// the desk rail links between subjects in place, so a fresh mount per subject drops the last one's
-// open forms, focus targets and undo note
-export default function SubjectTopics() {
-  const { id } = useParams();
-  return <SubjectTopicsPage key={id} />;
+// what the last visit left: the subject list (AppLayout always fetches it; after a change emptied the cache,
+// the rail's own list), this subject's topics and everyone's progress
+function readCache(id: string | undefined, known: Subject[]) {
+  const all = cachedGet<{ subjects: Subject[] }>("/subjects")?.subjects;
+  const subject = (all ?? known).find((s) => s.id === id) ?? null;
+  const topics = cachedGet<{ topics: Topic[] }>(`/topics?subjectId=${id}`)?.topics;
+  const progress = cachedGet<{ topics: TopicProgress[] }>("/progress/topics")?.topics;
+  return {
+    subject,
+    subjects: all ? all.filter((s) => !s.is_archived) : known,
+    topics,
+    progress,
+    ready: Boolean(subject && topics && progress),
+  };
 }
 
-function SubjectTopicsPage() {
+// one mount for every subject: the desk rail stays put while its links switch the page in place
+export default function SubjectTopics() {
   const { id } = useParams();
-  const [subject, setSubject] = useState<Subject | null>(null);
-  const [subjects, setSubjects] = useState<Subject[]>([]); // active subjects, for the desk rail
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [progress, setProgress] = useState<TopicProgress[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [initial] = useState(() => readCache(id, []));
+  const [shownId, setShownId] = useState(id);
+  const [subject, setSubject] = useState<Subject | null>(initial.subject);
+  const [subjects, setSubjects] = useState<Subject[]>(initial.subjects); // active subjects, for the desk rail
+  const [topics, setTopics] = useState<Topic[]>(initial.topics ?? []);
+  const [progress, setProgress] = useState<TopicProgress[]>(initial.progress ?? []);
+  // the topics part; the header and rail draw as soon as `subject` is known
+  const [loading, setLoading] = useState(!initial.ready);
+  // content that replaces a skeleton fades in; a cached visit just appears
+  const [topicsFade, setTopicsFade] = useState(!initial.ready);
+  const [headerFade] = useState(!initial.subject);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0); // bumping it re-runs the load ("Try again")
   const [error, setError] = useState(""); // archive / unarchive failures
@@ -73,6 +92,7 @@ function SubjectTopicsPage() {
   const [hours, setHours] = useState("");
   const [minutes, setMinutes] = useState("");
   const [addError, setAddError] = useState("");
+  const [saving, setSaving] = useState(false); // an add on its way: Save reads "Adding…"
   const addButtonRef = useRef<HTMLButtonElement>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -84,8 +104,34 @@ function SubjectTopicsPage() {
   const [focusId, setFocusId] = useState<string | null>(null); // row whose edit button takes focus when it (re)appears
   const [lastArchived, setLastArchived] = useState<Topic | null>(null); // for "Archived X. Undo"
   const [editing, setEditing] = useState(false); // edit + archive buttons show only while editing
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set()); // topics with an edit or archive change on its way
   const editToggleRef = useRef<HTMLButtonElement>(null);
   const focusToggleNext = useRef(false); // set when the toggle should take focus after the next render
+  const writes = useRef(0); // bumped by every change, so a refresh that started before one is dropped
+
+  // a rail link switched the subject: start it fresh, without the last one's open forms, focus targets or undo note
+  if (id !== shownId) {
+    const next = readCache(id, subjects);
+    setShownId(id);
+    setSubject(next.subject);
+    setSubjects(next.subjects);
+    setTopics(next.topics ?? []);
+    if (next.progress) setProgress(next.progress);
+    setLoading(!next.ready);
+    setTopicsFade(!next.ready);
+    setLoadError("");
+    setError("");
+    setAdding(false);
+    setName("");
+    setHours("");
+    setMinutes("");
+    setAddError("");
+    setEditingId(null);
+    setEditError("");
+    setFocusId(null);
+    setLastArchived(null);
+    setEditing(false);
+  }
 
   // runs after every render: the toggle may only mount once a restored topic is back in the list
   useEffect(() => {
@@ -95,37 +141,55 @@ function SubjectTopicsPage() {
     }
   });
 
+  // a failed refresh behind content already on screen stays silent
+  const failLoad = useEffectEvent((message: string) => {
+    if (loading) setLoadError(message);
+  });
+
   useEffect(() => {
+    let ignore = false; // another subject (rail) or a retry took over
+    const seen = writes.current;
     async function load() {
       try {
+        // asked for alongside the subject list, but only used once the subject is found
+        const topicsReply = Promise.all([
+          apiFetch(`/topics?subjectId=${id}`),
+          apiFetch("/progress/topics"),
+        ]);
+        topicsReply.catch(() => {});
         // there's no GET /subjects/:id, so find it in the full list
         const data = await apiFetch("/subjects");
         const found: Subject | undefined = data.subjects.find(
           (s: Subject) => s.id === id,
         );
-        if (!found) return;
-        setSubject(found);
+        // a change made meanwhile is newer than these replies
+        if (ignore || writes.current !== seen) return;
+        setSubject(found ?? null);
         setSubjects(data.subjects.filter((s: Subject) => !s.is_archived));
+        if (!found) return;
 
-        const [topicData, progressData] = await Promise.all([
-          apiFetch(`/topics?subjectId=${id}`),
-          apiFetch("/progress/topics"),
-        ]);
+        const [topicData, progressData] = await topicsReply;
+        if (ignore || writes.current !== seen) return;
         setTopics(topicData.topics);
         setProgress(progressData.topics);
         setLoadError("");
+        saveCount(`topics:${id}`, topicData.topics.filter((t: Topic) => !t.is_archived).length);
       } catch (error) {
-        setLoadError(
-          error instanceof Error ? error.message : "Could not load topics",
-        );
+        if (!ignore) {
+          failLoad(error instanceof Error ? error.message : "Could not load topics");
+        }
       } finally {
-        setLoading(false);
+        if (!ignore) setLoading(false);
       }
     }
     load();
+    return () => {
+      ignore = true;
+    };
   }, [id, attempt]);
 
   function retry() {
+    setLoadError(""); // a retry that finds the subject gone shows "Subject not found", not this error
     setLoading(true);
     setAttempt(attempt + 1);
   }
@@ -141,7 +205,16 @@ function SubjectTopicsPage() {
   }
 
   function replaceTopic(updated: Topic) {
-    setTopics(topics.map((t) => (t.id === updated.id ? updated : t)));
+    setTopics((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+  }
+
+  function markPending(topicId: string, busy: boolean) {
+    setPending((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(topicId);
+      else next.delete(topicId);
+      return next;
+    });
   }
 
   function closeAdd() {
@@ -153,8 +226,10 @@ function SubjectTopicsPage() {
     addButtonRef.current?.focus();
   }
 
+  // not optimistic: the new row needs the server's id
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     setAddError("");
     const estimated_hours = toHours(hours, minutes);
     const problem = hoursProblem(estimated_hours);
@@ -162,22 +237,27 @@ function SubjectTopicsPage() {
       setAddError(problem);
       return;
     }
+    setSaving(true);
+    writes.current += 1;
     try {
       const data = await apiFetch("/topics", {
         method: "POST",
         body: JSON.stringify({ subject_id: id, name, estimated_hours }),
       });
       // newest first, same as the server's ORDER BY created_at DESC
-      setTopics([data.topic, ...topics]);
+      setTopics((prev) => [data.topic, ...prev]);
       closeAdd();
     } catch (error) {
       setAddError(
         error instanceof Error ? error.message : "Could not add topic",
       );
+    } finally {
+      setSaving(false);
     }
   }
 
   function startEdit(topic: Topic) {
+    if (pending.has(topic.id)) return; // the last edit is still on its way
     // split decimal hours back into whole hours and minutes (1.5 -> 1h 30m)
     const totalMinutes = Math.round(topic.estimated_hours * 60);
     setEditingId(topic.id);
@@ -193,6 +273,8 @@ function SubjectTopicsPage() {
     setEditError("");
   }
 
+  // optimistic: the form closes on the new name and estimate; a failure puts the old ones back and reopens
+  // the form with the draft
   async function handleEdit(e: React.FormEvent) {
     e.preventDefault();
     setEditError("");
@@ -202,53 +284,116 @@ function SubjectTopicsPage() {
       setEditError(problem);
       return;
     }
+    const topicId = editingId;
+    const before = topics.find((t) => t.id === topicId);
+    if (!topicId || !before) return;
+    const draft = { name: editName, hours: editHours, minutes: editMinutes };
+    writes.current += 1;
+    markPending(topicId, true);
+    replaceTopic({ ...before, name: draft.name.trim(), estimated_hours });
+    closeEdit();
     try {
-      const data = await apiFetch(`/topics/${editingId}`, {
+      const data = await apiFetch(`/topics/${topicId}`, {
         method: "PATCH",
-        body: JSON.stringify({ name: editName, estimated_hours }),
+        body: JSON.stringify({ name: draft.name, estimated_hours }),
       });
       replaceTopic(data.topic);
-      closeEdit();
     } catch (error) {
+      setTopics((prev) =>
+        prev.map((t) =>
+          t.id === topicId
+            ? { ...t, name: before.name, estimated_hours: before.estimated_hours }
+            : t,
+        ),
+      );
+      setEditingId(topicId);
+      setEditName(draft.name);
+      setEditHours(draft.hours);
+      setEditMinutes(draft.minutes);
       setEditError(
         error instanceof Error ? error.message : "Could not update the topic",
       );
+    } finally {
+      markPending(topicId, false);
     }
   }
 
+  // optimistic: the row moves (and "Archived X. Undo" shows) at once; a failure moves it back
   async function toggleArchived(topic: Topic) {
+    if (pending.has(topic.id)) return;
+    const archiving = !topic.is_archived;
+    const lastBefore = lastArchived;
     setError("");
+    markPending(topic.id, true);
+    writes.current += 1;
+    replaceTopic({ ...topic, is_archived: archiving });
+    if (archiving) {
+      setLastArchived({ ...topic, is_archived: true });
+    } else {
+      setLastArchived(null);
+      // the button pressed (Undo / Unarchive) disappears: focus the row's edit button, or the toggle outside edit mode
+      if (editing) setFocusId(topic.id);
+      else focusToggleNext.current = true;
+    }
     try {
       const data = await apiFetch(`/topics/${topic.id}/archived`, {
         method: "PATCH",
-        body: JSON.stringify({ is_archived: !topic.is_archived }),
+        body: JSON.stringify({ is_archived: archiving }),
       });
       replaceTopic(data.topic);
-      if (topic.is_archived) {
-        setLastArchived(null);
-        // the button pressed (Undo / Unarchive) disappears: focus the row's edit button, or the toggle outside edit mode
+    } catch (error) {
+      replaceTopic(topic);
+      setLastArchived(lastBefore);
+      // the Undo that had focus is gone again: hand focus back to the returning row (or the toggle)
+      if (archiving) {
         if (editing) setFocusId(topic.id);
         else focusToggleNext.current = true;
-        // /progress/topics leaves out archived topics, so an unarchived one needs its time again
-        const progressData = await apiFetch("/progress/topics");
-        setProgress(progressData.topics);
-      } else {
-        setLastArchived(data.topic);
       }
-    } catch (error) {
       setError(
         error instanceof Error ? error.message : "Could not update the topic",
       );
+      return;
+    } finally {
+      markPending(topic.id, false);
+    }
+    if (!archiving) {
+      // /progress/topics leaves out archived topics, so an unarchived one needs its time again
+      try {
+        const progressData = await apiFetch("/progress/topics");
+        setProgress(progressData.topics);
+      } catch {
+        // the topic is restored; only its studied time is behind until the next visit
+      }
     }
   }
 
-  const active = topics.filter((t) => t.is_archived === false);
-  const archived = topics.filter((t) => t.is_archived === true);
+  // an add or edit still on its way from the last subject (rail switch) must not land in this one
+  const shown = topics.filter((t) => t.subject_id === id);
+  const active = shown.filter((t) => t.is_archived === false);
+  const archived = shown.filter((t) => t.is_archived === true);
   const totalEstimated = active.reduce(
     (sum, t) => sum + t.estimated_hours * 3600,
     0,
   );
   const totalActual = active.reduce((sum, t) => sum + actualSeconds(t.id), 0);
+
+  const backIcon = (
+    <Link
+      to="/subjects"
+      aria-label="Back to subjects"
+      className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl text-ink transition hover:bg-sheet"
+    >
+      <CaretLeftIcon aria-hidden className="size-5" />
+    </Link>
+  );
+
+  // the count line's boxes while the topics load: the count, then "+ Topic"
+  const countSkeleton = (
+    <>
+      <SkeletonLine className="w-16 text-[13px]" />
+      <Skeleton className="h-11 w-[5.5rem] shrink-0 rounded-2xl" />
+    </>
+  );
 
   const backLink = (
     <Link
@@ -260,16 +405,7 @@ function SubjectTopicsPage() {
     </Link>
   );
 
-  if (loading) {
-    return (
-      <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16">
-        <title>Topics · StreakLy</title>
-        <p className="text-[15px] font-medium text-ink-2">Loading…</p>
-      </main>
-    );
-  }
-
-  if (loadError) {
+  if (loadError && !loading) {
     return (
       <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16">
         <title>Topics · StreakLy</title>
@@ -284,7 +420,7 @@ function SubjectTopicsPage() {
     );
   }
 
-  if (!subject) {
+  if (!subject && !loading) {
     return (
       <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16">
         <title>Subject not found · StreakLy</title>
@@ -299,68 +435,92 @@ function SubjectTopicsPage() {
 
   return (
     <main className="mx-auto max-w-xl px-4 pt-6 pb-28 sm:px-6 desk:w-full desk:max-w-[80rem] desk:px-10 desk:pt-10 desk:pb-16 desk:grid desk:grid-cols-12 desk:gap-x-6">
-      <title>{`${subject.name} · StreakLy`}</title>
+      <title>{subject ? `${subject.name} · StreakLy` : "Topics · StreakLy"}</title>
       {/* the rail only shows from 80rem: at 1024 the topic list needs the whole width or names break mid-word.
           It scrolls on its own when the list is taller than the window; the side padding keeps focus rings in view */}
-      <nav
-        aria-labelledby="subject-rail-label"
-        className="hidden desk:sticky desk:top-10 desk:-mx-1.5 desk:max-h-[calc(100dvh-5rem)] desk:self-start desk:overflow-y-auto desk:px-1.5 desk:pb-1.5 desk:min-[80rem]:col-span-3 desk:min-[80rem]:block"
-      >
-        <p id="subject-rail-label" className="mb-2 px-3 text-[13px] font-bold text-ink-2">
-          Your subjects
-        </p>
-        <ul className="flex flex-col gap-1">
-          {subjects.map((s) => (
-            <li key={s.id}>
-              <Link
-                to={`/subjects/${s.id}`}
-                aria-current={s.id === subject.id ? "page" : undefined}
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-[650] text-ink-2 hover:bg-sheet hover:text-ink aria-[current=page]:bg-sheet aria-[current=page]:font-bold aria-[current=page]:text-ink aria-[current=page]:ring-1 aria-[current=page]:ring-line"
-              >
-                <span aria-hidden className={`size-2 shrink-0 rounded-full ${subjectDot(s.id)}`} />
-                <span className="min-w-0 break-words">{s.name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {subject ? (
+        <nav
+          aria-labelledby="subject-rail-label"
+          className={`hidden desk:sticky desk:top-10 desk:-mx-1.5 desk:max-h-[calc(100dvh-5rem)] desk:self-start desk:overflow-y-auto desk:px-1.5 desk:pb-1.5 desk:min-[80rem]:col-span-3 desk:min-[80rem]:block ${headerFade ? FADE_IN : ""}`}
+        >
+          <p id="subject-rail-label" className="mb-2 px-3 text-[13px] font-bold text-ink-2">
+            Your subjects
+          </p>
+          <ul className="flex flex-col gap-1">
+            {subjects.map((s) => (
+              <li key={s.id}>
+                <Link
+                  to={`/subjects/${s.id}`}
+                  aria-current={s.id === subject.id ? "page" : undefined}
+                  className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-[650] text-ink-2 hover:bg-sheet hover:text-ink aria-[current=page]:bg-sheet aria-[current=page]:font-bold aria-[current=page]:text-ink aria-[current=page]:ring-1 aria-[current=page]:ring-line"
+                >
+                  <span aria-hidden className={`size-2 shrink-0 rounded-full ${subjectDot(s.id)}`} />
+                  <span className="min-w-0 break-words">{s.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : (
+        <SkeletonRegion className="hidden desk:sticky desk:top-10 desk:-mx-1.5 desk:max-h-[calc(100dvh-5rem)] desk:self-start desk:overflow-y-auto desk:px-1.5 desk:pb-1.5 desk:min-[80rem]:col-span-3 desk:min-[80rem]:block">
+          <p className="mb-2 px-3 text-[13px] font-bold text-ink-2">Your subjects</p>
+          <ul className="flex flex-col gap-1">
+            {Array.from({ length: lastCount("subjects", 4) }, (_, i) => (
+              <li key={i} className="flex min-h-11 items-center gap-3 px-3">
+                <Skeleton className="size-2 shrink-0 rounded-full" />
+                <SkeletonLine className="w-28 text-[15px]" />
+              </li>
+            ))}
+          </ul>
+        </SkeletonRegion>
+      )}
       {/* display:contents on phone; on desk the page sits beside the rail (full width below 80rem, where the rail hides) */}
       <div className="contents desk:col-span-12 desk:block desk:min-[80rem]:col-span-9">
         {/* the title gets the whole width; "+ Topic" sits on the count line so it never squeezes a long name */}
-        <header className="flex items-start gap-1.5">
-          <Link
-            to="/subjects"
-            aria-label="Back to subjects"
-            className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl text-ink transition hover:bg-sheet"
-          >
-            <CaretLeftIcon aria-hidden className="size-5" />
-          </Link>
-          <div className="min-w-0 flex-1 pt-1.5">
-            <h1 className={PAGE_TITLE}>
-              <span
-                aria-hidden
-                className={`mr-2.5 inline-block size-2.5 rounded-full align-middle ${subjectDot(subject.id)}`}
-              />
-              {subject.name}
-            </h1>
-            <div className="mt-1 flex items-center justify-between gap-3">
-              <p className="text-[13px] font-[550] text-ink-3">
-                {active.length} {active.length === 1 ? "topic" : "topics"}
-              </p>
-              <button
-                ref={addButtonRef}
-                type="button"
-                aria-label="Add topic"
-                aria-expanded={adding}
-                onClick={() => (adding ? closeAdd() : setAdding(true))}
-                className={`shrink-0 ${BTN_QUIET}`}
-              >
-                <PlusIcon aria-hidden className="size-5" />
-                Topic
-              </button>
+        {subject ? (
+          <header className={`flex items-start gap-1.5 ${headerFade ? FADE_IN : ""}`}>
+            {backIcon}
+            <div className="min-w-0 flex-1 pt-1.5">
+              <h1 className={PAGE_TITLE}>
+                <span
+                  aria-hidden
+                  className={`mr-2.5 inline-block size-2.5 rounded-full align-middle ${subjectDot(subject.id)}`}
+                />
+                {subject.name}
+              </h1>
+              <div className="mt-1 flex items-center justify-between gap-3">
+                {loading ? (
+                  countSkeleton
+                ) : (
+                  <>
+                    <p className="text-[13px] font-[550] text-ink-3">
+                      {active.length} {active.length === 1 ? "topic" : "topics"}
+                    </p>
+                    <button
+                      ref={addButtonRef}
+                      type="button"
+                      aria-label="Add topic"
+                      aria-expanded={adding}
+                      onClick={() => (adding ? closeAdd() : setAdding(true))}
+                      className={`shrink-0 ${BTN_QUIET}`}
+                    >
+                      <PlusIcon aria-hidden className="size-5" />
+                      Topic
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
+        ) : (
+          <SkeletonRegion className="flex items-start gap-1.5">
+            {backIcon}
+            <div className="min-w-0 flex-1 pt-1.5">
+              <SkeletonLine className={`${PAGE_TITLE} w-56 max-w-full`} />
+              <div className="mt-1 flex items-center justify-between gap-3">{countSkeleton}</div>
+            </div>
+          </SkeletonRegion>
+        )}
 
         {/* Add */}
         {adding && (
@@ -397,8 +557,13 @@ function SubjectTopicsPage() {
               </p>
             )}
             <div className="grid grid-cols-2 gap-2">
-              <button type="submit" className={BTN_PRIMARY}>
-                Save
+              {/* aria-disabled, not disabled: the button keeps focus while the add is on its way */}
+              <button
+                type="submit"
+                aria-disabled={saving}
+                className={`${BTN_PRIMARY} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
+              >
+                {saving ? "Adding…" : "Save"}
               </button>
               <button
                 type="button"
@@ -430,8 +595,9 @@ function SubjectTopicsPage() {
               <button
                 type="button"
                 autoFocus
+                aria-disabled={pending.has(lastArchived.id)}
                 onClick={() => toggleArchived(lastArchived)}
-                className={BTN_QUIET}
+                className={`${BTN_QUIET} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
               >
                 Undo
               </button>
@@ -439,11 +605,77 @@ function SubjectTopicsPage() {
           )}
         </div>
 
+        {loading && (
+          <>
+            <SkeletonRegion className={`mt-5 p-4 ${SHEET} desk:p-6`}>
+              <div className="mb-3.5 grid grid-cols-2 gap-4">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[12.5px] font-[650] text-ink-2">
+                    <span
+                      aria-hidden
+                      className="size-2.5 shrink-0 rounded-[3px] border-[1.5px] border-dashed border-indigo bg-indigo-wash"
+                    />
+                    Estimated
+                  </p>
+                  <SkeletonLine
+                    className={`${HEADING} w-24 max-w-full text-[clamp(24px,7.5vw,28px)] leading-tight desk:w-44 desk:text-[56px]`}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[12.5px] font-[650] text-ink-2">
+                    <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] bg-ember" />
+                    Actual
+                  </p>
+                  <SkeletonLine
+                    className={`${HEADING} w-24 max-w-full text-[clamp(24px,7.5vw,28px)] leading-tight desk:w-44 desk:text-[56px]`}
+                  />
+                </div>
+              </div>
+              <Skeleton className="h-2.5 rounded-[3px]" />
+              <SkeletonLine className="mt-2.5 w-60 max-w-full text-[13px]" />
+            </SkeletonRegion>
+
+            {/* the list's boxes: the real heading and legend with the Edit button's slot, then the last visit's
+                row count, each row with name + tag, meta line and bar (beside them on desk) */}
+            <SkeletonRegion label="topics" className="mt-7 desk:mt-10">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h2 className={`${HEADING} min-w-0 text-[18px] desk:text-xl`}>Topics</h2>
+                <div aria-hidden className="hidden desk:ml-auto desk:block">
+                  <BarLegend />
+                </div>
+                <span className="min-h-11 w-9 shrink-0" />
+              </div>
+              <ul className={SHEET}>
+                {Array.from({ length: lastCount(`topics:${id}`, 4) }, (_, i) => (
+                  <li
+                    key={i}
+                    className="border-line px-4 pt-3.5 pb-4 not-first:border-t desk:grid desk:grid-cols-[minmax(13rem,1fr)_minmax(0,1.4fr)] desk:items-center desk:gap-x-8"
+                  >
+                    <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <SkeletonLine className="w-36 max-w-full" />
+                      </div>
+                      <Skeleton className="h-5.5 w-24 shrink-0 rounded-[7px]" />
+                    </div>
+                    <SkeletonLine className="mt-1 mb-2.5 w-44 max-w-full text-[13px] desk:mb-0" />
+                    <div className="contents desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:block">
+                      <Skeleton className="h-2.5 rounded-[3px]" />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 desk:hidden">
+                <BarLegend />
+              </div>
+            </SkeletonRegion>
+          </>
+        )}
+
         {/* Estimated vs actual for the whole subject */}
-        {active.length > 0 && (
+        {!loading && active.length > 0 && (
           <section
             aria-label="Estimated vs actual"
-            className={`mt-5 p-4 ${SHEET} desk:p-6`}
+            className={`mt-5 p-4 ${SHEET} desk:p-6 ${topicsFade ? FADE_IN : ""}`}
           >
             {/* two equal columns + a size that shrinks a little, so "100h 00m" still fits at 320px */}
             <div className="mb-3.5 grid grid-cols-2 gap-4">
@@ -488,8 +720,8 @@ function SubjectTopicsPage() {
         )}
 
         {/* Empty state */}
-        {active.length === 0 && !adding && (
-          <div className="mt-5">
+        {!loading && active.length === 0 && !adding && (
+          <div className={`mt-5 ${topicsFade ? FADE_IN : ""}`}>
             <EmptyState
               title="No topics yet"
               action={
@@ -509,8 +741,8 @@ function SubjectTopicsPage() {
         )}
 
         {/* Active list */}
-        {active.length > 0 && (
-          <section aria-labelledby="topics-heading" className="mt-7 desk:mt-10">
+        {!loading && active.length > 0 && (
+          <section aria-labelledby="topics-heading" className={`mt-7 desk:mt-10 ${topicsFade ? FADE_IN : ""}`}>
             <div className="mb-2 flex items-center justify-between gap-3">
               <h2 id="topics-heading" className={`${HEADING} min-w-0 text-[18px] desk:text-xl`}>
                 Topics
@@ -598,8 +830,9 @@ function SubjectTopicsPage() {
                             type="button"
                             aria-label={`Edit ${topic.name}`}
                             autoFocus={focusId === topic.id}
+                            aria-disabled={pending.has(topic.id)}
                             onClick={() => startEdit(topic)}
-                            className={ICON_BTN}
+                            className={`${ICON_BTN} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
                           >
                             <PencilSimpleIcon aria-hidden className="size-5" />
                           </button>
@@ -642,7 +875,7 @@ function SubjectTopicsPage() {
         )}
 
         {/* Archived */}
-        {archived.length > 0 && (
+        {!loading && archived.length > 0 && (
           <details className="group mt-3.5">
             <summary className="flex min-h-13 cursor-pointer list-none items-center gap-2.5 rounded-lg px-1 text-[15px] font-[650] text-ink-2 hover:text-ink">
               <ArchiveIcon aria-hidden className="size-5" />
@@ -663,8 +896,9 @@ function SubjectTopicsPage() {
                   </span>
                   <button
                     type="button"
+                    aria-disabled={pending.has(topic.id)}
                     onClick={() => toggleArchived(topic)}
-                    className={`text-sm ${BTN_QUIET}`}
+                    className={`text-sm ${BTN_QUIET} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
                   >
                     Unarchive
                   </button>

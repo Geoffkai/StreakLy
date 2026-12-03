@@ -5,6 +5,7 @@ import EmptyState from "../ui/EmptyState";
 import { ALERT, BTN_PRIMARY, BTN_QUIET, BTN_TINT, HEADING, ICON_BTN, SHEET } from "../ui/classes";
 import { subjectDot } from "../ui/subjectColor";
 import TopicSelect from "./TopicSelect";
+import { Skeleton, SkeletonLine } from "../ui/Skeleton";
 import { isDone, type PlanItem, type Topic } from "./shared";
 
 type Props = {
@@ -14,33 +15,56 @@ type Props = {
   onAdd: (topicId: string) => Promise<void>;
   onRemove: (topicId: string) => Promise<void>;
   onStart: (topicId: string) => void;
+  className?: string;
 };
 
-export default function PlanList({ items, topics, studiedToday, onAdd, onRemove, onStart }: Props) {
+export default function PlanList({ items, topics, studiedToday, onAdd, onRemove, onStart, className = "" }: Props) {
   const [editing, setEditing] = useState(false);
   const [addId, setAddId] = useState("");
   const [error, setError] = useState("");
+  // topics with an add or remove still on its way, so the same topic can't race itself
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const headingRef = useRef<HTMLHeadingElement>(null);
 
+  function markPending(topicId: string, busy: boolean) {
+    setPending((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(topicId);
+      else next.delete(topicId);
+      return next;
+    });
+  }
+
+  // the row shows at once (onAdd is optimistic); a failed add puts the choice back
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    if (!addId) return;
+    if (!addId || pending.has(addId)) return;
+    const topicId = addId;
     setError("");
+    setAddId("");
+    markPending(topicId, true);
     try {
-      await onAdd(addId);
-      setAddId("");
+      await onAdd(topicId);
     } catch (error) {
+      setAddId((current) => current || topicId);
       setError(error instanceof Error ? error.message : "Could not add the topic");
+    } finally {
+      markPending(topicId, false);
     }
   }
 
   async function handleRemove(topicId: string) {
+    if (pending.has(topicId)) return;
     setError("");
+    markPending(topicId, true);
+    const removing = onRemove(topicId);
+    headingRef.current?.focus(); // the row goes at once and takes focus with it
     try {
-      await onRemove(topicId);
-      headingRef.current?.focus(); // the removed row took focus with it
+      await removing;
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not remove the topic");
+    } finally {
+      markPending(topicId, false);
     }
   }
 
@@ -49,7 +73,7 @@ export default function PlanList({ items, topics, studiedToday, onAdd, onRemove,
   const doneSeconds = items.reduce((sum, i) => sum + studiedToday(i.topic_id), 0);
 
   return (
-    <section className="mt-7" aria-labelledby="plan-heading">
+    <section className={`mt-7 ${className}`} aria-labelledby="plan-heading">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 id="plan-heading" ref={headingRef} tabIndex={-1} className={`${HEADING} min-w-0 text-[18px]`}>
           Today's plan
@@ -175,7 +199,7 @@ export default function PlanList({ items, topics, studiedToday, onAdd, onRemove,
             {/* aria-disabled, not disabled: the button keeps focus after an add clears the choice */}
             <button
               type="submit"
-              aria-disabled={!addId}
+              aria-disabled={!addId || pending.has(addId)}
               className={`${BTN_PRIMARY} shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
             >
               <PlusIcon aria-hidden className="size-5" />
@@ -188,5 +212,52 @@ export default function PlanList({ items, topics, studiedToday, onAdd, onRemove,
           </p>
         ))}
     </section>
+  );
+}
+
+// the plan's boxes: heading row, then the last visit's row count, or an empty-state-sized box when it had none
+export function PlanListSkeleton({ count }: { count: number }) {
+  return (
+    <div className="mt-7">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className={`${HEADING} min-w-0 text-[18px]`}>Today's plan</h2>
+        {count > 0 && <span className="min-h-11 w-20 shrink-0" />}
+      </div>
+
+      {count === 0 ? (
+        <div className="flex flex-col items-center rounded-[20px] border-[1.5px] border-dashed border-line-2 px-6 py-10">
+          <div className="flex gap-1.5">
+            <Skeleton className="size-5 rounded-[25%]" />
+            <Skeleton className="size-5 rounded-[25%]" />
+            <Skeleton className="size-5 rounded-[25%]" />
+          </div>
+          <SkeletonLine className={`mt-4 w-48 max-w-full text-xl ${HEADING}`} />
+          <div className="mt-1.5 flex w-full max-w-[32ch] flex-col items-center text-[15px]">
+            <SkeletonLine className="w-full" />
+            <SkeletonLine className="w-1/2" />
+          </div>
+          <Skeleton className="mt-5 h-11 w-32 rounded-2xl" />
+        </div>
+      ) : (
+        <>
+          <div className="mb-3">
+            <SkeletonLine className="w-48 text-[13px]" />
+            <Skeleton className="mt-2 h-1.5 rounded-full" />
+          </div>
+          <ul className={`${SHEET} divide-y divide-line`}>
+            {Array.from({ length: count }, (_, i) => (
+              <li key={i} className="flex min-h-16 items-center gap-3 px-4 py-3">
+                <Skeleton className="size-6.5 shrink-0 rounded-[25%]" />
+                <div className="min-w-0 flex-1">
+                  <SkeletonLine className="w-36 max-w-full text-[15.5px] leading-snug" />
+                  <SkeletonLine className="w-44 max-w-full text-[13px]" />
+                </div>
+                <Skeleton className="size-11 shrink-0 rounded-full" />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { apiFetch } from "../lib/api";
+import { apiFetch, cachedGet } from "../lib/api";
 import { formatDuration } from "../lib/dates";
+import { lastCount, saveCount } from "../lib/listCount";
 import {
   PlusIcon,
   PencilSimpleIcon,
@@ -20,12 +21,14 @@ import {
   ALERT,
   BTN_PRIMARY,
   BTN_QUIET,
+  FADE_IN,
   HEADING,
   ICON_BTN,
   INPUT,
   PAGE_TITLE,
   SHEET,
 } from "../components/ui/classes";
+import { Skeleton, SkeletonLine, SkeletonRegion } from "../components/ui/Skeleton";
 import { subjectDot } from "../components/ui/subjectColor";
 
 type Subject = { id: string; name: string; is_archived: boolean };
@@ -71,22 +74,80 @@ function ProgressCells({ estimated, actual }: { estimated: number; actual: numbe
   );
 }
 
+// the list's boxes: the real heading with the Edit button's slot, rows with the phone dot + name + count
+// and the desk bar, totals, tag and caret cells, then the real desk legend
+function SubjectRowsSkeleton({ count }: { count: number }) {
+  // known to be empty: no bones, the empty state follows
+  if (count === 0) return <SkeletonRegion label="your subjects" className="mt-5 desk:mt-10" />;
+  return (
+    <SkeletonRegion label="your subjects" className="mt-5 desk:mt-10">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className={`${HEADING} min-w-0 text-[18px] desk:text-xl`}>Your subjects</h2>
+        <span className="min-h-11 w-9 shrink-0" />
+      </div>
+      <ul className={SHEET}>
+        {Array.from({ length: count }, (_, i) => (
+          <li key={i} className="flex items-center gap-1 border-line py-2.5 pr-2 pl-3.5 not-first:border-t">
+            <div className="flex min-h-11 min-w-0 flex-1 items-center desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_9rem_minmax(8rem,max-content)_auto] desk:gap-x-6">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start gap-2">
+                  <Skeleton className="mt-2 size-2 shrink-0 rounded-full" />
+                  <SkeletonLine className="w-32 max-w-full" />
+                </div>
+                <SkeletonLine className="w-20 pl-4 text-[13px]" />
+              </div>
+              <div className="hidden desk:block">
+                <Skeleton className="h-2.5 rounded-[3px]" />
+              </div>
+              <div className="hidden desk:block">
+                <SkeletonLine className="w-28 text-[13px]" />
+              </div>
+              <div className="hidden desk:block">
+                <Skeleton className="h-5.5 w-20 rounded-[7px]" />
+              </div>
+              <Skeleton className="mx-1 size-5 shrink-0 rounded-md" />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div aria-hidden className="mt-3 hidden desk:block">
+        <BarLegend />
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+// the last visit's lists: AppLayout always fetches /subjects, Today fetches /progress/topics
+function cachedLists() {
+  return {
+    subjects: cachedGet<{ subjects: Subject[] }>("/subjects")?.subjects,
+    progress: cachedGet<{ topics: TopicProgress[] }>("/progress/topics")?.topics,
+  };
+}
+
 export default function Subjects() {
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [cached] = useState(cachedLists);
+  const fullyCached = Boolean(cached.subjects && cached.progress);
+  const [subjects, setSubjects] = useState<Subject[]>(cached.subjects ?? []);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null); // which subject is being renamed(null = none)
   const [editName, setEditName] = useState("");
   const [editError, setEditError] = useState("");
-  const [loading, setLoading] = useState(true); // hides the empty state until the first load ends
+  const [loading, setLoading] = useState(!fullyCached); // with both lists cached: no skeleton, a silent refresh
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0); // bumping it re-runs the load ("Try again")
-  const [progress, setProgress] = useState<TopicProgress[]>([]); // one row per active topic, used for "N topics"
+  const [progress, setProgress] = useState<TopicProgress[]>(cached.progress ?? []); // one row per active topic, used for "N topics"
   const [focusId, setFocusId] = useState<string | null>(null); // row whose rename button takes focus when it (re)appears
   const [lastArchived, setLastArchived] = useState<Subject | null>(null); // for "Archived X. Undo"
   const [editing, setEditing] = useState(false); // rename + archive buttons show only while editing
+  const [adding, setAdding] = useState(false); // an add on its way: the button reads "Adding…"
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set()); // subjects with a rename or archive change on its way
   const editToggleRef = useRef<HTMLButtonElement>(null);
   const focusToggleNext = useRef(false); // set when the toggle should take focus after the next render
+  const writes = useRef(0); // bumped by every change, so a refresh that started before one is dropped
+  // content that replaces a skeleton fades in; a cached revisit just appears
+  const fadeIn = fullyCached ? "" : FADE_IN;
 
   // runs after every render: the toggle may only mount once a restored subject is back in the list
   useEffect(() => {
@@ -98,25 +159,32 @@ export default function Subjects() {
 
   // Load the list when the page opens (and on "Try again")
   useEffect(() => {
+    const seen = writes.current;
     async function load() {
       try {
         const [data, progressData] = await Promise.all([
           apiFetch("/subjects"),
           apiFetch("/progress/topics"),
         ]);
+        // a change made meanwhile is newer than these replies
+        if (writes.current !== seen) return;
         setSubjects(data.subjects);
         setProgress(progressData.topics);
         setLoadError("");
+        saveCount("subjects", data.subjects.filter((s: Subject) => !s.is_archived).length);
       } catch (error) {
-        setLoadError(
-          error instanceof Error ? error.message : "Could not load subjects",
-        );
+        // the cached list stays on screen when only the silent refresh fails
+        if (!fullyCached) {
+          setLoadError(
+            error instanceof Error ? error.message : "Could not load subjects",
+          );
+        }
       } finally {
         setLoading(false);
       }
     }
     load();
-  }, [attempt]);
+  }, [attempt, fullyCached]);
 
   function retry() {
     setLoading(true);
@@ -136,21 +204,27 @@ export default function Subjects() {
     };
   }
 
+  // not optimistic: the new row needs the server's id. Held while the list loads, which would overwrite it
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
+    if (adding || loading) return;
     setError("");
+    setAdding(true);
+    writes.current += 1;
     try {
       const data = await apiFetch("/subjects", {
         method: "POST",
         body: JSON.stringify({ name }),
       });
       // New subject goes first, same as the server's ORDER BY created_at DESC
-      setSubjects([data.subject, ...subjects]);
+      setSubjects((prev) => [data.subject, ...prev]);
       setName("");
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Could not add subject",
       );
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -161,10 +235,20 @@ export default function Subjects() {
   }
 
   function replaceSubject(updated: Subject) {
-    setSubjects(subjects.map((s) => (s.id === updated.id ? updated : s)));
+    setSubjects((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+  }
+
+  function markPending(subjectId: string, busy: boolean) {
+    setPending((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(subjectId);
+      else next.delete(subjectId);
+      return next;
+    });
   }
 
   function startEdit(subject: Subject) {
+    if (pending.has(subject.id)) return; // the last rename is still on its way
     setEditingId(subject.id);
     setEditName(subject.name);
     setEditError("");
@@ -176,46 +260,81 @@ export default function Subjects() {
     setEditError("");
   }
 
+  // optimistic: the form closes on the new name; a failure puts the old name back and reopens the form with the draft
   async function handleRename(e: React.FormEvent) {
     e.preventDefault();
-    setEditError("");
+    const subjectId = editingId;
+    const before = subjects.find((s) => s.id === subjectId);
+    if (!subjectId || !before) return;
+    const draft = editName;
+    writes.current += 1;
+    markPending(subjectId, true);
+    replaceSubject({ ...before, name: draft.trim() });
+    closeEdit();
     try {
-      const data = await apiFetch(`/subjects/${editingId}`, {
+      const data = await apiFetch(`/subjects/${subjectId}`, {
         method: "PATCH",
-        body: JSON.stringify({ name: editName }),
+        body: JSON.stringify({ name: draft }),
       });
       replaceSubject(data.subject);
-      closeEdit();
     } catch (error) {
+      setSubjects((prev) => prev.map((s) => (s.id === subjectId ? { ...s, name: before.name } : s)));
+      setEditingId(subjectId);
+      setEditName(draft);
       setEditError(
         error instanceof Error ? error.message : "Could not update the subject",
       );
+    } finally {
+      markPending(subjectId, false);
     }
   }
 
+  // optimistic: the row moves (and "Archived X. Undo" shows) at once; a failure moves it back
   async function toggleArchived(subject: Subject) {
+    if (loading || pending.has(subject.id)) return;
+    const archiving = !subject.is_archived;
+    const lastBefore = lastArchived;
     setError("");
+    markPending(subject.id, true);
+    writes.current += 1;
+    replaceSubject({ ...subject, is_archived: archiving });
+    if (archiving) {
+      setLastArchived({ ...subject, is_archived: true });
+    } else {
+      setLastArchived(null);
+      // the button pressed (Undo / Unarchive) disappears: focus the row's rename button, or the toggle outside edit mode
+      if (editing) setFocusId(subject.id);
+      else focusToggleNext.current = true;
+    }
     try {
       const data = await apiFetch(`/subjects/${subject.id}/archived`, {
         method: "PATCH",
-        body: JSON.stringify({ is_archived: !subject.is_archived }),
+        body: JSON.stringify({ is_archived: archiving }),
       });
       replaceSubject(data.subject);
-      if (subject.is_archived) {
-        setLastArchived(null);
-        // the button pressed (Undo / Unarchive) disappears: focus the row's rename button, or the toggle outside edit mode
+    } catch (error) {
+      replaceSubject(subject);
+      setLastArchived(lastBefore);
+      // the Undo that had focus is gone again: hand focus back to the returning row (or the toggle)
+      if (archiving) {
         if (editing) setFocusId(subject.id);
         else focusToggleNext.current = true;
-        // /progress/topics leaves out archived subjects, so a restored one needs its topics again
-        const progressData = await apiFetch("/progress/topics");
-        setProgress(progressData.topics);
-      } else {
-        setLastArchived(data.subject);
       }
-    } catch (error) {
       setError(
         error instanceof Error ? error.message : "Could not update the subject",
       );
+      return;
+    } finally {
+      markPending(subject.id, false);
+    }
+    if (!archiving) {
+      // /progress/topics leaves out archived subjects, so a restored one needs its topics again
+      try {
+        const progressData = await apiFetch("/progress/topics");
+        setProgress(progressData.topics);
+      } catch {
+        // the subject is restored; only its topic count is behind until the next visit
+      }
     }
   }
 
@@ -251,9 +370,14 @@ export default function Subjects() {
               required
               className={`flex-1 ${INPUT}`}
             />
-            <button type="submit" className={BTN_PRIMARY}>
+            {/* aria-disabled, not disabled: the button keeps focus while the add is on its way */}
+            <button
+              type="submit"
+              aria-disabled={adding || loading}
+              className={`${BTN_PRIMARY} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
+            >
               <PlusIcon aria-hidden className="size-5" />
-              Add
+              {adding ? "Adding…" : "Add"}
             </button>
           </div>
         </form>
@@ -277,8 +401,9 @@ export default function Subjects() {
             <button
               type="button"
               autoFocus
+              aria-disabled={pending.has(lastArchived.id)}
               onClick={() => toggleArchived(lastArchived)}
-              className={BTN_QUIET}
+              className={`${BTN_QUIET} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
             >
               Undo
             </button>
@@ -287,7 +412,9 @@ export default function Subjects() {
       </div>
 
       {loading && (
-        <p className="mt-5 text-[15px] font-medium text-ink-2">Loading…</p>
+        <SubjectRowsSkeleton
+          count={cached.subjects ? Math.min(8, cached.subjects.filter((s) => !s.is_archived).length) : lastCount("subjects", 4)}
+        />
       )}
 
       {!loading && loadError && (
@@ -303,7 +430,7 @@ export default function Subjects() {
 
       {/* Empty state */}
       {!loading && !loadError && active.length === 0 && (
-        <div className="mt-5 desk:mt-10">
+        <div className={`mt-5 desk:mt-10 ${fadeIn}`}>
           <EmptyState title="No subjects yet">
             Add the courses you're taking this semester.
           </EmptyState>
@@ -311,8 +438,8 @@ export default function Subjects() {
       )}
 
       {/* Active list */}
-      {active.length > 0 && (
-        <section aria-labelledby="subjects-heading" className="mt-5 desk:mt-10">
+      {!loading && active.length > 0 && (
+        <section aria-labelledby="subjects-heading" className={`mt-5 desk:mt-10 ${fadeIn}`}>
           <div className="mb-2 flex items-center justify-between gap-3">
             <h2 id="subjects-heading" className={`${HEADING} min-w-0 text-[18px] desk:text-xl`}>
               Your subjects
@@ -402,8 +529,9 @@ export default function Subjects() {
                         type="button"
                         aria-label={`Rename ${subject.name}`}
                         autoFocus={focusId === subject.id}
+                        aria-disabled={pending.has(subject.id)}
                         onClick={() => startEdit(subject)}
-                        className={ICON_BTN}
+                        className={`${ICON_BTN} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
                       >
                         <PencilSimpleIcon aria-hidden className="size-5" />
                       </button>
@@ -449,8 +577,9 @@ export default function Subjects() {
                 </span>
                 <button
                   type="button"
+                  aria-disabled={loading || pending.has(subject.id)}
                   onClick={() => toggleArchived(subject)}
-                  className={`text-sm ${BTN_QUIET}`}
+                  className={`text-sm ${BTN_QUIET} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
                 >
                   Unarchive
                 </button>
