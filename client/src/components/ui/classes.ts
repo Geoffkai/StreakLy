@@ -27,3 +27,11 @@ export const HEADING = "font-display font-[750] tracking-[-0.02em]";
 
 // page titles: one line on a 320px phone for short titles, wraps cleanly for long ones
 export const PAGE_TITLE = `${HEADING} text-[26px] leading-tight break-words sm:text-[30px] desk:text-[40px] desk:leading-[1.05] desk:tracking-[-0.025em]`;
+
+// loaded content replacing a skeleton fades in (opacity only, 150ms; none under reduced motion).
+// Put it on a region's own root, never on an ancestor of a fixed overlay (FocusView): a running animation makes a stacking context
+export const FADE_IN = "motion-safe:animate-content-in";
+
+// a region refetching for new filters/week/month keeps its old data, dimmed (with aria-busy on the same element).
+// The delay skips the dim for fast replies; dropping the class restores it at once
+export const STALE = "opacity-75 transition-opacity delay-300 duration-200";

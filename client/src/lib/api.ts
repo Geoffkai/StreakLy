@@ -1,12 +1,44 @@
 import { supabase } from "./supabase";
+import { claimCounts } from "./listCount";
 
 const API_URL = import.meta.env.VITE_API_URL;
+
+// the last good GET reply per path, for this tab and this user only. A page you come back to can draw
+// it at once and refresh behind it; any change (POST/PUT/PATCH/DELETE) empties it, since one write can
+// move many totals (streak, progress, reports)
+const replies = new Map<string, unknown>();
+let repliesUser: string | undefined;
+// goes up on every clear, so a GET that started before a write or a logout can't refill the cache
+// with what it read before that change
+let generation = 0;
+
+// pass the exact path string the page fetches, query included
+export function cachedGet<T>(path: string): T | undefined {
+  return replies.get(path) as T | undefined;
+}
+
+function clearApiCache() {
+  replies.clear();
+  generation++;
+}
+
+// another account (or none) on this tab: never show it the last one's data or list sizes
+export function setCacheUser(userId: string | undefined) {
+  claimCounts(userId);
+  if (userId === repliesUser) return;
+  clearApiCache();
+  repliesUser = userId;
+}
 
 //RequestInit = the options object fetch() takes (method, body, header...)
 export async function apiFetch(path: string, options: RequestInit = {}) {
   //Ask Supabase for the session on each call: it refreshes expired tokens
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
+  setCacheUser(data.session?.user.id);
+  const isRead = (options.method ?? "GET").toUpperCase() === "GET";
+  if (!isRead) clearApiCache(); // a GET that lands while this write is out must not be kept either
+  const gen = generation;
 
   // a dropped connection or a non-JSON reply would otherwise show "Failed to fetch" to the user
   const offline = "Can't reach StreakLy. Check your connection and try again.";
@@ -22,13 +54,19 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
       },
     });
   } catch {
+    if (isRead) replies.delete(path); // a failed refresh must not leave old data to draw next visit
     throw new Error(offline);
+  } finally {
+    if (!isRead) clearApiCache();
   }
 
   if (res.status === 204) return null;
 
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.message ?? "Something went wrong. Try again.");
-  if (body === null) throw new Error(offline);
+  if (!res.ok || body === null) {
+    if (isRead) replies.delete(path);
+    throw new Error(res.ok ? offline : (body?.message ?? "Something went wrong. Try again."));
+  }
+  if (isRead && gen === generation) replies.set(path, body);
   return body;
 }

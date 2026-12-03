@@ -1,5 +1,6 @@
 import { useLocation, Navigate, Outlet } from "react-router";
 import { useAuth } from "./useAuth";
+import { useAppLoading } from "../lib/loaderGate";
 
 /**
  * Route guard for pages that need a Logged-in user.
@@ -10,8 +11,11 @@ import { useAuth } from "./useAuth";
 export default function RequireAuth() {
   const { session } = useAuth();
   const location = useLocation();
+  // a slow session check (token refresh) gets the app loader instead of a blank screen
+  useAppLoading(session === undefined);
 
-  if (session === undefined) return null;
+  // app paper already, so the background doesn't change colour when AppLayout takes over
+  if (session === undefined) return <div className="app-theme min-h-dvh bg-paper" />;
 
   if (session === null)
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;

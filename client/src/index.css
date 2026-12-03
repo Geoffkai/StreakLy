@@ -105,6 +105,38 @@
       transform: translateY(0.35em);
     }
   }
+
+  /* loading mark (Ember Evolved "Loading"): the staircase lights in order, then rests */
+  --animate-logo-step: logo-step 1.6s infinite both;
+  @keyframes logo-step {
+    0%,
+    10% {
+      opacity: 0.18;
+    }
+    30%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0.18;
+    }
+  }
+
+  /* skeleton blocks breathe instead of sweeping a shimmer across */
+  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
+  @keyframes skeleton {
+    50% {
+      opacity: 0.55;
+    }
+  }
+
+  /* skeleton -> content: opacity only, and no fill-mode, so nothing (no stacking context) is left once it ends */
+  --animate-content-in: content-in 150ms ease-out;
+  @keyframes content-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 /* registers --streak as an animatable integer */

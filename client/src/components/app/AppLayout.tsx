@@ -10,6 +10,7 @@ import {
 import { isSessionRunning, subscribeSession } from "../today/shared";
 import { apiFetch } from "../../lib/api";
 import { setSubjectOrder } from "../ui/subjectColor";
+import { useAppLoading } from "../../lib/loaderGate";
 
 const TABS = [
   { to: "/today", label: "Today", Icon: HouseIcon },
@@ -41,6 +42,11 @@ export default function AppLayout() {
     }
     loadSubjectOrder();
   }, []);
+
+  // the wait for subject colours is part of opening the app: the app loader covers it (App.tsx)
+  useAppLoading(!colorsReady);
+  // plain app paper until then, so the tab bar doesn't flash before the loader covers it
+  if (!colorsReady) return <div className="app-theme min-h-dvh bg-paper" />;
 
   return (
     // app-theme swaps in the Ember Paper colours for every logged-in screen (index.css)
@@ -83,7 +89,7 @@ export default function AppLayout() {
           </button>
         )}
       </header>
-      {colorsReady && <Outlet />}
+      <Outlet />
       {/* room for the running-session bar, so it never covers the end of a page */}
       {sessionRunning && <div aria-hidden className="h-16 desk:hidden" />}
       <div className="fixed inset-x-0 bottom-0 z-10 desk:hidden">
