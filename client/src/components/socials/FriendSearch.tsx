@@ -6,7 +6,7 @@ import type { FriendLists, FriendStatus, SearchUser } from "./types";
 
 type Props = {
   lists: FriendLists;
-  onAdd: (userId: string) => void;
+  onAdd: (userId: string) => Promise<unknown>;
   onAccept: (friendshipId: string) => void;
   onCancel: (friendshipId: string) => void;
 };
@@ -20,6 +20,7 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
   });
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" to run the search again
+  const [sending, setSending] = useState<Set<string>>(new Set()); // users whose request is still being sent
   const inputRef = useRef<HTMLInputElement>(null);
 
   const q = query.trim();
@@ -56,6 +57,22 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
     inputRef.current?.focus(); // the Try again button is about to disappear
   }
 
+  // Cancel needs the friendship id the server makes, so Add waits for it instead of guessing
+  async function add(userId: string) {
+    if (sending.has(userId)) return;
+    setSending((current) => new Set(current).add(userId));
+    try {
+      await onAdd(userId);
+    } finally {
+      // never leave the button on "Sending…"
+      setSending((current) => {
+        const next = new Set(current);
+        next.delete(userId);
+        return next;
+      });
+    }
+  }
+
   // read the status from the friend lists, so it stays right after Add / Accept / Remove
   function statusOf(userId: string): FriendStatus {
     if (lists.friends.some((f) => f.user_id === userId)) return "friends";
@@ -88,7 +105,10 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
         onClick: () => request && onAccept(request.friendship_id),
       };
     }
-    return { text: "Add", label: `Add ${user.name}`, primary: true, onClick: () => onAdd(user.id) };
+    if (sending.has(user.id)) {
+      return { text: "Sending…", label: `Sending a request to ${user.name}`, primary: true, onClick: undefined };
+    }
+    return { text: "Add", label: `Add ${user.name}`, primary: true, onClick: () => add(user.id) };
   }
 
   const showResults = q.length >= 2;

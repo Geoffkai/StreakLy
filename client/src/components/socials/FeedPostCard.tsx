@@ -21,10 +21,11 @@ function timeAgo(post: Post): string {
 type Props = {
   post: Post;
   showStreak: boolean; // only on the friend's newest post, so an old post doesn't look like it carried today's streak
+  pending: boolean; // a reaction request for this post is in flight
   onReact: (post: Post, type: ReactionType) => void;
 };
 
-export default function FeedPostCard({ post, showStreak, onReact }: Props) {
+export default function FeedPostCard({ post, showStreak, pending, onReact }: Props) {
   return (
     // the list is one sheet with dividers (Ember .post + .post), so a post only brings its padding
     <li className="p-4">
@@ -68,7 +69,7 @@ export default function FeedPostCard({ post, showStreak, onReact }: Props) {
           className="mb-3 aspect-16/10 w-full rounded-[14px] border border-line bg-paper object-cover"
         />
       )}
-      <ReactionBar post={post} onReact={onReact} />
+      <ReactionBar post={post} pending={pending} onReact={onReact} />
     </li>
   );
 }

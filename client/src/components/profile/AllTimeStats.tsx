@@ -1,5 +1,5 @@
 import { formatDuration } from "../../lib/dates";
-import { HEADING, SHEET } from "../ui/classes";
+import { FADE_IN, HEADING, SHEET } from "../ui/classes";
 
 type Props = {
   totalSeconds: number;
@@ -17,7 +17,7 @@ export default function AllTimeStats({ totalSeconds, sessions, subjects, friends
   ];
 
   return (
-    <section aria-labelledby="all-time-h" className="mt-7">
+    <section aria-labelledby="all-time-h" className={`mt-7 ${FADE_IN}`}>
       <h2 id="all-time-h" className={`${HEADING} text-[18px]`}>
         All time
       </h2>

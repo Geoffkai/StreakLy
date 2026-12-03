@@ -1,35 +1,68 @@
 import { useEffect, useRef, useState } from "react";
 import { LockSimpleIcon, UserPlusIcon } from "@phosphor-icons/react";
-import { apiFetch } from "../lib/api";
+import { apiFetch, cachedGet } from "../lib/api";
 import { localToday } from "../lib/dates";
-import { ALERT, BTN_QUIET, BTN_TINT, PAGE_TITLE } from "../components/ui/classes";
+import { saveCount } from "../lib/listCount";
+import { ALERT, BTN_QUIET, BTN_TINT, FADE_IN, PAGE_TITLE } from "../components/ui/classes";
 import FriendSearch from "../components/socials/FriendSearch";
 import RequestList from "../components/socials/RequestList";
 import FriendList from "../components/socials/FriendList";
 import FeedList from "../components/socials/FeedList";
-import type { FriendLists } from "../components/socials/types";
+import { FriendsSkeleton } from "../components/socials/Skeletons";
+import type { FriendLists, FriendRequest } from "../components/socials/types";
+
+type Row = { friendship_id: string };
+
+function without<T extends Row>(list: T[], friendshipId: string) {
+  return list.filter((row) => row.friendship_id !== friendshipId);
+}
+
+// puts one friendship back where it was before a failed action, leaving any other change in flight alone
+function putBack<T extends Row>(current: T[], before: T[], friendshipId: string) {
+  const rest = without(current, friendshipId);
+  const index = before.findIndex((row) => row.friendship_id === friendshipId);
+  if (index === -1) return rest;
+  return [...rest.slice(0, index), before[index], ...rest.slice(index)];
+}
+
+// row counts for the next visit's skeleton
+function saveCounts(data: FriendLists) {
+  saveCount("friends", data.friends.length);
+  saveCount("incoming", data.incoming.length);
+  saveCount("outgoing", data.outgoing.length);
+}
+
+function friendsPath() {
+  return `/friends?today=${localToday()}`; // today makes the server include each friend's streak
+}
 
 export default function Socials() {
-  const [lists, setLists] = useState<FriendLists>({
-    friends: [],
-    incoming: [],
-    outgoing: [],
-  });
+  const cached = cachedGet<FriendLists>(friendsPath());
+  const [lists, setLists] = useState<FriendLists>(
+    cached ?? { friends: [], incoming: [], outgoing: [] },
+  );
   const [searchOpen, setSearchOpen] = useState(false);
-  const [loading, setLoading] = useState(true); // hides "Friends · 0" until the first load ends
+  const [loading, setLoading] = useState(!cached); // hides "Friends · 0" until the first load ends
   const [loadError, setLoadError] = useState(""); // /friends failed: no lists then
   const [error, setError] = useState(""); // a friend action failed: the lists stay
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" to run the load again
-  const [feedKey, setFeedKey] = useState(0); // bumped after a friend change to reload the feed
+  const [cachedAtStart] = useState(cached !== undefined);
+  const [feedRefresh, setFeedRefresh] = useState(0); // bumped after a friend change to reload the feed in place
+  const listsLoad = useRef(0); // numbers each /friends load, so an older reply can't overwrite a newer one
   const titleRef = useRef<HTMLHeadingElement>(null);
   const friendsRef = useRef<HTMLElement>(null); // the "Friends · N" row
 
   useEffect(() => {
     async function load() {
+      const id = ++listsLoad.current;
       try {
-        const data = await apiFetch(`/friends?today=${localToday()}`); // today makes the server include each friend's streak
-        setLists(data);
+        const data = await apiFetch(friendsPath());
+        if (id === listsLoad.current) {
+          setLists(data);
+          saveCounts(data);
+        }
       } catch (error) {
+        if (attempt === 0 && cachedAtStart) return; // a failed silent refresh keeps the cached lists
         setLoadError(
           error instanceof Error ? error.message : "Could not load friends",
         );
@@ -38,7 +71,16 @@ export default function Socials() {
       }
     }
     load();
-  }, [attempt]);
+  }, [attempt, cachedAtStart]);
+
+  async function reloadLists() {
+    const id = ++listsLoad.current;
+    const data = await apiFetch(friendsPath());
+    if (id === listsLoad.current) {
+      setLists(data);
+      saveCounts(data);
+    }
+  }
 
   function retry() {
     setLoadError("");
@@ -47,53 +89,104 @@ export default function Socials() {
     titleRef.current?.focus(); // the Try again button is about to disappear
   }
 
-  // every friend action moves a row between the three lists, so reload them all after it
-  async function friendAction(
-    path: string,
-    options: RequestInit,
+  // the lists already show the change; this waits for the server and undoes it if the server says no
+  async function settle(
+    request: Promise<unknown>,
+    friendshipId: string,
+    before: FriendLists,
     fallback: string,
+    feedChanged: boolean,
   ) {
     setError("");
+    listsLoad.current += 1; // a reload already in flight may predate this change: drop it
     try {
-      await apiFetch(path, options);
-      const data = await apiFetch(`/friends?today=${localToday()}`); // today makes the server include each friend's streak
-      setLists(data);
-      setFeedKey((key) => key + 1);
-      return true;
+      await request;
     } catch (error) {
+      setLists((current) => ({
+        friends: putBack(current.friends, before.friends, friendshipId),
+        incoming: putBack(current.incoming, before.incoming, friendshipId),
+        outgoing: putBack(current.outgoing, before.outgoing, friendshipId),
+      }));
       setError(error instanceof Error ? error.message : fallback);
-      return false;
+      return;
     }
+    if (feedChanged) setFeedRefresh((key) => key + 1);
+    reloadLists().catch(() => {}); // silent: the optimistic lists stand if it fails
   }
 
-  function addFriend(userId: string) {
-    return friendAction(
-      "/friends/requests",
-      { method: "POST", body: JSON.stringify({ user_id: userId }) },
-      "Could not send the request",
-    );
+  // waits for the server: Cancel needs the friendship id it makes
+  async function addFriend(userId: string) {
+    setError("");
+    let request: FriendRequest;
+    try {
+      const data = await apiFetch("/friends/requests", {
+        method: "POST",
+        body: JSON.stringify({ user_id: userId }),
+      });
+      request = data.request;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not send the request");
+      return;
+    }
+    // the reply is the new outgoing row, so the button reads "Requested" even if the reload below fails
+    listsLoad.current += 1; // a reload already in flight predates this request: drop it
+    setLists((current) => ({ ...current, outgoing: [...current.outgoing, request] }));
+    reloadLists().catch(() => {});
   }
 
   function respond(friendshipId: string, action: "accept" | "decline") {
-    return friendAction(
-      `/friends/requests/${friendshipId}`,
-      { method: "PATCH", body: JSON.stringify({ action }) },
+    const request = lists.incoming.find((r) => r.friendship_id === friendshipId);
+    if (!request) return;
+    setLists({
+      ...lists,
+      incoming: without(lists.incoming, friendshipId),
+      // the streak comes with the refetch; until then the row reads "Friends since" today
+      friends:
+        action === "accept"
+          ? [
+              ...lists.friends,
+              {
+                friendship_id: friendshipId,
+                user_id: request.user_id,
+                name: request.name,
+                since: new Date().toISOString(),
+                streak: null,
+              },
+            ]
+          : lists.friends,
+    });
+    settle(
+      apiFetch(`/friends/requests/${friendshipId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ action }),
+      }),
+      friendshipId,
+      lists,
       "Could not answer the request",
+      action === "accept",
     );
   }
 
   // cancels an outgoing request or removes a friend: same endpoint
   function removeFriendship(friendshipId: string) {
-    return friendAction(
-      `/friends/${friendshipId}`,
-      { method: "DELETE" },
+    setLists({
+      friends: without(lists.friends, friendshipId),
+      incoming: without(lists.incoming, friendshipId),
+      outgoing: without(lists.outgoing, friendshipId),
+    });
+    settle(
+      apiFetch(`/friends/${friendshipId}`, { method: "DELETE" }),
+      friendshipId,
+      lists,
       "Could not update your friends",
+      lists.friends.some((f) => f.friendship_id === friendshipId),
     );
   }
 
   // the row the user acted on is gone, so focus moves to the friends row instead of <body>
-  async function focusFriendsAfter(action: Promise<boolean>) {
-    if (await action) friendsRef.current?.focus();
+  function thenFocusFriends(action: () => void) {
+    action();
+    friendsRef.current?.focus();
   }
 
   return (
@@ -171,33 +264,31 @@ export default function Socials() {
           />
         )}
 
-        {loading && (
-          <p className="mb-7 text-[13px] font-[550] text-ink-3">Loading…</p>
-        )}
+        {loading && <FriendsSkeleton />}
 
         {!loading && !loadError && (
-          <>
+          <div className={FADE_IN}>
             <RequestList
               incoming={lists.incoming}
               outgoing={lists.outgoing}
-              onAccept={(id) => focusFriendsAfter(respond(id, "accept"))}
-              onDecline={(id) => focusFriendsAfter(respond(id, "decline"))}
-              onCancel={(id) => focusFriendsAfter(removeFriendship(id))}
+              onAccept={(id) => thenFocusFriends(() => respond(id, "accept"))}
+              onDecline={(id) => thenFocusFriends(() => respond(id, "decline"))}
+              onCancel={(id) => thenFocusFriends(() => removeFriendship(id))}
             />
 
             <FriendList
               friends={lists.friends}
-              onRemove={(id) => focusFriendsAfter(removeFriendship(id))}
+              onRemove={(id) => thenFocusFriends(() => removeFriendship(id))}
               summaryRef={friendsRef}
             />
-          </>
+          </div>
         )}
       </div>
 
-      {/* a new key remounts the feed, so a new or removed friend's sessions show up right */}
+      {/* refreshKey reloads the feed in place, so a new or removed friend's sessions show up right */}
       <div className="contents desk:block desk:col-span-8 desk:max-w-[42rem]">
         <FeedList
-          key={feedKey}
+          refreshKey={feedRefresh}
           hasFriends={lists.friends.length > 0}
           onFindFriends={() => setSearchOpen(true)}
         />

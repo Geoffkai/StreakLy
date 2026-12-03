@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { CheckCircleIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { apiFetch } from "../../lib/api";
-import { ALERT, BTN_PRIMARY, BTN_QUIET, HEADING, INPUT, SHEET } from "../ui/classes";
+import { ALERT, BTN_PRIMARY, BTN_QUIET, FADE_IN, HEADING, INPUT, SHEET } from "../ui/classes";
 
 const MAX_NAME = 50; // same limit as PATCH /me
 
@@ -62,8 +62,12 @@ export default function ProfileHeader({ name, email, createdAt, onRenamed }: Pro
       setError(`Use ${MAX_NAME} characters or fewer.`);
       return nameRef.current?.focus();
     }
+    // optimistic: show the new name at once; a failure puts it back and reopens the form with the draft
+    const previous = name;
     setError("");
     setSaving(true);
+    onRenamed(trimmed);
+    stopEditing();
     try {
       const data = await apiFetch("/me", {
         method: "PATCH",
@@ -71,17 +75,18 @@ export default function ProfileHeader({ name, email, createdAt, onRenamed }: Pro
       });
       onRenamed(data.profile.name);
       setSaved(true);
-      stopEditing();
     } catch (err) {
+      onRenamed(previous);
+      setDraft(trimmed);
       setError(err instanceof Error ? err.message : "Could not save your name.");
-      nameRef.current?.focus();
+      setEditing(true); // the field's autoFocus takes focus back to it, with the error read alongside
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="mt-5">
+    <div className={`mt-5 ${FADE_IN}`}>
       <div className="flex items-start gap-3.5">
         {/* ember is "you" in the app (your avatar, your reaction); friends get the other tints */}
         <span

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { apiFetch } from "../../lib/api";
+import { apiFetch, cachedGet } from "../../lib/api";
 import { localToday } from "../../lib/dates";
-import { ALERT, BTN_QUIET, HEADING, SHEET } from "../ui/classes";
+import { saveCount } from "../../lib/listCount";
+import { ALERT, BTN_QUIET, FADE_IN, HEADING, SHEET, STALE } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
 import FeedPostCard from "./FeedPostCard";
+import { FeedSkeleton } from "./Skeletons";
 import type { Post, ReactionType } from "./types";
 
 // the post as it looks after my reaction changes to `next` (null = removed)
@@ -14,31 +16,58 @@ function withReaction(post: Post, next: ReactionType | null): Post {
   return { ...post, reactions, my_reaction: next };
 }
 
-type Props = { hasFriends: boolean; onFindFriends: () => void };
+type Props = {
+  hasFriends: boolean;
+  onFindFriends: () => void;
+  refreshKey: number; // bumped after a friend change: reload in place, keeping the old posts meanwhile
+};
 
-export default function FeedList({ hasFriends, onFindFriends }: Props) {
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function FeedList({ hasFriends, onFindFriends, refreshKey }: Props) {
+  const cached = cachedGet<{ posts: Post[] }>(`/feed?today=${localToday()}`);
+  const [posts, setPosts] = useState<Post[]>(cached?.posts ?? []);
+  const [loading, setLoading] = useState(!cached); // cached: no skeleton, a silent refresh
+  const [loadedKey, setLoadedKey] = useState(refreshKey); // the refreshKey the shown posts belong to
+  const [pending, setPending] = useState<Set<string>>(new Set()); // posts with a reaction request in flight
   const [loadError, setLoadError] = useState(""); // the feed itself failed: no empty state then
   const [error, setError] = useState(""); // a reaction failed: the posts stay
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" to run the load again
+  const [cachedAtStart] = useState(cached !== undefined);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const writes = useRef(0); // bumped when a reaction starts and ends: a reply read meanwhile may predate it
 
   useEffect(() => {
+    let ignore = false; // a newer refresh started: drop this reply
     async function load() {
+      const writesAtStart = writes.current;
       try {
         // today: the server counts each friend's streak from my calendar day
         const data = await apiFetch(`/feed?today=${localToday()}`);
+        if (ignore) return;
+        if (writes.current !== writesAtStart) {
+          setAttempt((a) => a + 1); // a reaction changed meanwhile: this reply would undo it, so read again
+          return;
+        }
         setPosts(data.posts);
+        saveCount("feed", data.posts.length);
       } catch (error) {
-        setLoadError(
-          error instanceof Error ? error.message : "Could not load the feed",
-        );
+        if (ignore) return;
+        // a failed silent refresh keeps the posts on screen
+        if (!(attempt === 0 && cachedAtStart)) {
+          setLoadError(
+            error instanceof Error ? error.message : "Could not load the feed",
+          );
+        }
       }
       setLoading(false);
+      setLoadedKey(refreshKey);
     }
     load();
-  }, [attempt]);
+    return () => {
+      ignore = true;
+    };
+  }, [attempt, refreshKey, cachedAtStart]);
+
+  const refreshing = loadedKey !== refreshKey;
 
   function retry() {
     setLoadError("");
@@ -55,7 +84,20 @@ export default function FeedList({ hasFriends, onFindFriends }: Props) {
   }
 
   // tapping my current reaction removes it, tapping another one switches to it
+  function setPostPending(id: string, on: boolean) {
+    setPending((current) => {
+      const next = new Set(current);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
   async function handleReact(post: Post, type: ReactionType) {
+    // one request per post at a time, so a quick second tap can't race the first
+    if (pending.has(post.id)) return;
+    setPostPending(post.id, true);
+    writes.current++;
     setError("");
     const removing = post.my_reaction === type;
     replacePost(withReaction(post, removing ? null : type));
@@ -74,6 +116,8 @@ export default function FeedList({ hasFriends, onFindFriends }: Props) {
         error instanceof Error ? error.message : "Could not save your reaction",
       );
     }
+    writes.current++;
+    setPostPending(post.id, false);
   }
 
   // posts arrive newest first, so a friend's first post here is their newest: only it shows today's streak
@@ -86,7 +130,11 @@ export default function FeedList({ hasFriends, onFindFriends }: Props) {
   }
 
   return (
-    <section aria-labelledby="feed-h">
+    <section
+      aria-labelledby="feed-h"
+      aria-busy={refreshing || undefined}
+      className={refreshing ? STALE : undefined}
+    >
       <h2
         id="feed-h"
         ref={headingRef}
@@ -113,39 +161,41 @@ export default function FeedList({ hasFriends, onFindFriends }: Props) {
         </p>
       )}
 
-      {loading && (
-        <p className="text-[13px] font-[550] text-ink-3">Loading…</p>
+      {loading && <FeedSkeleton hasFriends={hasFriends} />}
+
+      {!loading && !loadError && posts.length === 0 && (
+        <div className={FADE_IN}>
+          {hasFriends ? (
+            <EmptyState title="No shared sessions yet">
+              Your friends haven't shared a session yet.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              title="No shared sessions yet"
+              action={
+                <button
+                  type="button"
+                  onClick={onFindFriends}
+                  className={BTN_QUIET}
+                >
+                  Find friends
+                </button>
+              }
+            >
+              Add friends to see their study sessions.
+            </EmptyState>
+          )}
+        </div>
       )}
 
-      {!loading && !loadError && posts.length === 0 &&
-        (hasFriends ? (
-          <EmptyState title="No shared sessions yet">
-            Your friends haven't shared a session yet.
-          </EmptyState>
-        ) : (
-          <EmptyState
-            title="No shared sessions yet"
-            action={
-              <button
-                type="button"
-                onClick={onFindFriends}
-                className={BTN_QUIET}
-              >
-                Find friends
-              </button>
-            }
-          >
-            Add friends to see their study sessions.
-          </EmptyState>
-        ))}
-
-      {posts.length > 0 && (
-        <ul className={`${SHEET} divide-y divide-line`}>
+      {!loading && posts.length > 0 && (
+        <ul className={`${SHEET} divide-y divide-line ${FADE_IN}`}>
           {posts.map((post) => (
             <FeedPostCard
               key={post.id}
               post={post}
               showStreak={newestPostIds.has(post.id)}
+              pending={pending.has(post.id)}
               onReact={handleReact}
             />
           ))}

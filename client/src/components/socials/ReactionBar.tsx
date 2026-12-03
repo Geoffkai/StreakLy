@@ -15,6 +15,7 @@ const REACTIONS: { type: ReactionType; label: string; Icon: Icon }[] = [
 
 type Props = {
   post: Post;
+  pending: boolean;
   onReact: (post: Post, type: ReactionType) => void;
 };
 
@@ -24,7 +25,7 @@ function reactionName(label: string, count: number) {
   return `${label}, ${count} ${count === 1 ? "reaction" : "reactions"}`;
 }
 
-export default function ReactionBar({ post, onReact }: Props) {
+export default function ReactionBar({ post, pending, onReact }: Props) {
   return (
     // three equal columns: flex-wrap left Heart alone on a second line at 360px
     <div className="grid grid-cols-3 gap-2 desk:flex desk:flex-wrap">
@@ -36,6 +37,7 @@ export default function ReactionBar({ post, onReact }: Props) {
             key={type}
             type="button"
             aria-pressed={pressed}
+            aria-disabled={pending || undefined}
             aria-label={reactionName(label, count)}
             onClick={() => onReact(post, type)}
             // phones stack the icon over the label: a 320px column has ~65px for "Spark · 99" (62px), not icon + label side by side
