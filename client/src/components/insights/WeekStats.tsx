@@ -1,5 +1,6 @@
 import { formatDuration } from "../../lib/dates";
 import { SHEET } from "../ui/classes";
+import { Skeleton, SkeletonLine } from "../ui/Skeleton";
 import { studyLevel } from "./studyLevel";
 import type { Report, WeekDay } from "./useWeekReport";
 
@@ -49,5 +50,30 @@ export default function WeekStats({ report, week }: { report: Report; week: Week
         </dd>
       </div>
     </dl>
+  );
+}
+
+// same grid, cells and line boxes as the card above, so the numbers land without a shift
+export function WeekStatsSkeleton() {
+  return (
+    <div className={`mt-3 grid grid-cols-2 ${SHEET}`}>
+      <div className="min-w-0 p-4">
+        <SkeletonLine className={`w-20 ${LABEL}`} />
+        <SkeletonLine className={`w-[70%] ${BIG}`} />
+        <div className={META}>
+          <SkeletonLine className="w-16" />
+          <SkeletonLine className="w-18" />
+        </div>
+      </div>
+      <div className="min-w-0 border-l border-line p-4">
+        <SkeletonLine className={`w-20 ${LABEL}`} />
+        <SkeletonLine className={`w-[55%] ${BIG}`} />
+        <div className="flex gap-1">
+          {Array.from({ length: 7 }, (_, i) => (
+            <Skeleton key={i} className="aspect-square max-w-3.5 min-w-0 flex-1 rounded-[25%] desk:max-w-[18px]" />
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

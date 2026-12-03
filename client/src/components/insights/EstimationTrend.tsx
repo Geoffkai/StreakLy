@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../lib/api";
+import { apiFetch, cachedGet } from "../../lib/api";
 import { formatDuration } from "../../lib/dates";
-import { INPUT, SHEET } from "../ui/classes";
+import { lastCount, saveCount } from "../../lib/listCount";
+import { FADE_IN, INPUT, SHEET } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
+import { Skeleton, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
 import { StatusTag, estimateStatus } from "../topics/TopicProgress";
 import LoadError from "./LoadError";
 
@@ -69,36 +71,51 @@ function summary(topics: TrendTopic[]) {
   return `About the same as before: ${now}, was ${was}.`;
 }
 
+const TREND_PATH = "/reports/estimation-trend";
+
+// until one is picked, the trend shows the subject with the most studied topics
+function busiestOf(subjects: TrendSubject[]) {
+  return subjects.reduce<TrendSubject | undefined>(
+    (best, s) => (!best || s.topics.length > best.topics.length ? s : best),
+    undefined,
+  );
+}
+
 export default function EstimationTrend({
   refreshKey,
 }: {
   refreshKey: number;
 }) {
-  const [subjects, setSubjects] = useState<TrendSubject[] | null>(null);
+  const [subjects, setSubjects] = useState<TrendSubject[] | null>(
+    () => cachedGet<{ subjects: TrendSubject[] }>(TREND_PATH)?.subjects ?? null,
+  );
   const [subjectId, setSubjectId] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" to re-run the load
 
   useEffect(() => {
+    let ignore = false;
     async function load() {
       try {
-        const data = await apiFetch("/reports/estimation-trend");
+        const data = await apiFetch(TREND_PATH);
+        if (ignore) return;
         setSubjects(data.subjects);
+        saveCount("trend", busiestOf(data.subjects)?.topics.length ?? 0);
         setError("");
       } catch (error) {
+        if (ignore) return;
         setError(
           error instanceof Error ? error.message : "Could not load the trend",
         );
       }
     }
     load();
+    return () => {
+      ignore = true;
+    };
   }, [refreshKey, attempt]);
 
-  // until one is picked, show the subject with the most studied topics
-  const busiest = (subjects ?? []).reduce<TrendSubject | undefined>(
-    (best, s) => (!best || s.topics.length > best.topics.length ? s : best),
-    undefined,
-  );
+  const busiest = busiestOf(subjects ?? []);
   const subject = subjects?.find((s) => s.subject_id === subjectId) ?? busiest;
 
   // the axis runs to at least 2× so the 1× line sits mid-way or further left
@@ -129,15 +146,15 @@ export default function EstimationTrend({
           }}
         />
       ) : subjects === null ? (
-        <p className="mt-3 text-sm text-ink-3">Loading…</p>
+        <TrendSkeleton />
       ) : !subject ? (
-        <div className="mt-3">
+        <div className={`mt-3 ${FADE_IN}`}>
           <EmptyState title="No trend yet">
             Study a few topics to see how your estimates change.
           </EmptyState>
         </div>
       ) : (
-        <>
+        <div className={FADE_IN}>
           <div className="mt-3">
             <label
               htmlFor="trend-subject"
@@ -216,8 +233,41 @@ export default function EstimationTrend({
               ))}
             </ol>
           </div>
-        </>
+        </div>
       )}
     </section>
+  );
+}
+
+function TrendSkeleton() {
+  return (
+    <SkeletonRegion>
+      <div className="mt-3">
+        <span className="mb-1 block text-[13px] font-bold text-ink-2">Subject</span>
+        <Skeleton className="h-12 w-full rounded-xl desk:max-w-xs" />
+      </div>
+      {/* the summary is two lines on a phone, one from 640px */}
+      <div className="mt-3 text-[15px]">
+        <SkeletonLine className="w-full" />
+        <SkeletonLine className="w-1/2 sm:hidden" />
+      </div>
+      <div className={`mt-3 px-4 pt-3 pb-1 ${SHEET}`}>
+        <div className="flex h-5 items-center justify-end text-xs">
+          <SkeletonLine className="w-5" />
+        </div>
+        <div className="divide-y divide-line">
+          {Array.from({ length: lastCount("trend", 4) }, (_, i) => (
+            <div key={i} className="py-3">
+              <SkeletonLine className="w-36 max-w-full" />
+              <div className="mt-0.5 mb-2.5 flex items-center justify-between gap-x-3">
+                <SkeletonLine className="w-44 min-w-0 text-[13px]" />
+                <Skeleton className="h-5.5 w-20 shrink-0 rounded-[7px]" />
+              </div>
+              <Skeleton className="h-2.5 rounded-[3px]" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </SkeletonRegion>
   );
 }

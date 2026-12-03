@@ -1,18 +1,20 @@
 import { Link } from "react-router";
 import { CircleDashedIcon } from "@phosphor-icons/react";
 import { formatDuration, toLocalDate } from "../../lib/dates";
-import { BTN_QUIET, HEADING, SHEET } from "../ui/classes";
+import { lastCount } from "../../lib/listCount";
+import { BTN_QUIET, FADE_IN, HEADING, SHEET, STALE } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
+import { Skeleton, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
 import { subjectDot } from "../ui/subjectColor";
 import LoadError from "./LoadError";
-import WeekStats from "./WeekStats";
+import WeekStats, { WeekStatsSkeleton } from "./WeekStats";
 import { useWeekReport, type SubjectTotal } from "./useWeekReport";
 import { startOfWeek } from "./weekDates";
 
 // Analytics tab: this week's totals and how the time splits across subjects
 export default function ThisWeek({ refreshKey }: { refreshKey: number }) {
   const from = toLocalDate(startOfWeek(new Date()));
-  const { report, week, error, retry } = useWeekReport(from, refreshKey);
+  const { report, week, refreshing, error, retry } = useWeekReport(from, refreshKey);
 
   return (
     <section aria-labelledby="this-week-h">
@@ -22,15 +24,20 @@ export default function ThisWeek({ refreshKey }: { refreshKey: number }) {
       {error ? (
         <LoadError message={error} onRetry={retry} />
       ) : report === null ? (
-        <p className="mt-3 text-sm text-ink-3">Loading…</p>
+        // the one spoken "Loading" for the Insights page
+        <SkeletonRegion label="insights">
+          <WeekStatsSkeleton />
+          <BalanceSkeleton />
+        </SkeletonRegion>
       ) : (
-        <>
+        // dims only when "this week" rolls over under an open page
+        <div aria-busy={refreshing || undefined} className={`${FADE_IN} ${refreshing ? STALE : ""}`}>
           {/* a new user (no subjects, no sessions) gets only the empty state below, not a card of zeros */}
           {(report.subjects.length > 0 || report.session_count > 0) && (
             <WeekStats report={report} week={week} />
           )}
           <SubjectBalance subjects={report.subjects} />
-        </>
+        </div>
       )}
     </section>
   );
@@ -95,6 +102,28 @@ function SubjectBalance({ subjects }: { subjects: SubjectTotal[] }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function BalanceSkeleton() {
+  return (
+    <div className={`mt-3 p-4 ${SHEET}`}>
+      <h3 className={`${HEADING} text-base`}>Subject balance</h3>
+      <p className="mt-1 text-[13px] font-[550] text-ink-3">
+        Each bar is compared with your most-studied subject
+      </p>
+      <div className="mt-3.5 flex flex-col gap-3.5">
+        {Array.from({ length: lastCount("balance", 4) }, (_, i) => (
+          <div key={i}>
+            <div className="flex items-start justify-between gap-3 text-sm">
+              <SkeletonLine className="w-28" />
+              <SkeletonLine className="w-12" />
+            </div>
+            <Skeleton className="mt-1.75 h-2.5 rounded-[3px]" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

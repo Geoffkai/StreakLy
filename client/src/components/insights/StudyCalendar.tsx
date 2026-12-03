@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { apiFetch } from "../../lib/api";
+import { apiFetch, cachedGet } from "../../lib/api";
 import { formatDuration, localToday, toLocalDate } from "../../lib/dates";
-import { HEADING, ICON_BTN, SHEET } from "../ui/classes";
+import { FADE_IN, HEADING, ICON_BTN, SHEET } from "../ui/classes";
+import { Skeleton, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
 import LoadError from "./LoadError";
 import { STUDY_LEVELS, studyLevel } from "./studyLevel";
 import { shortDate } from "./weekDates";
@@ -18,7 +19,6 @@ function firstOfThisMonth() {
 
 export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
   const [month, setMonth] = useState(firstOfThisMonth);
-  const [days, setDays] = useState<Day[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" to re-run the load
 
@@ -26,28 +26,41 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
   const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0);
   const from = toLocalDate(month);
   const to = toLocalDate(lastDay);
+  const path = `/progress/calendar?from=${from}&to=${to}`;
+
+  // the month the days belong to, so a new month never lights up with the old month's days
+  const [loaded, setLoaded] = useState(() => {
+    const cached = cachedGet<{ days: Day[] }>(path);
+    return cached && { from, days: cached.days };
+  });
+  const days = loaded?.from === from ? loaded.days : (cachedGet<{ days: Day[] }>(path)?.days ?? null);
 
   useEffect(() => {
+    let ignore = false; // a reply for a month the user already left
     async function load() {
       try {
-        const data = await apiFetch(`/progress/calendar?from=${from}&to=${to}`);
-        setDays(data.days);
+        const data = await apiFetch(path);
+        if (ignore) return;
+        setLoaded({ from, days: data.days });
         setError("");
       } catch (error) {
+        if (ignore) return;
         setError(
           error instanceof Error ? error.message : "Could not load the calendar",
         );
       }
     }
     load();
-  }, [from, to, refreshKey, attempt]);
+    return () => {
+      ignore = true;
+    };
+  }, [from, path, refreshKey, attempt]);
 
   const isThisMonth = from === toLocalDate(firstOfThisMonth());
 
   function changeMonth(step: number) {
     // aria-disabled, not disabled: disabling the focused arrow would drop focus to <body>
     if (step > 0 && isThisMonth) return;
-    setDays(null); // don't light the new month with the old month's days
     setMonth(new Date(month.getFullYear(), month.getMonth() + step, 1));
   }
 
@@ -107,8 +120,6 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
               setAttempt(attempt + 1);
             }}
           />
-        ) : days === null ? (
-          <p className="py-6 text-center text-sm text-ink-3">Loading…</p>
         ) : (
           <>
             <div aria-hidden className="mb-1.5 grid grid-cols-7 gap-1.5 desk:gap-2.5">
@@ -121,50 +132,62 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
                 </span>
               ))}
             </div>
-            <ol
-              aria-label={`${title} study days`}
-              className="grid grid-cols-7 gap-1.5 desk:gap-2.5"
-            >
-              {dates.map((d, i) => {
-                const date = toLocalDate(d);
-                const seconds = secondsByDate.get(date) ?? 0;
-                const isFuture = date > today;
-                let look = "border-[1.5px] border-dashed border-ink-3 font-bold text-ink-3";
-                // graded like the week strip; the darkest step switches its digits to sheet (ink fails there)
-                if (seconds > 0) {
-                  const level = studyLevel(seconds);
-                  look = `border-[1.5px] ${level.edge} ${level.fill} font-bold ${level.text}`;
-                }
-                if (isFuture) look = "font-[550] text-ink-3";
-                let label = seconds > 0 ? formatDuration(seconds) : "no session";
-                if (isFuture) label = "upcoming";
+            {/* the month's real grid in neutral cells, so 5- and 6-week months keep their height */}
+            {days === null ? (
+              <SkeletonRegion className="grid grid-cols-7 gap-1.5 desk:gap-2.5">
+                {Array.from({ length: offset }, (_, i) => (
+                  <span key={`pad-${i}`} />
+                ))}
+                {dates.map((d) => (
+                  <Skeleton key={d.getDate()} className="aspect-square min-w-0 rounded-[25%]" />
+                ))}
+              </SkeletonRegion>
+            ) : (
+              <ol
+                aria-label={`${title} study days`}
+                className={`grid grid-cols-7 gap-1.5 desk:gap-2.5 ${FADE_IN}`}
+              >
+                {dates.map((d, i) => {
+                  const date = toLocalDate(d);
+                  const seconds = secondsByDate.get(date) ?? 0;
+                  const isFuture = date > today;
+                  let look = "border-[1.5px] border-dashed border-ink-3 font-bold text-ink-3";
+                  // graded like the week strip; the darkest step switches its digits to sheet (ink fails there)
+                  if (seconds > 0) {
+                    const level = studyLevel(seconds);
+                    look = `border-[1.5px] ${level.edge} ${level.fill} font-bold ${level.text}`;
+                  }
+                  if (isFuture) look = "font-[550] text-ink-3";
+                  let label = seconds > 0 ? formatDuration(seconds) : "no session";
+                  if (isFuture) label = "upcoming";
 
-                return (
-                  <li
-                    key={date}
-                    style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
-                    className={`grid aspect-square min-w-0 place-items-center rounded-[25%] text-[13px] tabular-nums desk:content-center desk:gap-0.5 desk:text-[15px] ${look} ${
-                      date === today ? "outline-2 outline-offset-2 outline-ember-deep" : ""
-                    }`}
-                  >
-                    <span aria-hidden>{d.getDate()}</span>
-                    {/* desk cells are ~95px, room for the time itself; the sr-only label already says it */}
-                    {seconds > 0 && !isFuture && (
-                      <span
-                        aria-hidden
-                        className="hidden text-[11px] leading-none font-semibold desk:block"
-                      >
-                        {formatDuration(seconds)}
+                  return (
+                    <li
+                      key={date}
+                      style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
+                      className={`grid aspect-square min-w-0 place-items-center rounded-[25%] text-[13px] tabular-nums desk:content-center desk:gap-0.5 desk:text-[15px] ${look} ${
+                        date === today ? "outline-2 outline-offset-2 outline-ember-deep" : ""
+                      }`}
+                    >
+                      <span aria-hidden>{d.getDate()}</span>
+                      {/* desk cells are ~95px, room for the time itself; the sr-only label already says it */}
+                      {seconds > 0 && !isFuture && (
+                        <span
+                          aria-hidden
+                          className="hidden text-[11px] leading-none font-semibold desk:block"
+                        >
+                          {formatDuration(seconds)}
+                        </span>
+                      )}
+                      <span className="sr-only">
+                        {shortDate(d)}: {label}
+                        {date === today && ", today"}
                       </span>
-                    )}
-                    <span className="sr-only">
-                      {shortDate(d)}: {label}
-                      {date === today && ", today"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
             {/* the legend repeats in words what each shade means; screen readers get the exact time per day instead
                 (and ", today" on today's cell, so the ring needs no legend item) */}
             <div
@@ -182,10 +205,14 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
                 </span>
               ))}
             </div>
-            <p className="mt-2 text-[13px] font-bold text-ink">
-              {days.length} {days.length === 1 ? "study day" : "study days"}{" "}
-              this month
-            </p>
+            {days === null ? (
+              <SkeletonLine className="mt-2 w-36 text-[13px]" />
+            ) : (
+              <p className={`mt-2 text-[13px] font-bold text-ink ${FADE_IN}`}>
+                {days.length} {days.length === 1 ? "study day" : "study days"}{" "}
+                this month
+              </p>
+            )}
           </>
         )}
       </div>

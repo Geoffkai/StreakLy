@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { apiFetch } from "../../lib/api";
+import { apiFetch, cachedGet } from "../../lib/api";
 import { formatDuration } from "../../lib/dates";
-import { BTN_QUIET, HEADING, SHEET } from "../ui/classes";
+import { lastCount, saveCount } from "../../lib/listCount";
+import { BTN_QUIET, FADE_IN, HEADING, SHEET } from "../ui/classes";
 import EmptyState from "../ui/EmptyState";
+import { Skeleton, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
 import { subjectDot } from "../ui/subjectColor";
 import { BarLegend, ProgressBar, estimateStatus } from "../topics/TopicProgress";
 import LoadError from "./LoadError";
@@ -20,13 +22,23 @@ type TopicProgress = {
 // one row per subject: its topics' estimates and actual time added up
 type SubjectGroup = { id: string; name: string; estimated: number; actual: number };
 
+type SubjectRow = { is_archived: boolean };
+
+function hasActive(subjects: SubjectRow[]) {
+  return subjects.some((s) => !s.is_archived);
+}
+
 export default function EstimateList({ refreshKey }: { refreshKey: number }) {
-  const [topics, setTopics] = useState<TopicProgress[] | null>(null);
-  const [hasSubjects, setHasSubjects] = useState(false);
+  const cachedTopics = cachedGet<{ topics: TopicProgress[] }>("/progress/topics");
+  const cachedSubjects = cachedGet<{ subjects: SubjectRow[] }>("/subjects");
+  const cached = cachedTopics && cachedSubjects;
+  const [topics, setTopics] = useState<TopicProgress[] | null>(cached ? cachedTopics.topics : null);
+  const [hasSubjects, setHasSubjects] = useState(cached ? hasActive(cachedSubjects.subjects) : false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" to re-run the load
 
   useEffect(() => {
+    let ignore = false;
     async function load() {
       try {
         // subjects too: with none at all, This week's "No subjects yet" is the one empty state
@@ -34,18 +46,26 @@ export default function EstimateList({ refreshKey }: { refreshKey: number }) {
           apiFetch("/progress/topics"),
           apiFetch("/subjects"),
         ]);
+        if (ignore) return;
         setTopics(data.topics);
-        setHasSubjects(
-          subjectData.subjects.some((s: { is_archived: boolean }) => !s.is_archived),
+        setHasSubjects(hasActive(subjectData.subjects));
+        // one row per subject
+        saveCount(
+          "estimates",
+          new Set(data.topics.map((t: TopicProgress) => t.subject_id)).size,
         );
         setError("");
       } catch (error) {
+        if (ignore) return;
         setError(
           error instanceof Error ? error.message : "Could not load your topics",
         );
       }
     }
     load();
+    return () => {
+      ignore = true;
+    };
   }, [refreshKey, attempt]);
 
   // the server sorts by subject name, so a new group starts whenever the subject changes
@@ -67,7 +87,7 @@ export default function EstimateList({ refreshKey }: { refreshKey: number }) {
       <h2 id="estimate-h" className={`${HEADING} text-[18px] desk:text-xl`}>
         Estimated vs actual
       </h2>
-      {groups.length > 0 && (
+      {(groups.length > 0 || (topics === null && !error)) && (
         <div className="mt-1.5">
           <BarLegend />
         </div>
@@ -82,9 +102,19 @@ export default function EstimateList({ refreshKey }: { refreshKey: number }) {
           }}
         />
       ) : topics === null ? (
-        <p className="mt-3 text-sm text-ink-3">Loading…</p>
+        <SkeletonRegion className={`mt-3 space-y-4 ${SHEET} p-4`}>
+          {Array.from({ length: lastCount("estimates", 4) }, (_, i) => (
+            <div key={i}>
+              <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                <SkeletonLine className="w-28" />
+                <SkeletonLine className="w-24" />
+              </div>
+              <Skeleton className="h-2.5 rounded-[3px]" />
+            </div>
+          ))}
+        </SkeletonRegion>
       ) : topics.length === 0 ? (
-        <div className="mt-3">
+        <div className={`mt-3 ${FADE_IN}`}>
           <EmptyState
             title="No topics yet"
             action={
@@ -97,7 +127,7 @@ export default function EstimateList({ refreshKey }: { refreshKey: number }) {
           </EmptyState>
         </div>
       ) : (
-        <ul className={`mt-3 space-y-4 ${SHEET} p-4`}>
+        <ul className={`mt-3 space-y-4 ${SHEET} p-4 ${FADE_IN}`}>
           {groups.map((group) => (
             <EstimateRow key={group.id} group={group} />
           ))}

@@ -6,9 +6,10 @@ import {
 } from "@phosphor-icons/react";
 import { apiFetch } from "../../lib/api";
 import { formatDuration, toLocalDate } from "../../lib/dates";
-import { ALERT, BTN_QUIET, HEADING, ICON_BTN, SHEET } from "../ui/classes";
+import { ALERT, BTN_QUIET, FADE_IN, HEADING, ICON_BTN, SHEET, STALE } from "../ui/classes";
+import { Skeleton, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
 import LoadError from "./LoadError";
-import WeekStats from "./WeekStats";
+import WeekStats, { WeekStatsSkeleton } from "./WeekStats";
 import { downloadSessionsCsv } from "./exportCsv";
 import { useWeekReport, type WeekDay } from "./useWeekReport";
 import { addDays, shortDate, startOfWeek } from "./weekDates";
@@ -28,7 +29,8 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
 
   const from = toLocalDate(weekStart);
   const to = toLocalDate(addDays(weekStart, 6));
-  const { report, week, error, retry } = useWeekReport(from, refreshKey);
+  // while a new week loads, the last one stays up dimmed (refreshing)
+  const { report, week, refreshing, error, retry } = useWeekReport(from, refreshKey);
 
   const isThisWeek = from === toLocalDate(startOfWeek(new Date()));
   const range = `${shortDate(weekStart)} – ${shortDate(addDays(weekStart, 6))}`;
@@ -41,7 +43,7 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
   }
 
   async function exportWeek() {
-    if (exporting || report?.session_count === 0) return;
+    if (exporting || refreshing || report?.session_count === 0) return;
     setExporting(true);
     setExportError("");
     try {
@@ -98,9 +100,16 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
       {error ? (
         <LoadError message={error} onRetry={retry} />
       ) : report === null ? (
-        <p className="mt-3 text-sm text-ink-3">Loading…</p>
+        <SkeletonRegion>
+          <WeekStatsSkeleton />
+          <DailyHoursSkeleton />
+          <div className="mt-4">
+            <Skeleton className="h-11 w-full rounded-2xl sm:w-44" />
+            <SkeletonLine className="mt-1.5 w-64 max-w-full text-[13px]" />
+          </div>
+        </SkeletonRegion>
       ) : (
-        <>
+        <div aria-busy={refreshing || undefined} className={`${FADE_IN} ${refreshing ? STALE : ""}`}>
           <WeekStats report={report} week={week} />
           <DailyHours week={week} />
 
@@ -108,7 +117,7 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
             <button
               type="button"
               onClick={exportWeek}
-              aria-disabled={exporting || report.session_count === 0}
+              aria-disabled={exporting || refreshing || report.session_count === 0}
               className={`${BTN_QUIET} w-full text-[15px] aria-disabled:cursor-not-allowed aria-disabled:opacity-60 sm:w-auto`}
             >
               <DownloadSimpleIcon aria-hidden className="size-5" />
@@ -125,9 +134,31 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
               </p>
             )}
           </div>
-        </>
+        </div>
       )}
     </section>
+  );
+}
+
+// Daily hours at about eight squares (4 hours) a day, the usual height of a studied week
+function DailyHoursSkeleton() {
+  return (
+    <div className={`mt-3 p-4 ${SHEET}`}>
+      <h3 className={`${HEADING} text-base`}>Daily hours</h3>
+      <p className="mt-1 mb-3.5 text-[13px] font-[550] text-ink-3">
+        Each square is 30 minutes
+      </p>
+      <div className="flex items-end gap-0.5 sm:gap-1">
+        {Array.from({ length: 7 }, (_, i) => (
+          <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-1.25">
+            <SkeletonLine className="w-5 text-xs" />
+            {/* 8 squares and their 7 gaps: 8 x 16 + 7 x 3 (desk 8 x 22 + 7 x 3) */}
+            <Skeleton className="h-[149px] w-full max-w-5.5 rounded-sm desk:h-[197px]" />
+            <SkeletonLine className="w-6 text-[11px] sm:text-xs" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
