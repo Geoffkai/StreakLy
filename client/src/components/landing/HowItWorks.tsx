@@ -1,7 +1,5 @@
+/** Landing "How it works" steps. Anchor target for the header link #how. */
 export default function HowItWorks() {
-  {
-    /* How it works section */
-  }
   return (
     <section id="how" aria-labelledby="how-h" className="scroll-mt-20">
       <div className="mx-auto max-w-7xl px-4 py-20 sm:px-8 lg:px-18 lg:py-28">

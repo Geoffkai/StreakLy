@@ -1,12 +1,19 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
-import { Link } from "react-router";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import AuthShell from "../components/auth/AuthShell";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 
+/**
+ * Log-in page at /login.
+ *
+ * On success this page does nothing else: the new session reaches
+ * RedirectIfAuthed, which sends the user to /today (or the page they
+ * were trying to reach).
+ */
 export default function Login() {
   const location = useLocation();
+  // Set by ResetPassword after a successful password change.
   const resetMessage = location.state?.resetMessage ?? "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -14,7 +21,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [isPasswordShown, setIsPasswordShown] = useState(false);
 
-  //This is what happens when the user clicks Login button
+  // Logs in with email and password. Only errors are handled here because RedirectIfAuthed handles success.
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); //To prevent the refresh
 
@@ -26,6 +33,7 @@ export default function Login() {
         email,
         password,
       });
+      // No navigate() on success: RedirectIfAuthed redirects once the session updates.
       if (error) {
         setMessage(error.message);
       }

@@ -9,6 +9,7 @@ type DaySquare = {
   delay: string;
 };
 
+/** Background squares that twinkle. Positions line up with the 36px grid. */
 const daySquares: DaySquare[] = [
   { top: "40px", left: "40px", delay: "2.4s" },
   { top: "112px", left: "148px", delay: "5s" },
@@ -17,10 +18,15 @@ const daySquares: DaySquare[] = [
   { top: "76px", left: "328px", delay: "8.2s" },
 ];
 
+/**
+ * Landing hero: headline, email signup, and the demo streak week.
+ */
 export default function Hero() {
+  // Days done so far; today doesn't count until it's finished.
   const streak = week.filter((d) => !d.isToday).length;
   const navigate = useNavigate();
 
+  // Send the email to SignUp so the user doesn't type it twice.
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -31,9 +37,6 @@ export default function Hero() {
     });
   }
 
-  {
-    /* Hero section */
-  }
   return (
     <section
       aria-labelledby="hero-h"

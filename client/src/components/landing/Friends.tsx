@@ -1,6 +1,7 @@
 import { HandsClappingIcon, HeartIcon, LightningIcon } from "@phosphor-icons/react";
 import FeedPost, { type Post } from "./FeedPost";
 
+/** Demo posts for the landing feed. Not real users. */
 const posts: Post[] = [
   {
     avatarTint: "bg-ember-wash text-ember-ink",
@@ -36,10 +37,8 @@ const posts: Post[] = [
   },
 ];
 
+/** Landing section: friends-only feed with sample posts. */
 export default function Friends() {
-  {
-    /* Friends Section */
-  }
   return (
     <section
       id="friends"

@@ -1,7 +1,5 @@
+/** Landing section: estimated vs. actual study time, with a sample bar. */
 export default function EstimateBand() {
-  {
-    /* Estimation band section */
-  }
   return (
     <section
       aria-labelledby="est-h"
