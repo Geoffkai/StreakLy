@@ -4,7 +4,7 @@
 |---|---|
 | **Project** | StreakLy, CMSC 128 |
 | **Author** | Geoffrey Adam A. Tomagan |
-| **Version / date** | Draft, 2026-12-02 |
+| **Version / date** | Draft, 2026-12-04 |
 | **Scope** | All 28 user stories (SID_1 to SID_28), 17 use cases, 20 features |
 | **Related docs** | `SAMPLE-LOGINS.md` (accounts), `TEST-DATASETS.md` (seed data), `docs/requirements.md` (stories, UC, FT, NFR) |
 
@@ -68,7 +68,7 @@ npm run seed      # puts the demo data back (see below)
 
 | Status | Test cases | Notes |
 |---|---|---|
-| **Pass** | 258 automated (TC_001 to TC_258) | Full `npm test` run on 2026-12-02: 13 files, 258 tests passed, with `SUPABASE_SERVICE_ROLE_KEY` set and the seed data in place |
+| **Pass** | 258 automated (TC_001 to TC_258) | Full `npm test` run on 2026-12-04: 13 files, 258 tests passed, with `SUPABASE_SERVICE_ROLE_KEY` set and the seed data in place |
 | **Pass** | 2 manual (TC_272, TC_274) | Run in the browser on 2026-12-02 by the QA agent with Playwright: account deletion on a throwaway account, and the phone layout check |
 | **Not run yet** | 14 manual (TC_259 to TC_271, TC_273) | To be run on a phone-sized and a laptop-sized browser |
 

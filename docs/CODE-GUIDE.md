@@ -857,6 +857,8 @@ export default function Footer() {
 
 #### `server/src/index.ts`
 
+> **Update (2026-12-06):** the app, middleware and `/health` routes now live in `server/src/app.ts`, and `index.ts` only starts it (tests import `app` directly). `/me` moved to `server/src/profile/` (GET, PATCH, DELETE). The comments below are in those files now.
+
 **Purpose:** Creates the Express app, sets middleware, defines routes, and starts listening.
 
 | Route | Auth | What it does |
@@ -1219,17 +1221,25 @@ Issues found while writing this guide. These are the "legacy code" smells: misle
 
 ### 5.1 Inaccurate comment in `requireAuth.ts`
 
+**Fixed (2026-12-06).** The comment now reads `Expected format: "Bearer <token>"`.
+
 [server/src/middleware/requireAuth.ts:9](../server/src/middleware/requireAuth.ts#L9) says the header is split "once into two parts". `split(" ")` splits at every space and the code keeps the first two parts. A wrong comment is worse than none. Replace it with `// Expected format: "Bearer <token>".`
 
 ### 5.2 Incomplete comment in `RedirectIfAuthed.tsx`
+
+**Fixed (2026-12-06).** The comment lists `/` and says users go to `state.from` first.
 
 [client/src/auth/RedirectIfAuthed.tsx:4](../client/src/auth/RedirectIfAuthed.tsx#L4) lists `/login, /signup`, but `/` (Landing) is also wrapped. It also says users go to `/today`, but they go to `state.from` first if it's set.
 
 ### 5.3 Leftover tutorial comments in `lib/supabase.ts`
 
+**Fixed (2026-12-06).** The STEP notes are gone.
+
 [client/src/lib/supabase.ts](../client/src/lib/supabase.ts) still has "STEP 1… Fill the blank with the function's name". These were learning notes. The blanks are filled, so the notes now confuse readers.
 
 ### 5.4 Comments that do nothing
+
+**Fixed (2026-12-06).** The four blocks are removed and each section has a `/** */` doc comment.
 
 [EstimateBand.tsx:2-4](../client/src/components/landing/EstimateBand.tsx#L2-L4), [Hero.tsx:34-36](../client/src/components/landing/Hero.tsx#L34-L36), [Friends.tsx:40-42](../client/src/components/landing/Friends.tsx#L40-L42), and [HowItWorks.tsx:2-4](../client/src/components/landing/HowItWorks.tsx#L2-L4) contain:
 
@@ -1243,6 +1253,8 @@ Outside JSX this is an empty code block holding a comment, which Prettier format
 
 ### 5.5 Unclear comment in `SignUp.tsx`
 
+**Fixed (2026-12-06).** Replaced with the comment from 4.4.
+
 [SignUp.tsx:39](../client/src/pages/SignUp.tsx#L39): "This is set because in the production this should be the message" doesn't say why. Suggested replacement is in [4.4](#clientsrcpagessignuptsx).
 
 ### 5.6 Repeated code
@@ -1253,6 +1265,8 @@ Outside JSX this is an empty code block holding a comment, which Prettier format
 - `addSubject` and `renameSubject` repeat the name validation, and `renameSubject` and `setSubjectArchived` repeat the database error handling.
 
 ### 5.7 Possibly unused files (Vite template leftovers)
+
+**Fixed (2026-12-06).** Deleted after a repo-wide search found no references, together with `client/public/favicon.svg` (the favicon is `/logo.svg`) and the unused `@supabase/server` server dependency.
 
 No file imports these:
 
@@ -1269,7 +1283,7 @@ Done (2026-12-02): `client/.env.example` and `server/.env.example` list every va
 
 ### 5.9 Small cleanups
 
-- [Login.tsx:3-4](../client/src/pages/Login.tsx#L3-L4) imports from `react-router` twice. Merge into one line.
+- ~~[Login.tsx:3-4](../client/src/pages/Login.tsx#L3-L4) imports from `react-router` twice.~~ Fixed (2026-12-06): one import.
 - The root `package.json` lists `@supabase/supabase-js`, but the root has no code that uses it. Probably installed in the wrong folder.
 - `"main": "index.js"` in the root and `server/package.json` points to a file that doesn't exist. The real entry is `dist/index.js`.
 - Error messages name the env file differently: `config/db.ts` says ".env", `lib/supabase.ts` says "server/.env".
@@ -1333,9 +1347,9 @@ This is the list the activity asks for. Before submitting:
 
 | Function | File | Comment |
 | --- | --- | --- |
-| `GET /me` handler | `server/src/index.ts` | GET /me — the logged-in user's profile. `@returns` 200 `{ profile: { name } }`, 404 if no profile, 500 on DB error. |
-| `GET /health` handler | `server/src/index.ts` | GET /health — confirms the server is running. |
-| `GET /health/db` handler | `server/src/index.ts` | GET /health/db — server can reach the database. |
+| `getProfile` (GET /me) | `server/src/profile/profile.controller.ts` | GET /me — the logged-in user's profile and study totals. `@returns` 200 `{ profile }`, 404 if no profile, 500 on DB error. |
+| `GET /health` handler | `server/src/app.ts` | GET /health — confirms the server is running. |
+| `GET /health/db` handler | `server/src/app.ts` | GET /health/db — server can reach the database. |
 | `requireAuth` | `server/src/middleware/requireAuth.ts` | Express middleware: only lets requests with a valid Supabase token through. Expects `Authorization: Bearer <access_token>`. On success, sets `res.locals.userId` for the route handler. `@returns` 401 if the header is missing or the token is invalid or expired. |
 | `listSubjects` | `server/src/subjects/subjects.controller.ts` | GET /subjects — all of the logged-in user's subjects, newest first. `@returns` 200 `{ subjects }`, or 500 on a database error. |
 | `addSubject` | `server/src/subjects/subjects.controller.ts` | POST /subjects — creates a subject for the logged-in user. `@returns` 201 `{ subject }`, 422 if the name is missing or blank, 409 if the user already has that name, or 500 on a database error. |

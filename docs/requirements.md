@@ -53,7 +53,7 @@
 
 | Layer | Technology | Why |
 |---|---|---|
-| **Front-end** | React 18 + Vite + TypeScript + Tailwind CSS | Fast, responsive UI; familiar stack; TypeScript catches errors early |
+| **Front-end** | React 19 + Vite 8 + TypeScript + Tailwind CSS 4 | Fast, responsive UI; familiar stack; TypeScript catches errors early |
 | **Back-end** | Node.js + Express + TypeScript | Same language (TypeScript) on front-end and back-end |
 | **Database** | PostgreSQL (via Supabase) | Relational data for subjects, topics, sessions, friends |
 | **Auth / BaaS** | Supabase | Handles authentication and database management |
@@ -274,9 +274,9 @@ All design diagrams are marked **Completed** in PR5.
 
 | ID | Quality | Requirement | How the app does it | User Benefit |
 |---|---|---|---|---|
-| NFR_1 | Security | A student sees only their own data and sessions friends chose to share | Supabase Auth handles login; database access rules limit what each user can read | Study data stays private |
+| NFR_1 | Security | A student sees only their own data and sessions friends chose to share | Supabase Auth handles login; every API query is limited to the logged-in user, and row-level security blocks direct database access | Study data stays private |
 | NFR_2 | Usability | Logging a session takes **3 taps or fewer** on phone or laptop | Each topic has a Start, Stop, and Save button | Logging is quick |
-| NFR_3 | Data Integrity | No future sessions; end time after start time; estimated hours above zero | Form validates input; database rejects invalid rows | Hours and streaks stay accurate |
+| NFR_3 | Data Integrity | No future sessions; end time after start time; estimated hours above zero | Form and API validate input; the database also rejects an end before the start and estimates of zero | Hours and streaks stay accurate |
 | NFR_4 | Availability | App is online all semester for testing | Hosted on Vercel, Render, and Supabase | User can test anytime |
 | NFR_5 | Maintainability | Code uses TypeScript, split into 8 modules | Shared types catch errors early; folders match the package diagram | Bugs get fixed faster |
 
@@ -284,7 +284,7 @@ All design diagrams are marked **Completed** in PR5.
 
 ## Project Status
 
-As of **2026-12-02**:
+As of **2026-12-04**:
 
 | Phase | Status |
 |---|---|
@@ -294,8 +294,8 @@ As of **2026-12-02**:
 | Design models (UCD, SD, CD) | ✅ Completed |
 | Package diagram + schema | ✅ Completed |
 | Implementation (all features) | ✅ Done (all 28 stories) |
-| Test specification | 🔄 Drafted (`docs/submission/TEST-SPECIFICATION.md`: 274 cases; 258 automated pass, 2 manual pass, 14 manual not run yet) |
-| Demo videos | ⬜ Not started |
+| Test specification | 🔄 Drafted (`docs/submission/TEST-SPECIFICATION.md`: 274 cases; 258 automated pass (re-run 2026-12-04), 2 manual pass, 14 manual not run yet) |
+| Demo videos | 🔄 Script drafted (`docs/submission/DEMO-SCRIPT.md`), not recorded yet |
 
 ---
 
@@ -312,7 +312,7 @@ Things to fix in the spreadsheet so this README and the RTM stay in sync:
 - **SID_9 has no use case ID** → likely UC_8 Log a Study Session
 - **SID_26 is linked to UCD_5 (Socials)** → probably should be UCD_4 (Insights and Progress)
 - **ID clash:** schema uses `SD_1`, which is also the Register Account sequence diagram → consider renaming to `SCH_1`
-- **Test specification (B.4) is empty** → needs test case IDs, type, and pass/fail status
+- **Test specification (B.4):** 14 manual UI cases not run yet → run them with the sample accounts and record pass/fail
 - **Demo links (F) are empty**
 
 ---
