@@ -49,6 +49,9 @@ describe("parseHours", () => {
 
   test("accepts the most hours the column can hold", () => {
     expect(parseHours(999.99)).toBe(999.99);
+    // rounded the way numeric(5,2) stores it
+    expect(parseHours(0.001)).toBeNull();
+    expect(parseHours(999.996)).toBeNull();
   });
 });
 

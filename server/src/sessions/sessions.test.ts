@@ -131,6 +131,26 @@ describe("POST /sessions", () => {
     expect(res.status).toBe(422);
   });
 
+  test("rejects a session longer than a day", async () => {
+    const res = await postSession({
+      topic_id: topicId,
+      ...early,
+      started_at: "1900-01-01T09:00:00.000Z",
+    });
+
+    expect(res.status).toBe(422);
+  });
+
+  test("rejects a local_date far from the start time", async () => {
+    const res = await postSession({
+      topic_id: topicId,
+      ...early,
+      local_date: "2099-01-01",
+    });
+
+    expect(res.status).toBe(422);
+  });
+
   test("rejects a malformed local_date", async () => {
     const res = await postSession({
       topic_id: topicId,

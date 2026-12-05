@@ -1,3 +1,9 @@
+/**
+ * StreakLy API app. index.ts starts it; tests import it directly.
+ *
+ * Every route that reads user data must use requireAuth, which sets
+ * res.locals.userId from the verified token.
+ */
 import "dotenv/config";
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
@@ -13,7 +19,9 @@ import feedRouter from "./feed/feed.routes";
 import profileRouter from "./profile/profile.routes";
 
 export const app = express(); //create the app
+app.disable("x-powered-by"); // don't tell scanners which framework this is
 
+// Only the frontend may call this API from a browser.
 app.use(
   cors({
     origin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
@@ -39,9 +47,11 @@ app.use("/plans", plansRouter);
 app.use("/friends", friendsRouter);
 app.use("/feed", feedRouter);
 
+/** GET /health — confirms the server is running. */
 app.get("/health", (_req, res) => {
   res.json({ ok: true });
 });
+/** GET /health/db — server can reach the database. */
 app.get("/health/db", async (_req, res) => {
   try {
     await pool.query("select 1");
@@ -57,6 +67,10 @@ app.use(
   (err: { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
     if (err.type === "entity.parse.failed") {
       return res.status(422).json({ message: "Body must be valid JSON" });
+    }
+    // express.json() rejects bodies over 100kb
+    if (err.type === "entity.too.large") {
+      return res.status(413).json({ message: "Request body is too large" });
     }
     console.error(err);
     return res

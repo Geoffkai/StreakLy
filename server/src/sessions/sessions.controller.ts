@@ -48,9 +48,21 @@ export async function addSession(req: Request, res: Response) {
       (endedAt.getTime() - startedAt.getTime()) / 1000,
     );
 
-    if (durationSeconds < 1 || endedAt.getTime() > new Date().getTime()) {
+    // local_date is the start's day in the user's time zone, so at most one day from its UTC date.
+    // The one-day cap also stops a 1900 start from overflowing the integer column
+    const dayGap = Math.abs(
+      Date.parse(localDate) - Date.parse(startedAt.toISOString().slice(0, 10)),
+    );
+
+    if (
+      durationSeconds < 1 ||
+      durationSeconds > 86_400 ||
+      dayGap > 86_400_000 ||
+      endedAt.getTime() > new Date().getTime()
+    ) {
       return res.status(422).json({
-        message: "Session must end after it starts and not in the future",
+        message:
+          "Session must end after it starts, last at most a day, match its date and not be in the future",
       });
     }
 

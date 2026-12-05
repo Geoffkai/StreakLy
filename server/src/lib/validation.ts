@@ -1,3 +1,4 @@
+/** Trims a name. Non-strings and blank names both become null, so one check rejects both. */
 export function parseName(value: unknown): string | null {
   const parsedNamed = typeof value === "string" ? value.trim() : null;
   const returnedNamed = parsedNamed === "" ? null : parsedNamed;
@@ -12,11 +13,13 @@ export function parseHours(value: unknown): number | null {
   }
 
   //TypeScript knows 'value' is a number from here on
-  if (value <= 0 || value > 999.99) {
+  // round like numeric(5,2) will, so 0.001 or 999.996 get a 422 here instead of a 500 from Postgres
+  const hours = Math.round(value * 100) / 100;
+  if (hours <= 0 || hours > 999.99) {
     return null;
   }
 
-  return value;
+  return hours;
 }
 
 // accepts ISO string like "2026-11-26T01:00:00.000Z" (what toISOString() sends)
