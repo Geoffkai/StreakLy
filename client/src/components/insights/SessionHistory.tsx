@@ -46,6 +46,10 @@ function sessionsPath(subjectId: string, from: string, to: string) {
   return `/sessions?${params}`;
 }
 
+/**
+ * History tab: past sessions with filters, share and delete, proof photos and CSV export.
+ * `onDelete` lets the other tabs reload their totals.
+ */
 export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
   const cached = cachedGet<{ sessions: Session[] }>(sessionsPath("", "", ""));
   const [subjects, setSubjects] = useState<Subject[]>(
@@ -442,7 +446,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
                             setProofUrl(s.id, url);
                             writes.current++;
                             // a new photo makes the open "Remove photo?" confirm stale
-                            if (removingPhotoId === s.id) setRemovingPhotoId(null);
+                            setRemovingPhotoId((cur) => (cur === s.id ? null : cur));
                           }}
                           onError={(message) => setPhotoError(message ? { id: s.id, message } : null)}
                           // while uploading the button says "Uploading photo…", so it widens to fit the words

@@ -10,6 +10,7 @@ const TABS = ["Analytics", "History", "Reports"] as const;
 type Tab = (typeof TABS)[number];
 const REPORTS = ["Weekly summary", "Estimation trend"] as const;
 
+/** Insights page at /insights: Analytics, History and Reports tabs. */
 export default function Insights() {
   const [tab, setTab] = useState<Tab>("Analytics");
   const [report, setReport] = useState<(typeof REPORTS)[number]>("Weekly summary");
@@ -85,7 +86,7 @@ export default function Insights() {
         hidden={tab !== "History"}
         className="mt-6 desk:max-w-[56rem]"
       >
-        <SessionHistory onDelete={() => setRefreshKey(refreshKey + 1)} />
+        <SessionHistory onDelete={() => setRefreshKey((k) => k + 1)} />
       </div>
       <div
         role="tabpanel"
