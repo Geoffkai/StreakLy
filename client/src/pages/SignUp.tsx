@@ -4,8 +4,15 @@ import { supabase } from "../lib/supabase";
 import { EyeSlashIcon, EyeIcon } from "@phosphor-icons/react";
 import AuthShell from "../components/auth/AuthShell";
 
+/**
+ * Sign-up page at /signup.
+ *
+ * Creates a Supabase user. The database trigger in db/002_profile_trigger.sql
+ * then creates the matching row in `profiles`.
+ */
 export default function SignUp() {
   const location = useLocation();
+  // Prefilled when the user typed their email in the landing page Hero form.
   const preEmail = location.state?.email ?? "";
   const [email, setEmail] = useState(preEmail);
   const [password, setPassword] = useState("");
@@ -14,6 +21,7 @@ export default function SignUp() {
   const [loading, setLoading] = useState(false);
   const [isPasswordShown, setIsPasswordShown] = useState(false);
 
+  // Rejects a blank name, then creates the account and asks the user to confirm their email.
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -30,13 +38,14 @@ export default function SignUp() {
       const { error } = await supabase.auth.signUp({
         email,
         password,
+        // `name` goes into user metadata; the profile trigger reads it from there.
         options: { data: { name: cleanName } },
       });
 
       if (error) {
         setMessage(error.message);
       } else {
-        setMessage("Check your email to confirm"); //This is set because in the production this should be the message
+        setMessage("Check your email to confirm"); // Email confirmation is on, so there is no session until they click the link.
       }
     } catch {
       setMessage("Something went wrong");

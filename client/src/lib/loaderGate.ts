@@ -36,6 +36,7 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+/** Counts this component's wait toward the shared app loader while `loading` is true. */
 export function useAppLoading(loading: boolean) {
   useEffect(() => {
     if (!loading) return;
@@ -48,6 +49,7 @@ export function useAppLoading(loading: boolean) {
   }, [loading]);
 }
 
+/** True while any app-level wait is open. Only AppLoader should need this. */
 export function useAppLoadingActive() {
   return useSyncExternalStore(subscribe, () => waiting > 0);
 }

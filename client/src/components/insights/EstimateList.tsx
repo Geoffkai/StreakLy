@@ -28,6 +28,7 @@ function hasActive(subjects: SubjectRow[]) {
   return subjects.some((s) => !s.is_archived);
 }
 
+/** Each subject's topic estimates against the time spent. Hidden when there are no subjects at all. */
 export default function EstimateList({ refreshKey }: { refreshKey: number }) {
   const cachedTopics = cachedGet<{ topics: TopicProgress[] }>("/progress/topics");
   const cachedSubjects = cachedGet<{ subjects: SubjectRow[] }>("/subjects");

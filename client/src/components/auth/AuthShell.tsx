@@ -4,6 +4,13 @@ import { LockSimpleIcon } from "@phosphor-icons/react";
 
 type AuthShellProps = { title: string; children: ReactNode };
 
+/**
+ * Shared layout for the auth pages: logo, tagline, title, and privacy note.
+ * On desk the brand moves into its own left panel.
+ *
+ * @example
+ * <AuthShell title="Log in"><form>...</form></AuthShell>
+ */
 export default function AuthShell({ title, children }: AuthShellProps) {
   return (
     <main className="flex min-h-dvh flex-col items-center bg-paper px-4 pt-10 pb-6 text-ink desk:grid desk:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] desk:p-0">

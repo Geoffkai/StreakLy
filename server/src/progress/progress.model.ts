@@ -97,6 +97,7 @@ export async function findCalendarDays(
 export async function findTopicProgress(
   userId: string,
 ): Promise<TopicProgress[]> {
+  // the session filter sits in the LEFT JOIN, not WHERE, so unstudied topics still come back with 0
   const result = await pool.query<TopicProgress>(
     `SELECT t.id AS topic_id, t.name AS topic_name, s.id AS subject_id, s.name AS subject_name,
       t.estimated_hours::float AS estimated_hours,

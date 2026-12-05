@@ -30,6 +30,12 @@ export function setCacheUser(userId: string | undefined) {
   repliesUser = userId;
 }
 
+/**
+ * Calls the StreakLy API with the user's token.
+ *
+ * @returns The JSON body, or null for a 204 reply.
+ * @throws An Error whose message is safe to show the user.
+ */
 //RequestInit = the options object fetch() takes (method, body, header...)
 export async function apiFetch(path: string, options: RequestInit = {}) {
   //Ask Supabase for the session on each call: it refreshes expired tokens
@@ -57,6 +63,7 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
     if (isRead) replies.delete(path); // a failed refresh must not leave old data to draw next visit
     throw new Error(offline);
   } finally {
+    // again after the write: a GET sent while it was in flight may have read the old rows
     if (!isRead) clearApiCache();
   }
 

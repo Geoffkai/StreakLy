@@ -38,6 +38,7 @@ export async function createSession(
   s: NewSession,
   userId: string,
 ): Promise<Session | undefined> {
+  // INSERT ... SELECT inserts nothing unless this user owns the topic -> undefined -> 404
   const result = await pool.query<Session>(
     `INSERT INTO study_sessions AS ss
         (user_id, topic_id, started_at, ended_at, duration_seconds, local_date, is_shared)

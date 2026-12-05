@@ -5,6 +5,12 @@ import { useAuth } from "../auth/useAuth";
 import AuthShell from "../components/auth/AuthShell";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 
+/**
+ * Reset-password page, opened from the link in the reset email.
+ *
+ * The link signs the user in with a temporary session. With no session the
+ * link is invalid or used, so we show "Link expired" instead of the form.
+ */
 export default function ResetPassword() {
   const { session } = useAuth();
   const navigate = useNavigate();
@@ -13,6 +19,7 @@ export default function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const [isPasswordShown, setIsPasswordShown] = useState(false);
 
+  // Saves the new password, then signs out so the user logs in again with it.
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
@@ -24,6 +31,7 @@ export default function ResetPassword() {
       if (error) {
         setMessage(error.message);
       } else {
+        // Sign out so the user logs in again with the new password.
         const { error } = await supabase.auth.signOut();
 
         if (error) {
@@ -43,6 +51,7 @@ export default function ResetPassword() {
     }
   }
 
+  // undefined = still checking the link; render nothing to avoid a flash.
   if (session === undefined) return null;
 
   if (session === null) {

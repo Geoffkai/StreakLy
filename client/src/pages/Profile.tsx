@@ -31,6 +31,7 @@ function streakPath() {
 // The left column takes 5 of 12 until 80rem so the streak cards keep room for their numbers
 const LEFT_COLUMN = "contents desk:block desk:col-span-5 desk:row-span-2 desk:min-[80rem]:col-span-4";
 
+/** Profile page at /profile: name, streaks, all-time totals, study calendar and account settings. */
 export default function Profile() {
   // both cached (a revisit): show them at once and refresh silently
   const cachedMe = cachedGet<{ profile: ProfileData }>("/me");

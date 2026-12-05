@@ -16,6 +16,7 @@ function needsReauth(error: { code?: string; message: string }) {
 
 type Props = {
   email: string;
+  /** Called after the change; `othersLoggedOut` is false if other devices could not be signed out. */
   onChanged: (othersLoggedOut: boolean) => void;
   onCancel: () => void;
 };

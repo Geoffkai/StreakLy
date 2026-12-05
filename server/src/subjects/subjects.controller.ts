@@ -8,6 +8,11 @@ import {
 import { parseName } from "../lib/validation";
 import { isDuplicate, isInvalidId } from "../lib/dbErrors";
 
+/**
+ * GET /subjects — all of the logged-in user's subjects, newest first.
+ *
+ * @returns 200 `{ subjects }`, or 500 on a database error.
+ */
 export async function listSubjects(_req: Request, res: Response) {
   try {
     const userId = res.locals.userId;
@@ -20,6 +25,12 @@ export async function listSubjects(_req: Request, res: Response) {
   }
 }
 
+/**
+ * POST /subjects — creates a subject for the logged-in user.
+ *
+ * @returns 201 `{ subject }`, 422 if the name is missing or blank, 409 if the
+ *          user already has that name, or 500 on a database error.
+ */
 export async function addSubject(req: Request, res: Response) {
   try {
     const userId = res.locals.userId;
@@ -41,6 +52,12 @@ export async function addSubject(req: Request, res: Response) {
   }
 }
 
+/**
+ * PATCH /subjects/:id — renames one of the user's subjects.
+ *
+ * @returns 200 `{ subject }`, 422 if the name is missing or blank, 404 if the id
+ *          is malformed or not theirs, 409 if the name is taken, or 500.
+ */
 export async function renameSubject(
   req: Request<{ id: string }>,
   res: Response,
@@ -73,6 +90,12 @@ export async function renameSubject(
   }
 }
 
+/**
+ * PATCH /subjects/:id/archived — archives or restores one of the user's subjects.
+ *
+ * @returns 200 `{ subject }`, 422 unless `is_archived` is a boolean, 404 if the
+ *          id is malformed or not theirs, or 500.
+ */
 export async function setSubjectArchived(
   req: Request<{ id: string }>,
   res: Response,
@@ -80,6 +103,7 @@ export async function setSubjectArchived(
   try {
     const userId = res.locals.userId;
     const subjectId = req.params.id;
+    // null marks invalid input, so `false` (restore) still passes the check below.
     const isArchived =
       typeof req.body?.is_archived === "boolean" ? req.body?.is_archived : null;
 

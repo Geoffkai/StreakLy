@@ -9,6 +9,7 @@ import {
 
 const router = Router();
 
+// Runs before every route below and sets res.locals.userId for the controllers.
 router.use(requireAuth);
 router.get("/", listSubjects);
 router.post("/", addSubject);

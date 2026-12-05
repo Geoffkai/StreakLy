@@ -17,6 +17,7 @@ function firstOfThisMonth() {
   return new Date(now.getFullYear(), now.getMonth(), 1);
 }
 
+/** Month grid of study days, shaded by hours studied. Stops at the current month. */
 export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
   const [month, setMonth] = useState(firstOfThisMonth);
   const [error, setError] = useState("");

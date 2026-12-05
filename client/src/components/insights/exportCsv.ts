@@ -38,6 +38,7 @@ export function downloadSessionsCsv(
   ]);
   const csv = [header, ...rows]
     .map((row) => row.map(csvField).join(","))
+    // CSV's standard line break (RFC 4180)
     .join("\r\n");
 
   // the file is made in the browser: a Blob gets a temporary URL that a hidden link downloads

@@ -7,6 +7,7 @@ type NightSquare = {
   delay: string;
 };
 
+/** Twinkling squares in the footer grid, positioned from the right edge. */
 const squares: NightSquare[] = [
   { top: "4px", right: "40px", delay: "0s" },
   { top: "40px", right: "112px", delay: "2.6s" },
@@ -17,6 +18,11 @@ const squares: NightSquare[] = [
   { top: "148px", right: "148px", delay: "4.4s" },
 ];
 
+/**
+ * Landing footer in the night theme.
+ *
+ * @remarks The `night` class swaps the streak square colors (see index.css).
+ */
 export default function Footer() {
   return (
     <footer className="relative night overflow-clip bg-night text-moon">

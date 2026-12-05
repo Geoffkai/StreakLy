@@ -30,6 +30,7 @@ function suggestedEnd(startedAt: string) {
   return toTimeInput(new Date(Date.parse(startedAt) + 60 * 60 * 1000));
 }
 
+/** Stopwatch for one study session. The start time lives in localStorage, so a refresh keeps it running. */
 export default function SessionTimer({ topicId, estimateSeconds, shared, onSave, onRunningChange, onDone, children }: Props) {
   // a timer started before a refresh picks up where it was
   const [startedAt, setStartedAt] = useState<string | null>(

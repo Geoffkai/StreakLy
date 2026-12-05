@@ -19,6 +19,7 @@ function getServerSnapshot() {
   return false;
 }
 
+/** True on a laptop or desktop. For JS that must match the CSS `desk:` variant. */
 export function useDesk() {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

@@ -1,18 +1,23 @@
 import ReactionButton, { type ReactionButtonProps } from "./ReactionButton";
 
+/** Data for one feed post. */
 export type Post = {
+  /** Tailwind classes for the avatar's background and text color. */
   avatarTint: string;
   initials: string;
   name: string;
+  /** Hours since the post, shown as "2h ago". */
   recentActiveInHours: number;
   streakDays: number;
   topic: string;
   subject: string;
   duration: string;
+  /** Shows the sample proof photo (an SVG drawing) when true. */
   hasPhoto: boolean;
   reactions: ReactionButtonProps[];
 };
 
+/** One post in the landing page friends feed. */
 export default function FeedPost({ post }: { post: Post }) {
   return (
     <li className="p-4 scroll-reveal">

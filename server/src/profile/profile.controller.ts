@@ -10,6 +10,11 @@ import { listUserProofs, removeProofs, supabaseAdmin } from "../lib/storage";
 // control chars, zero-width and bidi overrides let a name look like someone else's; zwj (u+200d) stays for emoji
 const HIDDEN_CHARS = /[\p{Cc}\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/u;
 
+/**
+ * GET /me — the logged-in user's profile and study totals.
+ *
+ * @returns 200 `{ profile }`, 404 if no profile, 500 on DB error.
+ */
 export async function getProfile(_req: Request, res: Response) {
   try {
     const profile = await findProfile(res.locals.userId);
@@ -31,6 +36,7 @@ export async function renameProfile(req: Request, res: Response) {
   try {
     const name = parseName(req.body?.name);
 
+    // 50 matches the profiles_name_ok check in db/004
     if (!name || name.length > 50 || HIDDEN_CHARS.test(name)) {
       return res
         .status(422)

@@ -81,6 +81,7 @@ function busiestOf(subjects: TrendSubject[]) {
   );
 }
 
+/** Report: whether one subject's estimates got closer to the real time, topic by topic in the order they were made. */
 export default function EstimationTrend({
   refreshKey,
 }: {

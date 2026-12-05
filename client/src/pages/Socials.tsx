@@ -36,6 +36,10 @@ function friendsPath() {
   return `/friends?today=${localToday()}`; // today makes the server include each friend's streak
 }
 
+/**
+ * Socials page at /socials: friends, friend requests and the friends-only feed.
+ * Friend actions change the lists at once and are put back if the server refuses.
+ */
 export default function Socials() {
   const cached = cachedGet<FriendLists>(friendsPath());
   const [lists, setLists] = useState<FriendLists>(

@@ -35,6 +35,8 @@ const VISIBLE_TO_CALLER = `ss.is_shared
 
 // shortcut: newest 50 only, add cursor paging if feeds get long
 export async function findFeed(userId: string): Promise<Post[]> {
+  // FILTER counts each reaction type in one pass; max() just picks the caller's
+  // single reaction (one per user per session), or null
   const result = await pool.query<Post>(
     `SELECT ss.id, ss.user_id, p.name AS user_name, t.name AS topic_name,
       s.id AS subject_id, s.name AS subject_name, ss.duration_seconds, ss.started_at,

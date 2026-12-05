@@ -5,6 +5,7 @@ import EstimateBand from "../components/landing/EstimateBand";
 import HowItWorks from "../components/landing/HowItWorks";
 import Friends from "../components/landing/Friends";
 
+/** Public landing page at "/". Arranges the sections in components/landing/. */
 export default function Landing() {
   return (
     <>

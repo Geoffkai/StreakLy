@@ -3,12 +3,15 @@ import { Link } from "react-router";
 import { supabase } from "../lib/supabase";
 import AuthShell from "../components/auth/AuthShell";
 
+/**
+ * Forgot-password page. Emails a reset link that opens /reset-password.
+ */
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  //This is what happens when the user clicks Submit button
+  // Requests a reset email whose link returns to this site's /reset-password page.
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); //To prevent the refresh
 
@@ -17,12 +20,14 @@ export default function ForgotPassword() {
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        // Uses the current origin so the link works on localhost and on Vercel.
         redirectTo: `${window.location.origin}/reset-password`,
       });
 
       if (error) {
         setMessage(error.message);
       } else {
+        // Worded so this form doesn't reveal whether an email has an account.
         setMessage(
           "If an account exists for that email, we sent a reset link.",
         );

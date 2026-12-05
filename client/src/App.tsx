@@ -16,15 +16,23 @@ import NotFound from "./pages/NotFound";
 import AppLayout from "./components/app/AppLayout";
 import { AppLoader } from "./components/ui/LogoLoader";
 
+/**
+ * App route table.
+ *
+ * Guards are layout routes: they run first, then render the child page
+ * through <Outlet />. AppLayout adds the app nav around the logged-in pages.
+ */
 function App() {
   return (
     <>
       <Routes>
+        {/* Logged-out only. Logged-in users get sent to /today. */}
         <Route element={<RedirectIfAuthed />}>
           <Route path="/" element={<Landing />} />
           <Route path="/signup" element={<SignUp />} />
           <Route path="/login" element={<Login />} />
         </Route>
+        {/* Logged-in only. Logged-out users get sent to /login. */}
         <Route element={<RequireAuth />}>
           <Route element={<AppLayout />}>
             <Route path="/today" element={<Today />} />
@@ -36,6 +44,7 @@ function App() {
           </Route>
         </Route>
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        {/* No guard on purpose: the reset link's temporary session would make RedirectIfAuthed bounce them to /today. */}
         <Route path="/reset-password" element={<ResetPassword />} />
         {/* anything else, signed in or out */}
         <Route path="*" element={<NotFound />} />

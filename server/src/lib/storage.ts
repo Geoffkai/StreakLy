@@ -18,6 +18,7 @@ export const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
 
 const proofs = () => supabaseAdmin.storage.from(PROOF_BUCKET);
 
+/** A signed upload slot: the browser PUTs the photo straight to storage, so it never passes through this server. */
 export async function createProofUpload(path: string) {
   const { data, error } = await proofs().createSignedUploadUrl(path);
   if (error) throw error;

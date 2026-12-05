@@ -1,5 +1,7 @@
+/** One day in the demo week. `isToday` marks the day still in progress. */
 type Day = { name: string; duration: string; isToday?: boolean };
 
+/** Demo data for the landing page only. Not real user data. */
 export const week: Day[] = [
   { name: "Mon", duration: "20 min" },
   { name: "Tue", duration: "4h" },

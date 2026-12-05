@@ -12,6 +12,9 @@ export type Profile = {
 export async function findProfile(
   userId: string,
 ): Promise<Profile | undefined> {
+  // $1 placeholder, never string concatenation: prevents SQL injection.
+  // userId comes from the verified token, never from the request body.
+  // ::int because pg sends count() and sum() back as strings
   const result = await pool.query<Profile>(
     `SELECT p.name, p.created_at,
       (SELECT coalesce(sum(duration_seconds), 0)::int FROM study_sessions WHERE user_id = p.id) AS total_seconds,

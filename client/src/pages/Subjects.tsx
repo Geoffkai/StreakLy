@@ -125,6 +125,7 @@ function cachedLists() {
   };
 }
 
+/** Subjects page at /subjects: each subject with its estimate progress; add, rename and archive. */
 export default function Subjects() {
   const [cached] = useState(cachedLists);
   const fullyCached = Boolean(cached.subjects && cached.progress);

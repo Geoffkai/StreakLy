@@ -2,8 +2,12 @@ import { useLocation, Navigate, Outlet } from "react-router";
 import { useAuth } from "./useAuth";
 import { useAppLoading } from "../lib/loaderGate";
 
-//Wraps pages for logged-out users only (/login, /signup).
-//Logged-in users are sent to /today
+/**
+ * Route guard for logged-out pages (/, /login, /signup).
+ *
+ * Sends logged-in users to the page they were trying to reach before login
+ * (set by RequireAuth), or to /today.
+ */
 export default function RedirectIfAuthed() {
   const { session } = useAuth();
   const location = useLocation();

@@ -17,6 +17,7 @@ export default function RequireAuth() {
   // app paper already, so the background doesn't change colour when AppLayout takes over
   if (session === undefined) return <div className="app-theme min-h-dvh bg-paper" />;
 
+  // `replace` so the Back button doesn't return to a page they can't see.
   if (session === null)
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
