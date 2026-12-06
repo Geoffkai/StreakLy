@@ -60,7 +60,7 @@ export default function InstallCard({
       className={`relative grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-3 p-3.5 ${SHEET} desk:hidden ${className}`}
     >
       <img
-        src="/icon-192.png"
+        src="/apple-touch-icon.png"
         alt=""
         className="size-11 rounded-[24%] border border-line"
       />

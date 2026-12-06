@@ -14,6 +14,73 @@
   </head>
   <body class="bg-paper text-ink font-ui">
     <div id="root"></div>
+
+    <!-- Installed app only: the app loader (AppLoaderCover in src/components/ui/LogoLoader.tsx), painted
+         before React loads so Android's still splash hands straight over to it. Keep the two in step.
+         AppLoader removes it once the app's first waits are done. -->
+    <div id="boot-loader" hidden class="app-theme fixed inset-0 z-[60] grid place-items-center bg-paper text-ink">
+      <div class="relative flex flex-col items-center">
+        <svg aria-hidden="true" width="48" height="48" viewBox="0 0 30 30" class="block">
+          <rect x="0" y="0" width="8" height="8" rx="2" class="fill-line" />
+          <rect x="11" y="0" width="8" height="8" rx="2" class="fill-line" />
+          <rect x="0" y="11" width="8" height="8" rx="2" class="fill-line" />
+          <rect x="22" y="22" width="8" height="8" rx="2" class="fill-line" />
+          <rect x="0" y="22" width="8" height="8" rx="2" style="animation-delay: 0s" class="fill-ember motion-safe:animate-logo-step" />
+          <rect x="11" y="22" width="8" height="8" rx="2" style="animation-delay: 0.2s" class="fill-ember motion-safe:animate-logo-step" />
+          <rect x="11" y="11" width="8" height="8" rx="2" style="animation-delay: 0.4s" class="fill-ember motion-safe:animate-logo-step" />
+          <rect x="22" y="11" width="8" height="8" rx="2" style="animation-delay: 0.6s" class="fill-ember motion-safe:animate-logo-step" />
+          <rect x="22" y="0" width="8" height="8" rx="2" style="animation-delay: 0.8s" class="fill-ember-deep motion-safe:animate-logo-step" />
+        </svg>
+        <span id="boot-status" role="status" class="sr-only"></span>
+        <span aria-hidden="true" class="mt-5 flex flex-col">
+          <span class="font-display text-[28px] leading-none font-extrabold tracking-[-0.035em] text-ink"
+            ><span style="animation-delay: 0ms" class="inline-block motion-safe:animate-letter-rise motion-reduce:animate-content-in">s</span
+            ><span style="animation-delay: 40ms" class="inline-block motion-safe:animate-letter-rise motion-reduce:animate-content-in">t</span
+            ><span style="animation-delay: 80ms" class="inline-block motion-safe:animate-letter-rise motion-reduce:animate-content-in">r</span
+            ><span style="animation-delay: 120ms" class="inline-block motion-safe:animate-letter-rise motion-reduce:animate-content-in">e</span
+            ><span style="animation-delay: 160ms" class="inline-block motion-safe:animate-letter-rise motion-reduce:animate-content-in">a</span
+            ><span style="animation-delay: 200ms" class="inline-block motion-safe:animate-letter-rise motion-reduce:animate-content-in">k</span
+            ><span style="animation-delay: 240ms" class="inline-block motion-safe:animate-letter-rise motion-reduce:animate-content-in">l</span
+            ><span style="animation-delay: 280ms" class="inline-block motion-safe:animate-letter-rise motion-reduce:animate-content-in">y</span></span
+          >
+          <span class="mt-2 h-[3px] origin-left rounded-full bg-ember motion-safe:animate-streak-draw"></span>
+        </span>
+        <p id="boot-hint" role="status" class="absolute top-full left-1/2 mt-6 w-max max-w-[30ch] -translate-x-1/2 text-center text-sm font-medium text-ink-2"></p>
+      </div>
+    </div>
+    <script>
+      // runs before the first paint: shown only when opened from the home screen, so a website visit never flashes it
+      (function () {
+        var loader = document.getElementById("boot-loader");
+        if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) {
+          loader.hidden = false;
+          document.querySelector('meta[name="theme-color"]').content = "#f7f2ea"; // app paper, like the loader
+          var status = document.getElementById("boot-status");
+          var hint = document.getElementById("boot-hint");
+          // filled in after load, like LoadingStatus, so screen readers announce them
+          setTimeout(function () {
+            status.textContent = "Loading StreakLy";
+          }, 100);
+          var slow = setTimeout(function () {
+            hint.textContent = "Waking up the server. After a quiet spell this can take up to a minute.";
+          }, 6000);
+          // the app's code failed to load (offline, or an old file after a deploy): say that, not "waking up"
+          window.addEventListener(
+            "error",
+            function (event) {
+              if (event.target instanceof HTMLScriptElement) {
+                clearTimeout(slow);
+                hint.textContent = "StreakLy couldn't load. Check your connection, then close and reopen the app.";
+              }
+            },
+            true,
+          );
+        } else {
+          loader.remove();
+        }
+      })();
+    </script>
+
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

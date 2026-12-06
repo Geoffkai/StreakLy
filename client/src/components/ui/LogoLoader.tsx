@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAppLoadingActive, useLoaderGate } from "../../lib/loaderGate";
+import { repaintThemeColor } from "../../lib/useThemeColor";
 import { LoadingStatus } from "./Skeleton";
 
 // the five lit squares of the mark, bottom-left up to top-right, in the order they light
@@ -76,9 +77,43 @@ const SLOW_AFTER = 6000;
 
 // The one app-level loader: covers the screen while useAppLoading() waits are pending (auth check,
 // subject colours), after 300ms and for at least 500ms. Rendered once, in App.
+// An installed app starts with index.html's copy (#boot-loader) already on screen; this one takes over after it
 export function AppLoader() {
+  const booting = useBootLoader();
+  return booting ? null : <GatedLoader />;
+}
+
+// mounted only after the boot copy is gone, so its 300ms delay starts fresh instead of popping in behind it
+function GatedLoader() {
   const visible = useLoaderGate(useAppLoadingActive());
   return visible ? <AppLoaderCover /> : null;
+}
+
+// the waits hand off to each other (auth check, then subject colours) with a split-second gap between them
+const SETTLED_AFTER = 150;
+
+// keeps index.html's boot loader up until the app's first waits are done, then fades it out
+function useBootLoader() {
+  const active = useAppLoadingActive();
+  const [booting, setBooting] = useState(() => document.getElementById("boot-loader") !== null);
+
+  useEffect(() => {
+    if (!booting || active) return;
+    const timer = setTimeout(() => {
+      const loader = document.getElementById("boot-loader");
+      setBooting(false);
+      repaintThemeColor(); // the boot script painted the status bar cream for the loader
+      if (!loader) return;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        loader.remove();
+        return;
+      }
+      loader.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-out" }).finished.then(() => loader.remove());
+    }, SETTLED_AFTER);
+    return () => clearTimeout(timer);
+  }, [booting, active]);
+
+  return booting;
 }
 
 function AppLoaderCover() {
