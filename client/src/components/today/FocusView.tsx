@@ -4,6 +4,7 @@ import SessionTimer from "./SessionTimer";
 import PomodoroTimer from "./PomodoroTimer";
 import FocusAudio from "./FocusAudio";
 import ToggleRow from "./ToggleRow";
+import { setAmbientOn, setFocusScreenOpen } from "../../lib/sound/engine";
 import { subjectDot } from "../ui/subjectColor";
 import { isSessionRunning, type NewSession, type Topic } from "./shared";
 
@@ -54,6 +55,20 @@ export default function FocusView({
       else fallback?.focus();
     };
   }, [hidden, fallbackFocus]);
+
+  // the sound engine needs to know when this screen is visible
+  useEffect(() => {
+    setFocusScreenOpen(!hidden);
+  }, [hidden]);
+
+  // closing the screen with nothing running stops the focus sounds; a running session keeps them
+  useEffect(
+    () => () => {
+      setFocusScreenOpen(false);
+      if (!isSessionRunning()) setAmbientOn(false);
+    },
+    [],
+  );
 
   // Escape closes the dialog natively; turn that into minimise (or close when nothing runs)
   function handleNativeClose() {
