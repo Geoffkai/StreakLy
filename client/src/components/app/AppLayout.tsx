@@ -14,6 +14,7 @@ import { usePomodoroChimes } from "../../lib/sound/usePomodoroChimes";
 import { apiFetch } from "../../lib/api";
 import { setSubjectOrder } from "../ui/subjectColor";
 import { useAppLoading } from "../../lib/loaderGate";
+import { useThemeColor } from "../../lib/useThemeColor";
 
 const TABS = [
   { to: "/today", label: "Today", Icon: HouseIcon },
@@ -38,6 +39,8 @@ export default function AppLayout() {
   const mobileRunning = useRef<HTMLButtonElement>(null);
   // subject colours go by list position, so learn the order before any page draws a dot
   const [colorsReady, setColorsReady] = useState(false);
+  // app paper (--color-paper inside .app-theme); the landing keeps the grey set in index.html
+  useThemeColor("#f7f2ea");
 
   useEffect(() => {
     async function loadSubjectOrder() {

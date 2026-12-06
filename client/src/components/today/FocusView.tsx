@@ -7,6 +7,7 @@ import ToggleRow from "./ToggleRow";
 import { setAmbientOn, setFocusScreenOpen } from "../../lib/sound/engine";
 import { subjectDot } from "../ui/subjectColor";
 import { isSessionRunning, type NewSession, type Topic } from "./shared";
+import { useThemeColor } from "../../lib/useThemeColor";
 
 export type FocusMode = "timer" | "pomodoro";
 
@@ -40,6 +41,8 @@ export default function FocusView({
   const [running, setRunning] = useState(isSessionRunning);
   const [shared, setShared] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // night status bar while the full-screen timer is showing
+  useThemeColor("#16142a", !hidden);
 
   // a real modal: showModal() traps focus and makes the page behind it inert
   useEffect(() => {
