@@ -4,7 +4,7 @@ import { useState } from "react";
 export type ReactionButtonProps = {
   /** Phosphor icon component to draw. */
   icon: Icon;
-  /** Reaction name, read aloud by screen readers. */
+  /** Reaction label, shown on the button: "Spark", "Clap" or "Heart". */
   name: string;
   /** Count before the user clicks, including the user's own reaction. */
   count: number;
@@ -27,8 +27,10 @@ export default function ReactionButton({
   // `count` already includes the starting press. Add or remove 1 only when
   // the user changed it: pressed to unpressed = -1, unpressed to pressed = +1.
   const shownCount = count + (pressed === isPressed ? 0 : pressed ? -1 : 1);
-  const ariaLabel = `${name}, ${shownCount === 0 ? "no reactions yet" : shownCount > 1 ? `${shownCount} reactions` : "1 reaction"}`;
-  const className = `inline-flex min-h-11 items-center gap-1.5 rounded-xl border text-sm font-bold px-3 ${isPressed ? "border-transparent bg-line" : "border-line-2 hover:bg-paper"}`;
+  // same wording as the app's ReactionBar: starts with the visible word (WCAG 2.5.3)
+  const ariaLabel = `${name}, ${shownCount === 0 ? "no reactions" : `${shownCount} ${shownCount === 1 ? "reaction" : "reactions"}`}`;
+  // compact pills on every screen; they wrap to a second row on the narrowest phones instead of stacking icon over label
+  const className = `inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-full border px-3 text-center font-bold transition-[transform,background-color,border-color,color] duration-160 ease-out active:scale-97 desk:min-h-9 ${isPressed ? "border-ember-ink bg-ember-wash text-ember-ink" : "border-line-2 text-ink hover:bg-paper"}`;
 
   return (
     <button
@@ -40,10 +42,12 @@ export default function ReactionButton({
     >
       <ReactionIcon
         aria-hidden
-        className={`size-4.5 ${isPressed ? "text-ember-deep" : ""}`}
-        weight={isPressed ? "fill" : undefined}
+        className="size-4.5 shrink-0"
+        weight={isPressed ? "fill" : "regular"}
       />
-      {shownCount === 0 ? "" : shownCount}
+      <span className="text-[13px] leading-4 whitespace-nowrap">
+        {shownCount > 0 ? `${name} · ${shownCount}` : name}
+      </span>
     </button>
   );
 }

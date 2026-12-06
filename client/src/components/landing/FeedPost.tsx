@@ -18,10 +18,14 @@ export type Post = {
 };
 
 /** One post in the landing page friends feed. */
-export default function FeedPost({ post }: { post: Post }) {
+export default function FeedPost({ post, clipped = false }: { post: Post; clipped?: boolean }) {
   return (
-    <li className="p-4 scroll-reveal">
-      <div className="flex items-center gap-3">
+    // clipped: a cut-off peek at "more below", so it is inert (no focus, not read out)
+    <li
+      inert={clipped}
+      className={`p-4 scroll-reveal ${clipped ? "h-28 overflow-hidden [mask-image:linear-gradient(to_bottom,black_25%,transparent)]" : ""}`}
+    >
+      <div className="mb-3 flex items-center gap-3">
         <span
           aria-hidden="true"
           className={`grid size-10.5 shrink-0 place-items-center rounded-xl text-sm font-extrabold ${post.avatarTint}`}
@@ -29,24 +33,29 @@ export default function FeedPost({ post }: { post: Post }) {
           {post.initials}
         </span>
         <div className="min-w-0 flex-1">
-          <b className="block text-[15px]">{post.name}</b>
-          <span className="text-[13px] font-medium text-ink-3">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <b className="min-w-0 text-[15px] wrap-break-word">{post.name}</b>
+            {/* the app shows this on a friend's newest post only, and each sample post is a different friend's newest */}
+            {post.streakDays > 0 && (
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ember-wash px-2 py-0.5 text-[12px] font-bold text-ember-ink">
+                <i aria-hidden className="size-2 rounded-[25%] bg-ember" />
+                {post.streakDays}-day streak
+              </span>
+            )}
+          </div>
+          <span className="text-[13px] font-[550] text-ink-3">
             {post.recentActiveInHours}h ago
           </span>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-bold text-ink-2">
-          <img src="/logo.svg" alt="" className="size-4" />
-          {post.streakDays}-day streak
-        </span>
       </div>
-      <p className="mt-2.5 text-[14.5px] text-ink-2">
+      <p className="mb-3 text-[15px] wrap-break-word text-ink-2">
         Studied <b className="text-ink">{post.topic}</b> in {post.subject} for{" "}
-        <b className="text-ink">{post.duration}</b>
+        <b className="whitespace-nowrap text-ink">{post.duration}</b>
       </p>
 
       {/* sample proof photo, drawn as an svg because the landing uses no photos */}
       {post.hasPhoto && (
-        <div className="mt-3 overflow-hidden rounded-[14px] border border-line">
+        <div className="mb-3 overflow-hidden rounded-[14px] border border-line">
           <svg
             viewBox="0 0 320 132"
             width="100%"
@@ -104,7 +113,8 @@ export default function FeedPost({ post }: { post: Post }) {
       )}
 
       {/* reaction buttons */}
-      <div className="mt-3 flex flex-wrap gap-2">
+      {/* three equal columns on phones, so Heart never wraps alone */}
+      <div className="flex flex-wrap gap-2">
         {post.reactions.map((r) => (
           <ReactionButton
             key={r.name}

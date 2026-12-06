@@ -4,7 +4,8 @@ import FeedPost, { type Post } from "./FeedPost";
 /** Demo posts for the landing feed. Not real users. */
 const posts: Post[] = [
   {
-    avatarTint: "bg-ember-wash text-ember-ink",
+    // the app's friend tints: ember is kept for "you"
+    avatarTint: "bg-indigo-wash text-[#2F3D9E]",
     initials: "BS",
     name: "Bea Santos",
     recentActiveInHours: 2,
@@ -33,6 +34,22 @@ const posts: Post[] = [
       { icon: LightningIcon, name: "Spark", count: 1, pressed: false },
       { icon: HandsClappingIcon, name: "Clap", count: 2, pressed: true },
       { icon: HeartIcon, name: "Heart", count: 0, pressed: false },
+    ],
+  },  {
+    // shown clipped: a hint that the feed keeps going
+    avatarTint: "bg-sage-wash text-[#24654A]",
+    initials: "CD",
+    name: "Carlo Dizon",
+    recentActiveInHours: 8,
+    streakDays: 7,
+    topic: "Recursion",
+    subject: "CMSC 21",
+    duration: "45m",
+    hasPhoto: false,
+    reactions: [
+      { icon: LightningIcon, name: "Spark", count: 2, pressed: false },
+      { icon: HandsClappingIcon, name: "Clap", count: 0, pressed: false },
+      { icon: HeartIcon, name: "Heart", count: 1, pressed: false },
     ],
   },
 ];
@@ -90,27 +107,9 @@ export default function Friends() {
             Sample feed. Names are made up.
           </figcaption>
           <ul className="divide-y divide-line rounded-[20px] border border-line bg-sheet">
-            {posts.map((post) => (
-              <FeedPost key={post.name} post={post} />
+            {posts.map((post, i) => (
+              <FeedPost key={post.name} post={post} clipped={i === posts.length - 1} />
             ))}
-
-            {/* Mika Reyes example */}
-            <li className="flex items-center gap-3 p-4 scroll-reveal">
-              <span
-                aria-hidden="true"
-                className="grid size-10.5 shrink-0 place-items-center rounded-xl bg-indigo-wash text-sm font-extrabold text-indigo"
-              >
-                MR
-              </span>
-              <p className="min-w-0 flex-1 text-[14.5px] text-ink-2">
-                <b className="text-ink">Mika Reyes</b> studied{" "}
-                <b className="text-ink">Limits</b> for{" "}
-                <b className="text-ink">20m</b>
-              </p>
-              <span className="shrink-0 text-[13px] font-medium text-ink-3">
-                Just now
-              </span>
-            </li>
           </ul>
         </figure>
       </div>
