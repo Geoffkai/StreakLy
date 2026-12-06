@@ -20,9 +20,10 @@ type Props = {
   hasFriends: boolean;
   onFindFriends: () => void;
   refreshKey: number; // bumped after a friend change: reload in place, keeping the old posts meanwhile
+  listsFailed: boolean; // the page already shows a failure alert and Try again, so the feed skips its own
 };
 
-export default function FeedList({ hasFriends, onFindFriends, refreshKey }: Props) {
+export default function FeedList({ hasFriends, onFindFriends, refreshKey, listsFailed }: Props) {
   const cached = cachedGet<{ posts: Post[] }>(`/feed?today=${localToday()}`);
   const [posts, setPosts] = useState<Post[]>(cached?.posts ?? []);
   const [loading, setLoading] = useState(!cached); // cached: no skeleton, a silent refresh
@@ -48,6 +49,7 @@ export default function FeedList({ hasFriends, onFindFriends, refreshKey }: Prop
           return;
         }
         setPosts(data.posts);
+        setLoadError(""); // the page's Try again reloads through refreshKey, not retry()
         saveCount("feed", data.posts.length);
       } catch (error) {
         if (ignore) return;
@@ -144,7 +146,8 @@ export default function FeedList({ hasFriends, onFindFriends, refreshKey }: Prop
         Friends' activity
       </h2>
 
-      {loadError && (
+      {/* !refreshing: after the page's Try again, wait for the feed's own reply before showing its alert */}
+      {loadError && !listsFailed && !refreshing && (
         <div className="mb-3 flex flex-col items-start gap-2">
           <p role="alert" className={`w-full ${ALERT}`}>
             {loadError}

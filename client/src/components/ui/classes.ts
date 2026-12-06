@@ -12,10 +12,10 @@ export const BTN_QUIET =
 
 // tinted round action (Brand & UI's play button): ember-wash fill, ember-ink icon (5.6:1)
 export const BTN_TINT =
-  "grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-ember-wash text-ember-ink transition hover:bg-ember-200";
+  "grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-ember-wash text-ember-ink transition-[transform,background-color,color] duration-160 ease-out hover:bg-ember-200 active:scale-97";
 
 export const ICON_BTN =
-  "grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-ink-2 transition hover:bg-paper hover:text-ink";
+  "grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-ink-2 transition-[transform,background-color,color] duration-160 ease-out hover:bg-paper hover:text-ink active:scale-97 aria-disabled:active:scale-100";
 
 export const ALERT =
   "rounded-xl bg-danger-wash px-3.5 py-3 text-sm font-semibold text-danger";
@@ -33,5 +33,6 @@ export const PAGE_TITLE = `${HEADING} text-[26px] leading-tight break-words sm:t
 export const FADE_IN = "motion-safe:animate-content-in";
 
 // a region refetching for new filters/week/month keeps its old data, dimmed (with aria-busy on the same element).
-// The delay skips the dim for fast replies; dropping the class restores it at once
-export const STALE = "opacity-75 transition-opacity delay-300 duration-200";
+// The delay skips the dim for fast replies; dropping the class restores it at once.
+// 85%, not 75%: dimmed ink-2 text stays 5.4:1 on sheet (75% fell to 4.3:1); ink-3 meta dips to 3.9:1 while stale
+export const STALE = "opacity-85 transition-opacity delay-300 duration-200 ease-out";

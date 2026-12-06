@@ -45,7 +45,11 @@ export default function RequestList({
       </h2>
 
       {incoming.map((request) => (
-        <div key={request.friendship_id} className={`mb-3 p-4 ${SHEET}`}>
+        // a put-back card fades in; leaving is instant
+        <div
+          key={request.friendship_id}
+          className={`mb-3 p-4 ${SHEET} transition-opacity duration-150 ease-out motion-safe:starting:opacity-0`}
+        >
           <div className="mb-3 flex items-center gap-3">
             <Avatar name={request.name} userId={request.user_id} />
             <div className="min-w-0 flex-1">
@@ -58,10 +62,15 @@ export default function RequestList({
           {/* ! beats BTN_PRIMARY's 52px: request buttons are 44px in the design */}
           {/* desk: 40px for a mouse; Confirm and Keep match so the row doesn't jump between steps */}
           {confirmingId === request.friendship_id ? (
-            <div className="grid grid-cols-2 gap-2">
+            // focus starts on Keep and Escape keeps, so a stray Enter or Escape never declines
+            <div
+              className="grid grid-cols-2 gap-2"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") keep(request.friendship_id);
+              }}
+            >
               <button
                 type="button"
-                autoFocus
                 aria-label={`Confirm declining ${request.name}`}
                 onClick={() => onDecline(request.friendship_id)}
                 className={`${BTN_PRIMARY} min-h-11! text-[15px] desk:min-h-10!`}
@@ -70,6 +79,7 @@ export default function RequestList({
               </button>
               <button
                 type="button"
+                autoFocus
                 aria-label={`Keep request from ${request.name}`}
                 onClick={() => keep(request.friendship_id)}
                 className={`${BTN_QUIET} text-[15px] desk:min-h-10`}
@@ -106,7 +116,8 @@ export default function RequestList({
           {outgoing.map((request) => (
             <li
               key={request.friendship_id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
+              // a new or put-back row fades in; leaving is instant
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition-opacity duration-150 ease-out motion-safe:starting:opacity-0"
             >
               <Avatar name={request.name} userId={request.user_id} />
               <div className="min-w-0 flex-1 basis-24">

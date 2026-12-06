@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api";
-import { ALERT, BTN_PRIMARY, BTN_QUIET, HEADING, INPUT, SHEET } from "../ui/classes";
+import { ALERT, BTN_PRIMARY, BTN_QUIET, FADE_IN, HEADING, INPUT, SHEET } from "../ui/classes";
 import Avatar from "./Avatar";
 import type { FriendLists, FriendStatus, SearchUser } from "./types";
 
@@ -111,10 +111,11 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
     return { text: "Add", label: `Add ${user.name}`, primary: true, onClick: () => add(user.id) };
   }
 
-  const showResults = q.length >= 2;
+  // results for an older query don't sit under a new one
+  const showResults = q.length >= 2 && results.q === q;
   const n = results.users.length;
-  let statusText = "";
-  if (showResults && results.q === q) {
+  let statusText = q.length > 0 && q.length < 2 ? "Type at least 2 letters." : "";
+  if (showResults) {
     statusText =
       n === 0
         ? "No one by that name yet."
@@ -125,11 +126,12 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
     <section
       id="friend-search"
       aria-labelledby="search-h"
-      className={`mb-7 p-4 ${SHEET}`}
+      className={`mb-7 p-4 ${SHEET} ${FADE_IN}`}
     >
+      {/* desk: the rail's "Add a friend" toggle sits right above, so the heading is for screen readers only */}
       <h2
         id="search-h"
-        className={`mb-3 text-[18px] leading-tight ${HEADING}`}
+        className={`mb-3 text-[18px] leading-tight ${HEADING} desk:sr-only`}
       >
         Add a friend
       </h2>
@@ -145,7 +147,8 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
         maxLength={50}
         autoFocus
         onChange={(e) => setQuery(e.target.value)}
-        className={INPUT}
+        // desk: hides the off-palette native ×; Escape still clears a search box there
+        className={`${INPUT} desk:[&::-webkit-search-cancel-button]:appearance-none`}
       />
 
       {error && (
@@ -181,10 +184,11 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
                   aria-label={action.label}
                   aria-disabled={action.onClick ? undefined : true}
                   onClick={action.onClick}
+                  // aria-disabled ("Sending…", "Friends"): no hover change or press, so it doesn't look pressable
                   className={
                     action.primary
-                      ? `ml-auto ${BTN_PRIMARY} min-h-11! text-[15px]`
-                      : `ml-auto ${BTN_QUIET} text-[15px] aria-disabled:cursor-default aria-disabled:text-ink-2`
+                      ? `ml-auto ${BTN_PRIMARY} min-h-11! text-[15px] aria-disabled:cursor-default aria-disabled:hover:bg-ember-deep aria-disabled:active:scale-100 desk:whitespace-nowrap`
+                      : `ml-auto ${BTN_QUIET} text-[15px] aria-disabled:cursor-default aria-disabled:text-ink-2 aria-disabled:hover:border-line-2 aria-disabled:active:scale-100 desk:whitespace-nowrap`
                   }
                 >
                   {action.text}

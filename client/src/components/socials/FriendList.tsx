@@ -30,13 +30,13 @@ export default function FriendList({ friends, onRemove, summaryRef }: Props) {
       {/* desk: reads as a section heading like "Requests" above it; the caret still turns, and hover tints it, so it stays a toggle */}
       <summary
         ref={summaryRef}
-        className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-[20px] border border-line bg-sheet px-4 font-[650] transition hover:bg-paper desk:min-h-10 desk:rounded-lg desk:border-0 desk:bg-transparent desk:px-0 desk:font-display desk:text-[18px] desk:leading-tight desk:font-[750] desk:tracking-[-0.02em] desk:hover:bg-transparent desk:hover:text-ember-ink"
+        className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-[20px] border border-line bg-sheet px-4 font-[650] transition-colors duration-160 ease-out hover:bg-paper active:bg-paper desk:min-h-10 desk:rounded-lg desk:border-0 desk:bg-transparent desk:px-0 desk:font-display desk:text-[18px] desk:leading-tight desk:font-[750] desk:tracking-[-0.02em] desk:hover:bg-transparent desk:active:bg-transparent desk:hover:text-ember-ink"
       >
         <UsersIcon aria-hidden className="size-5 desk:hidden" />
         Friends · {friends.length}
         <CaretRightIcon
           aria-hidden
-          className="ml-auto size-5 text-ink-3 transition group-open:rotate-90 desk:text-current"
+          className="ml-auto size-5 text-ink-3 transition-transform duration-200 ease-out group-open:rotate-90 desk:text-current"
         />
       </summary>
 
@@ -52,7 +52,8 @@ export default function FriendList({ friends, onRemove, summaryRef }: Props) {
             <li
               key={friend.friendship_id}
               // basis-24: without it the name shrinks to nothing next to Confirm · Keep instead of the buttons wrapping
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
+              // a new or put-back row fades in; leaving is instant
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 transition-opacity duration-150 ease-out motion-safe:starting:opacity-0"
             >
               <Avatar name={friend.name} userId={friend.user_id} />
               <div className="min-w-0 flex-1 basis-24">
@@ -79,11 +80,16 @@ export default function FriendList({ friends, onRemove, summaryRef }: Props) {
                 )}
               </div>
               {confirmingId === friend.friendship_id ? (
-                <div className="ml-auto flex gap-2">
+                // focus starts on Keep and Escape keeps, so a stray Enter or Escape never removes a friend
+                <div
+                  className="ml-auto flex gap-2"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") keep(friend.friendship_id);
+                  }}
+                >
                   {/* ! beats BTN_PRIMARY's 52px: row buttons are 44px in the design */}
                   <button
                     type="button"
-                    autoFocus
                     aria-label={`Confirm removing ${friend.name}`}
                     onClick={() => onRemove(friend.friendship_id)}
                     className={`${BTN_PRIMARY} min-h-11! text-sm`}
@@ -92,6 +98,7 @@ export default function FriendList({ friends, onRemove, summaryRef }: Props) {
                   </button>
                   <button
                     type="button"
+                    autoFocus
                     aria-label={`Keep ${friend.name}`}
                     onClick={() => keep(friend.friendship_id)}
                     className={`${BTN_QUIET} text-sm`}

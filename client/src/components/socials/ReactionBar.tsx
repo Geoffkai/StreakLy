@@ -28,7 +28,7 @@ function reactionName(label: string, count: number) {
 export default function ReactionBar({ post, pending, onReact }: Props) {
   return (
     // three equal columns: flex-wrap left Heart alone on a second line at 360px
-    <div className="grid grid-cols-3 gap-2 desk:flex desk:flex-wrap">
+    <div className="flex flex-wrap gap-2">
       {REACTIONS.map(({ type, label, Icon }) => {
         const count = post.reactions[type];
         const pressed = post.my_reaction === type;
@@ -40,14 +40,15 @@ export default function ReactionBar({ post, pending, onReact }: Props) {
             aria-disabled={pending || undefined}
             aria-label={reactionName(label, count)}
             onClick={() => onReact(post, type)}
-            // phones stack the icon over the label: a 320px column has ~65px for "Spark · 99" (62px), not icon + label side by side
-            className={`inline-flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 py-1.5 text-center font-bold transition sm:flex-row sm:gap-1 sm:px-1.5 sm:py-0 desk:min-h-9 desk:flex-row desk:rounded-full desk:px-3 ${
+            // compact pills on every screen; they wrap to a second row on the narrowest phones instead of stacking icon over label
+            className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-full border px-3 text-center font-bold transition-[transform,background-color,border-color,color] duration-160 ease-out active:scale-97 aria-disabled:active:scale-100 desk:min-h-9 ${
               pressed
                 ? "border-ember-ink bg-ember-wash text-ember-ink"
                 : "border-line-2 text-ink hover:bg-paper"
             }`}
           >
-            <Icon aria-hidden className="size-4.5 shrink-0" />
+            {/* a filled icon shows "pressed" without relying on colour (WCAG 1.4.1) */}
+            <Icon aria-hidden weight={pressed ? "fill" : "regular"} className="size-4.5 shrink-0" />
             <span className="text-[13px] leading-4 whitespace-nowrap">
               {count > 0 ? `${label} · ${count}` : label}
             </span>

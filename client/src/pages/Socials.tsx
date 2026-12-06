@@ -52,6 +52,7 @@ export default function Socials() {
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" to run the load again
   const [cachedAtStart] = useState(cached !== undefined);
   const [feedRefresh, setFeedRefresh] = useState(0); // bumped after a friend change to reload the feed in place
+  const [announcement, setAnnouncement] = useState(""); // read out after Accept / Decline, since the row just vanishes
   const listsLoad = useRef(0); // numbers each /friends load, so an older reply can't overwrite a newer one
   const titleRef = useRef<HTMLHeadingElement>(null);
   const friendsRef = useRef<HTMLElement>(null); // the "Friends · N" row
@@ -90,6 +91,7 @@ export default function Socials() {
     setLoadError("");
     setLoading(true);
     setAttempt(attempt + 1);
+    setFeedRefresh((key) => key + 1); // this Try again stands in for the feed's own, which hides while the lists failed
     titleRef.current?.focus(); // the Try again button is about to disappear
   }
 
@@ -141,6 +143,11 @@ export default function Socials() {
   function respond(friendshipId: string, action: "accept" | "decline") {
     const request = lists.incoming.find((r) => r.friendship_id === friendshipId);
     if (!request) return;
+    setAnnouncement(
+      action === "accept"
+        ? `You and ${request.name} are now friends`
+        : `Declined ${request.name}'s request`,
+    );
     setLists({
       ...lists,
       incoming: without(lists.incoming, friendshipId),
@@ -243,9 +250,14 @@ export default function Socials() {
         </p>
       )}
 
+      {/* always in the page, so screen readers hear it when it changes */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+
       {/* desk: the friend rail sits left of the feed; `contents` keeps the phone stack unchanged */}
       {/* it scrolls on its own when taller than the screen (WCAG 2.4.11); p-1 inside -m-1 leaves room for focus rings */}
-      <div className="contents desk:-m-1 desk:block desk:col-span-4 desk:sticky desk:top-10 desk:self-start desk:max-h-[calc(100dvh-5rem)] desk:overflow-y-auto desk:overscroll-contain desk:p-1">
+      <div className="contents desk:-m-1 desk:block desk:col-span-4 desk:sticky desk:top-10 desk:self-start desk:max-h-[calc(100dvh-5rem)] desk:overflow-y-auto desk:overscroll-contain desk:p-1 desk:[scrollbar-width:thin] desk:[scrollbar-gutter:stable]">
         {/* desk only: the same toggle as the header button, which is hidden there; opening still moves focus to the search box */}
         <div className="mb-4 hidden desk:block">
           <button
@@ -293,6 +305,7 @@ export default function Socials() {
       <div className="contents desk:block desk:col-span-8 desk:max-w-[42rem]">
         <FeedList
           refreshKey={feedRefresh}
+          listsFailed={loadError !== ""}
           hasFriends={lists.friends.length > 0}
           onFindFriends={() => setSearchOpen(true)}
         />
