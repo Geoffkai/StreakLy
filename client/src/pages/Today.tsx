@@ -4,6 +4,9 @@ import { CheckCircleIcon, PlayIcon, PlusIcon, TimerIcon } from "@phosphor-icons/
 import { apiFetch, cachedGet } from "../lib/api";
 import { formatDuration, localToday } from "../lib/dates";
 import { lastCount, saveCount } from "../lib/listCount";
+import { claimChime, SAVE_SOUND_KEY } from "../lib/sound/chimeSchedule";
+import { playEffect } from "../lib/sound/engine";
+import { saveSoundFor, type SaveSource } from "../lib/sound/saveSound";
 import { ALERT, BTN_PRIMARY, BTN_QUIET, FADE_IN, HEADING, PAGE_TITLE, SHEET } from "../components/ui/classes";
 import { Skeleton, SkeletonLine, SkeletonRegion } from "../components/ui/Skeleton";
 import { subjectDot } from "../components/ui/subjectColor";
@@ -149,13 +152,32 @@ export default function Today() {
   const showPlanDone = planDone && !chosenTopicId && !unplanned;
   const paused = streak.current === 0 && streak.longest > 0;
 
-  async function saveSession(body: NewSession) {
+  async function saveSession(body: NewSession, source: SaveSource = "focus") {
     writes.current += 1;
+    // read before the optimistic setStreak below, which flips it
+    const studiedTodayBefore = streak.studied_today;
     const data = await apiFetch("/sessions", {
       method: "POST",
       body: JSON.stringify(body),
     });
     const session: Session = data.session;
+    try {
+      const { sound, delayMs } = saveSoundFor({
+        source,
+        startedAt: body.started_at,
+        endedAt: body.ended_at,
+        localDate: session.local_date,
+        today,
+        studiedTodayBefore,
+        now: Date.now(),
+      });
+      // the same block saved from a second tab plays nothing
+      if (sound && claimChime(`save:${body.started_at}|${body.ended_at}`, localStorage, SAVE_SOUND_KEY)) {
+        playEffect(sound, delayMs);
+      }
+    } catch {
+      // sound is optional; a storage error must never fail a save the server already made
+    }
     if (session.local_date === today) {
       setTodaySessions((prev) => [...prev, session]);
       // "day counted": light today's square and count the day now; the refetch below confirms it
@@ -452,7 +474,7 @@ export default function Today() {
                     topics={topics}
                     defaultTopicId={nextTopicId}
                     today={today}
-                    onSave={saveSession}
+                    onSave={(s) => saveSession(s, "manual")}
                     onClose={closeManual}
                   />
                 )}
