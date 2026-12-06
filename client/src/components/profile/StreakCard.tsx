@@ -1,16 +1,18 @@
 import { SHEET } from "../ui/classes";
+import { TIERS } from "../today/tiers";
 
 type Props = {
   label: string;
   days: number;
   squareClass?: string; // only the current streak gets squares; one row of them is enough
   paused?: boolean; // current streak is 0 but there was one before: say "Paused", like Today
+  tier?: number; // the current streak's milestone, named under the label (the mark lives on Today)
 };
 
 // one lit square per day, capped so a long streak doesn't fill the screen
 const MAX_SQUARES = 30;
 
-export default function StreakCard({ label, days, squareClass, paused }: Props) {
+export default function StreakCard({ label, days, squareClass, paused, tier = -1 }: Props) {
   return (
     // min-w-0: the card is a grid column, so it may shrink below its widest word on a 320px phone
     <div className={`min-w-0 p-4 ${SHEET}`}>
@@ -31,6 +33,7 @@ export default function StreakCard({ label, days, squareClass, paused }: Props) 
         </p>
       )}
       <p className="mt-1.5 text-[12.5px] font-[650] text-ink-2">{label}</p>
+      {tier >= 0 && <p className="mt-1 text-[12.5px] font-bold text-ember-ink">{TIERS[tier].name}</p>}
       {days > 0 && squareClass && (
         <div aria-hidden className="mt-2.5 flex flex-wrap gap-[3px]">
           {Array.from({ length: Math.min(days, MAX_SQUARES) }, (_, i) => (

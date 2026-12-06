@@ -4,6 +4,7 @@ import { localToday } from "../lib/dates";
 import { saveCount } from "../lib/listCount";
 import { useAuth } from "../auth/useAuth";
 import StreakCard from "../components/profile/StreakCard";
+import { tierFor } from "../components/today/tiers";
 import ProfileHeader from "../components/profile/ProfileHeader";
 import AllTimeStats from "../components/profile/AllTimeStats";
 import AccountSettings from "../components/profile/AccountSettings";
@@ -105,6 +106,7 @@ export default function Profile() {
               days={streak.current}
               squareClass="bg-ember"
               paused={streak.current === 0 && streak.longest > 0}
+              tier={tierFor(streak.current)}
             />
             <StreakCard label="Longest streak" days={streak.longest} />
           </div>
