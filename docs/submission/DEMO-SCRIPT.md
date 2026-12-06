@@ -172,7 +172,7 @@ Shot IDs are written as V*n*.*shot* (for example V3.5). The "Covers" column list
 
 | # | Action | What should be on screen | Covers | Voice-over (optional) |
 |---|---|---|---|---|
-| 1 | Tap the streak badge on Today (it opens Profile). | Name, email, **Edit profile**. Two cards: **Current streak** 7 and **Longest streak** 9. | SID_11, UC_10, FT_10 | "The current streak and the longest one, side by side." |
+| 1 | Tap the streak badge on Today. In the **Your streak** sheet, tap **Open profile**. | The sheet lists the streak milestones (One week is Current). Then Profile: name, email, **Edit profile**. Two cards: **Current streak** 7 and **Longest streak** 9. | SID_11, UC_10, FT_10 | "The current streak and the longest one, side by side." |
 | 2 | Scroll to **All time**. | Time studied, Sessions, Subjects, Friends. (Slightly above the seed's "25h 30m" and 29 sessions, because of V3.) | SID_11, UC_10, FT_10 | "All-time totals, for perspective." |
 | 3 | Scroll to **Study calendar**. Tap **Previous month**, then **Next month**. | Studied days are marked. Gap days are not. Today is marked after V3. | SID_16, UC_10, FT_10 | "The calendar shows consistency at a glance. Missed days are simply blank." |
 | 4 | Tap **Edit profile**. Clear the name and tap **Save**. Then type "Sam R." and tap **Save**. Then change it back to "Sam Reyes" and **Save**. | "Enter a name." for the empty name. Then "Saved." and the new name. | SID_1, UC_1, FT_1 (closest match; see section 6) | "The display name can be changed. Friends see it in search." |
