@@ -1,5 +1,9 @@
 /** Landing "How it works" steps. Anchor target for the header link #how. */
 export default function HowItWorks() {
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+
   return (
     <section id="how" aria-labelledby="how-h" className="scroll-mt-20">
       <div className="mx-auto max-w-7xl px-4 py-20 sm:px-8 lg:px-18 lg:py-28">
@@ -61,29 +65,22 @@ export default function HowItWorks() {
           </ol>
 
           <figure>
-            <div className="relative grid aspect-video place-items-center overflow-hidden rounded-[20px] bg-ink">
-              <span className="pointer-events-none absolute inset-3 rounded-[14px] border-[1.5px] border-dashed border-night-3" />
-              <button
-                type="button"
-                aria-label="Play the how-it-works video (placeholder)"
-                className="relative grid size-18 place-items-center rounded-[24%] bg-ember-deep text-sheet transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-ember-ink active:scale-97 sm:size-20"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="ml-1 size-8"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" />
-                </svg>
-              </button>
-              <span className="absolute bottom-6 left-6 rounded-lg bg-night-2 px-2.5 py-1 text-[13px] font-bold text-moon tabular-nums">
-                Video slot · 16:9
-              </span>
+            <div className="aspect-video overflow-hidden rounded-[20px] ring-1 ring-ink/10">
+              {/* Muted autoplay is allowed by browsers; reduced-motion users get the poster and press play. */}
+              <video
+                src="/how-it-works.mp4"
+                poster="/how-it-works.jpg"
+                aria-label="How StreakLy works: plan your topics, time the session, and today's square fills"
+                className="size-full object-cover"
+                autoPlay={!reducedMotion}
+                muted
+                playsInline
+                controls
+                preload="metadata"
+              />
             </div>
             <figcaption className="mt-3 text-sm font-semibold text-ink-3">
-              Placeholder: a 60-90 second screen recording of plan, time, square
-              fills. Captions on.
+              Plan, time, and today's square fills. 26 seconds.
             </figcaption>
           </figure>
         </div>
