@@ -1,13 +1,16 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import {
   BookOpenIcon,
   ChartBarIcon,
   HouseIcon,
+  SpeakerSlashIcon,
   UserIcon,
   UsersIcon,
 } from "@phosphor-icons/react";
 import { isSessionRunning, subscribeSession } from "../today/shared";
+import { getSnapshot, setAmbientOn, subscribe } from "../../lib/sound/engine";
+import { usePomodoroChimes } from "../../lib/sound/usePomodoroChimes";
 import { apiFetch } from "../../lib/api";
 import { setSubjectOrder } from "../ui/subjectColor";
 import { useAppLoading } from "../../lib/loaderGate";
@@ -25,6 +28,14 @@ export default function AppLayout() {
   const navigate = useNavigate();
   // a stopwatch or pomodoro in localStorage keeps counting on every tab, so say so above the tabs
   const sessionRunning = useSyncExternalStore(subscribeSession, isSessionRunning);
+  // pomodoro bells ring from here so they sound on every page; focus sounds can be stopped from the bars below
+  usePomodoroChimes();
+  // selectors, so a slider tick (which only changes prefs) doesn't re-render the layout
+  const ambientOn = useSyncExternalStore(subscribe, () => getSnapshot().ambientOn);
+  const onBreak = useSyncExternalStore(subscribe, () => getSnapshot().onBreak);
+  // the stop button unmounts when pressed, so keyboard focus moves to the bar's main button first
+  const deskRunning = useRef<HTMLButtonElement>(null);
+  const mobileRunning = useRef<HTMLButtonElement>(null);
   // subject colours go by list position, so learn the order before any page draws a dot
   const [colorsReady, setColorsReady] = useState(false);
 
@@ -77,17 +88,33 @@ export default function AppLayout() {
           </ul>
         </nav>
         {sessionRunning && (
-          <button
-            type="button"
-            onClick={() => navigate("/today", { state: { openTimer: true } })}
-            className="mt-auto flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-night px-4 py-3 text-left text-moon transition hover:bg-night-2"
-          >
-            <span aria-hidden className="size-2.5 shrink-0 animate-pulse rounded-[25%] bg-ember-night motion-reduce:animate-none" />
-            <span className="flex flex-col">
-              <span className="text-sm font-bold">Session running</span>
-              <span className="text-[13px] text-dusk">Open timer</span>
-            </span>
-          </button>
+          <div className="mt-auto flex items-stretch gap-2">
+            <button
+              ref={deskRunning}
+              type="button"
+              onClick={() => navigate("/today", { state: { openTimer: true } })}
+              className="flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-night px-4 py-3 text-left text-moon transition hover:bg-night-2"
+            >
+              <span aria-hidden className="size-2.5 shrink-0 animate-pulse rounded-[25%] bg-ember-night motion-reduce:animate-none" />
+              <span className="flex flex-col">
+                <span className="text-sm font-bold">{onBreak ? "Break time" : "Session running"}</span>
+                <span className="text-[13px] text-dusk">Open timer</span>
+              </span>
+            </button>
+            {ambientOn && (
+              <button
+                type="button"
+                aria-label="Stop focus sounds"
+                onClick={() => {
+                  setAmbientOn(false);
+                  deskRunning.current?.focus();
+                }}
+                className="grid min-h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl bg-night text-moon transition hover:bg-night-2"
+              >
+                <SpeakerSlashIcon aria-hidden className="size-5" />
+              </button>
+            )}
+          </div>
         )}
       </header>
       {/* phones: no box at all. Laptops: the page is a raised canvas on the sand frame, lit from its top corner,
@@ -99,15 +126,32 @@ export default function AppLayout() {
       {sessionRunning && <div aria-hidden className="h-16 desk:hidden" />}
       <div className="fixed inset-x-0 bottom-0 z-10 desk:hidden">
         {sessionRunning && (
-          <div className="mx-auto max-w-xl px-4 pb-2">
+          <div className="mx-auto flex max-w-xl gap-2 px-4 pb-2">
             <button
+              ref={mobileRunning}
               type="button"
               onClick={() => navigate("/today", { state: { openTimer: true } })}
               className="flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-2xl bg-night px-4 text-sm font-bold text-moon shadow-lg transition hover:bg-night-2"
             >
               <span aria-hidden className="size-2.5 shrink-0 animate-pulse rounded-[25%] bg-ember-night motion-reduce:animate-none" />
-              Session running · Open timer
+              {/* on the narrowest phones the stop-sounds button leaves room for one line only */}
+              <span>
+                {onBreak ? "Break time" : "Session running"}<span className="max-[359px]:sr-only"> · Open timer</span>
+              </span>
             </button>
+            {ambientOn && (
+              <button
+                type="button"
+                aria-label="Stop focus sounds"
+                onClick={() => {
+                  setAmbientOn(false);
+                  mobileRunning.current?.focus();
+                }}
+                className="grid min-h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-2xl bg-night text-moon shadow-lg transition hover:bg-night-2"
+              >
+                <SpeakerSlashIcon aria-hidden className="size-5" />
+              </button>
+            )}
           </div>
         )}
         <nav
