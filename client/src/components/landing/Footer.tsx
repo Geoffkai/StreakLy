@@ -1,5 +1,11 @@
 import { week } from "./sampleWeek";
-import { BrowsersIcon, LinkedinLogoIcon } from "@phosphor-icons/react";
+import {
+  BrowsersIcon,
+  DownloadSimpleIcon,
+  LinkedinLogoIcon,
+} from "@phosphor-icons/react";
+import { useInstallMode } from "../../lib/install";
+import InstallButton from "../install/InstallButton";
 
 type NightSquare = {
   top: string;
@@ -24,6 +30,8 @@ const squares: NightSquare[] = [
  * @remarks The `night` class swaps the streak square colors (see index.css).
  */
 export default function Footer() {
+  const installMode = useInstallMode();
+
   return (
     <footer className="relative night overflow-clip bg-night text-moon">
       <div
@@ -67,6 +75,22 @@ export default function Footer() {
         <p className="mt-6 font-display text-[clamp(2rem,5vw,3.5rem)] leading-none font-extrabold tracking-[-0.035em] text-balance">
           Today's square is still open.
         </p>
+        {/* only where the browser can install it (Chromium) or show the steps (iPhone, iPad) */}
+        {installMode && (
+          <div className="mt-6 flex flex-col items-start">
+            <p className="text-sm font-medium text-dusk">
+              Free, and no app store needed.
+            </p>
+            <InstallButton
+              mode={installMode}
+              stepsClassName="text-dusk"
+              className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-night-3 bg-night-2 px-4 font-bold text-moon transition-[transform,background-color] duration-160 ease-out hover:bg-night-3 active:scale-97"
+            >
+              <DownloadSimpleIcon aria-hidden className="size-5 shrink-0" />
+              Install the app
+            </InstallButton>
+          </div>
+        )}
 
         <div className="mt-14 flex flex-col gap-1.5 border-t border-night-3 pt-6 text-sm font-medium text-dusk sm:flex-row sm:justify-between">
           <p>© 2026 StreakLy</p>

@@ -18,6 +18,7 @@ import TopicSelect from "../components/today/TopicSelect";
 import ManualEntry from "../components/today/ManualEntry";
 import FocusView, { type FocusMode } from "../components/today/FocusView";
 import ProofStep from "../components/today/ProofStep";
+import InstallCard from "../components/install/InstallCard";
 import {
   addDays,
   fromLocalDate,
@@ -518,6 +519,9 @@ export default function Today() {
           )}
         </div>
       )}
+
+      {/* after the day's work, not above it, and only once they've studied a day: a tip, not a gate */}
+      {!loading && !error && streak.longest > 0 && <InstallCard className="mt-8" />}
     </main>
   );
 }

@@ -9,6 +9,7 @@ import ProfileHeader from "../components/profile/ProfileHeader";
 import AllTimeStats from "../components/profile/AllTimeStats";
 import AccountSettings from "../components/profile/AccountSettings";
 import ProfileSkeleton from "../components/profile/ProfileSkeleton";
+import InstallRow from "../components/profile/InstallRow";
 import StudyCalendar from "../components/insights/StudyCalendar";
 import { ALERT, BTN_QUIET, FADE_IN, PAGE_TITLE } from "../components/ui/classes";
 
@@ -132,6 +133,7 @@ export default function Profile() {
 
       {/* outside the load check: you can always log out, even when the profile fails to load */}
       <div className="contents desk:block desk:col-span-7 desk:col-start-6 desk:min-[80rem]:col-span-8 desk:min-[80rem]:col-start-5">
+        <InstallRow />
         <AccountSettings email={email} />
       </div>
     </main>
