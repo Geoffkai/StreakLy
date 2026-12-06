@@ -163,6 +163,30 @@
       opacity: 0;
     }
   }
+
+  /* streak tiers: squares light up the stairs, today's step glow settles, the next-goal bar draws in */
+  --animate-tier-light: tier-light 300ms var(--ease-out) both;
+  @keyframes tier-light {
+    from {
+      opacity: 0.18;
+    }
+  }
+  --animate-tier-glow-in: tier-glow-in 900ms var(--ease-out) 300ms both;
+  @keyframes tier-glow-in {
+    from {
+      opacity: 0.2;
+    }
+  }
+  --animate-bar-in: bar-in 300ms var(--ease-out) 150ms both;
+  @keyframes bar-in {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    /* inset() can't blend into the default none, so the end needs saying */
+    to {
+      clip-path: inset(0);
+    }
+  }
 }
 
 /* registers --streak as an animatable integer */
