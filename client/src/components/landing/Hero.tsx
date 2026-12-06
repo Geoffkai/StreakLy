@@ -177,7 +177,7 @@ export default function Hero() {
             />
             <button
               type="submit"
-              className="min-h-13 whitespace-nowrap rounded-xl bg-ember-deep px-5 text-base font-bold text-sheet transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-ember-ink active:scale-97"
+              className="min-h-13 cursor-pointer whitespace-nowrap rounded-xl bg-ember-deep px-5 text-base font-bold text-sheet transition-[transform,background-color,border-color,color] duration-160 ease-out hover:bg-ember-ink active:scale-97"
             >
               Start your streak
             </button>
