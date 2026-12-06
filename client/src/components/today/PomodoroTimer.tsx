@@ -3,6 +3,8 @@ import { PlayIcon, SkipForwardIcon, StopIcon } from "@phosphor-icons/react";
 import { formatDuration, toLocalDate } from "../../lib/dates";
 import ConfirmDiscard from "./ConfirmDiscard";
 import {
+  BREAK_MS,
+  FOCUS_MS,
   NIGHT_ALERT,
   NIGHT_PRIMARY,
   NIGHT_QUIET,
@@ -13,8 +15,6 @@ import {
   type NewSession,
 } from "./shared";
 
-const FOCUS_MS = 25 * 60 * 1000;
-const BREAK_MS = 5 * 60 * 1000;
 const MIN_SAVE_MS = 60 * 1000; // a stopped block shorter than this isn't worth logging
 
 type Phase = "idle" | "focus" | "break";

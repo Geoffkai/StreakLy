@@ -35,6 +35,8 @@ const SESSION_EVENT = "streakly:session";
 
 export type RunningTimer = { topicId: string; startedAt: string };
 export type RunningPomodoro = { topicId: string; phase: "focus" | "break"; phaseStart: number };
+export const FOCUS_MS = 25 * 60 * 1000;
+export const BREAK_MS = 5 * 60 * 1000;
 
 function readJson<T>(key: string): T | null {
   try {
