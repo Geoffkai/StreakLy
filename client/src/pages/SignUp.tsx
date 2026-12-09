@@ -39,7 +39,11 @@ export default function SignUp() {
         email,
         password,
         // `name` goes into user metadata; the profile trigger reads it from there.
-        options: { data: { name: cleanName } },
+        options: {
+          data: { name: cleanName },
+          // Uses the current origin so the confirm link works on localhost and on Vercel.
+          emailRedirectTo: `${window.location.origin}/today`,
+        },
       });
 
       if (error) {
