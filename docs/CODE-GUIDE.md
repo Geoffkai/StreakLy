@@ -1,14 +1,16 @@
 # StreakLy Code Guide
 
-What every directory, file, and function does, plus a ready-to-paste comment for each one.
+How the StreakLy code fits together, plus detailed notes on the files that make up its core.
 
 Use this guide three ways:
 
-1. **To read the codebase.** Start with [Project map](#1-project-map) and [How the pieces connect](#2-how-the-pieces-connect).
-2. **To comment the code.** Each file in [File reference](#4-file-reference) has a *Suggested comments* block for lines and functions that aren't immediately understandable. Paste them where it says, and change any wording you like.
-3. **To submit the activity.** [Section 6](#6-function-and-comment-list-lms-submission) is the list of functions and their comments for the LMS. Submit it only after the comments are in the code.
+1. **To read the codebase.** Start with [Project map](#1-project-map) and [How the pieces connect](#2-how-the-pieces-connect). The map names the folders that matter and says what each holds.
+2. **To look up a core file.** [File reference](#4-file-reference) covers the app entry, routing, sign-in, the landing page, and the server's setup, auth and subjects code. Each entry has a *Suggested comments* block. Most of those comments were added to the code on 2026-12-06 (commit `940e4a5`). A few differ in wording or sit in another file; where a block and the code differ, the code is right. They are not left to paste.
+3. **To submit the activity.** [Section 6](#6-function-and-comment-list-lms-submission) is the list of functions and their comments for the LMS.
 
-Section 5, [Maintainability notes](#5-maintainability-notes), lists comments that are wrong, leftover template code, and repeated code. These are the "legacy code" issues to fix or mention in the deliverable.
+**What the file reference does not cover.** Section 4 was written for the first features (auth, landing page, subjects). The later features have no per-file entry: the app screens (Today, Subjects, Insights, Socials, Profile), the sound engine, the installable app, and the topics, sessions, progress, reports, plans, friends, feed and profile APIs. The [Project map](#1-project-map) and its two tables say where each one lives and what it does. For the API routes see [API.md](API.md), and for the reasons behind design choices see [STREAKLY-DEVLOG.md](STREAKLY-DEVLOG.md).
+
+Section 5, [Maintainability notes](#5-maintainability-notes), lists comments that were wrong, leftover template code, and repeated code. These are the "legacy code" issues. Most are fixed, and each note says which.
 
 ---
 
@@ -86,36 +88,69 @@ type AuthShellProps = {
 
 ## 1. Project map
 
-```
+```text
 StreakLy/
 ├── client/                 React app (what the user sees). Deployed to Vercel.
-│   ├── public/             Static files served as-is (logo, favicon).
-│   ├── src/
-│   │   ├── main.tsx        Entry point: mounts React with router + auth.
-│   │   ├── App.tsx         The route table: which URL shows which page.
-│   │   ├── index.css       Design tokens, animations, custom Tailwind utilities.
-│   │   ├── lib/            Shared clients (the Supabase connection).
-│   │   ├── auth/           Login state + route guards.
-│   │   ├── pages/          One file per URL (Landing, Login, SignUp, ...).
-│   │   └── components/
-│   │       ├── auth/       Layout shared by the auth pages.
-│   │       └── landing/    Sections of the landing page.
-│   ├── index.html          HTML shell; loads fonts and main.tsx.
+│   ├── public/             Static files served as-is: logos, PWA icons, manifest.webmanifest, launch video.
+│   ├── index.html          HTML shell; loads fonts, the manifest and main.tsx.
 │   ├── vite.config.ts      Build tool config (React + Tailwind plugins).
-│   └── vercel.json         Sends every URL to index.html so React Router works.
+│   ├── vercel.json         Sends every URL to index.html; adds anti-framing and other security headers.
+│   └── src/
+│       ├── main.tsx        Entry point: mounts React with router + auth.
+│       ├── App.tsx         The route table: which URL shows which page.
+│       ├── index.css       Design tokens, animations, custom Tailwind utilities, the laptop breakpoint.
+│       ├── lib/            Shared code: API helper and cache, Supabase client, install prompt, loader gate, dates.
+│       │   └── sound/      Web Audio engine, focus sound layers, chimes, save sounds, Spotify link parsing.
+│       ├── auth/           Login state + route guards.
+│       ├── pages/          One file per URL (Landing, Login, Today, Subjects, ...).
+│       └── components/     Pieces of pages, one folder per page or feature (see the table below).
 ├── server/                 Express API. Deployed to Render.
 │   └── src/
-│       ├── index.ts        Creates the app, sets middleware, defines and mounts routes.
+│       ├── index.ts        Starts the app on a port.
+│       ├── app.ts          Builds the app: CORS, JSON body, routers, health checks, error handler.
 │       ├── config/db.ts    PostgreSQL connection pool.
-│       ├── lib/supabase.ts Supabase client used only to check tokens.
+│       ├── lib/            supabase.ts (token checks), storage.ts (proof photos), validation.ts, dbErrors.ts.
 │       ├── middleware/     Code that runs before routes (requireAuth).
-│       └── subjects/       Subjects API: routes, controller, model.
-├── db/                     SQL scripts, run in order in the Supabase SQL Editor.
-├── design/                 Design files and mockups (not shipped).
+│       ├── <feature>/      One folder per API area: routes, controller, model and tests (see the table below).
+│       ├── scripts/        seed.ts (demo data) and streak.ts (give the demo user a long streak).
+│       └── test/           Helper that signs in the test accounts.
+├── db/                     SQL scripts, run in order in the Supabase SQL Editor (001 to 004).
 ├── docs/                   Product docs, requirements, dev log, this guide.
+│   └── submission/         Test specification, test datasets, demo script, data handling and sample logins.
+├── design/                 Design files and mockups. Kept on the author's machine only (git-ignored).
 ├── .husky/ + commitlint    Checks commit messages follow "type(scope): summary".
 └── .gitmessage             Commit message template.
 ```
+
+**Server features.** Each folder holds `<name>.routes.ts` (URLs), `<name>.controller.ts` (HTTP and status codes) and `<name>.model.ts` (SQL), plus a test file. Every route in them goes through `requireAuth`.
+
+| Folder | Mounted at | One-liner |
+| --- | --- | --- |
+| `profile/` | `/me` | Read the profile and all-time stats, rename, delete the account. |
+| `subjects/` | `/subjects` | List, add, rename and archive subjects. |
+| `topics/` | `/topics` | List, add, edit and archive topics with estimated hours. |
+| `sessions/` | `/sessions` | Log, list and delete sessions; sharing; proof photo upload, attach and removal. |
+| `progress/` | `/progress` | Current and longest streak, study calendar, estimate against actual per topic. |
+| `reports/` | `/reports` | Weekly report and estimation trend. |
+| `plans/` | `/plans` | A day's plan: read it, add or remove topics. |
+| `friends/` | `/friends` | Search users, send and answer requests, list and remove friends. |
+| `feed/` | `/feed` | Friends' shared sessions, and adding or removing a reaction. |
+
+**Client components.** `src/components/` has one folder per page or feature.
+
+| Folder | One-liner |
+| --- | --- |
+| `app/` | `AppLayout`: the shell around logged-in pages (bottom tab bar or laptop sidebar, running-session bar). |
+| `auth/` | `AuthShell`: layout shared by the auth pages. |
+| `landing/` | Sections of the public landing page. |
+| `today/` | Today page parts: plan list, week strip, timers, focus view, sound mixer, Spotify picker, streak badge and milestones sheet. |
+| `topics/` | Estimate fields and progress bars for the topics page. |
+| `insights/` | This week, estimate against actual, weekly report, estimation trend, session history, study calendar, CSV export. |
+| `socials/` | Friends list, requests, search, feed and reactions. |
+| `profile/` | Profile header, streak card, all-time stats, account settings, install row. |
+| `proof/` | `ProofButton`: pick, shrink and upload a proof photo. |
+| `install/` | "Add to home screen" button and card. |
+| `ui/` | Shared pieces: loader, skeletons, empty state, shared class strings, subject colours. |
 
 **Suggested README line per folder** (if your instructor wants folder-level docs, put a short `README.md` in each, or paste these into the root README):
 
@@ -124,9 +159,9 @@ StreakLy/
 | `client/src/auth/` | Holds the current login session and the route guards that use it. |
 | `client/src/pages/` | Top-level screens. Each file matches one route in `App.tsx`. |
 | `client/src/components/` | Reusable pieces of pages, grouped by the page that uses them. |
-| `client/src/lib/` | One-time setup for outside services, shared across the app. |
+| `client/src/lib/` | Shared helpers: API calls and cache, Supabase setup, install prompt, sound engine. |
 | `server/src/middleware/` | Express middleware that runs before route handlers. |
-| `server/src/subjects/` | Subjects API, split into routes (URLs), controller (HTTP), and model (SQL). |
+| `server/src/subjects/` | Subjects API, split into routes (URLs), controller (HTTP), and model (SQL). The other feature folders follow the same split. |
 | `db/` | Database schema. Files are numbered and must run in order. |
 
 ---
@@ -154,7 +189,7 @@ Login.tsx ─ signInWithPassword() ─▶ Supabase
 AuthProvider.tsx stores the session ─▶ useAuth() gives it to any component
                                         │
        ┌────────────────────────────────┴───────────────────────────┐
-RedirectIfAuthed (/, /login, /signup)                RequireAuth (/today)
+RedirectIfAuthed (/, /login, /signup)                RequireAuth (/today, /subjects, ...)
   logged in  → go to /today (or where they were)       logged out → go to /login
 ```
 
@@ -163,9 +198,9 @@ RedirectIfAuthed (/, /login, /signup)                RequireAuth (/today)
 ```
 client ─ GET /me  (header: Authorization: Bearer <token>)
             │
-server  requireAuth ─ supabase.auth.getUser(token) ─ sets res.locals.userId
+server  requireAuth ─ supabase.auth.getUser(token) ─ sets res.locals.userId (app.ts mounts the routers)
             │
-        /me route ─ SELECT name FROM profiles WHERE id = $1
+        /me route ─ profile controller reads this user's row from profiles
 ```
 
 ### Handling a subjects request
@@ -194,7 +229,7 @@ Used across `auth/` and `ResetPassword.tsx`. Worth knowing before reading any of
 
 ## 3. Environment variables
 
-Copy `client/.env.example` and `server/.env.example` to `.env` in the same folder and fill in the values. Both apps stop at startup with an error if a required value is missing.
+Copy `client/.env.example` and `server/.env.example` to `.env` in the same folder and fill in the values. Both apps stop at startup with an error if a required Supabase or database value is missing. For the server that includes `SUPABASE_SERVICE_ROLE_KEY`.
 
 | App | Variable | Used in | Purpose |
 | --- | --- | --- | --- |
@@ -202,18 +237,22 @@ Copy `client/.env.example` and `server/.env.example` to `.env` in the same folde
 | client | `VITE_SUPABASE_ANON_KEY` | `lib/supabase.ts` | Public key. Safe in the browser; the database's rules decide access. |
 | client | `VITE_API_URL` | `lib/api.ts` | Base URL of the Express API |
 | server | `DATABASE_URL` | `config/db.ts` | PostgreSQL connection string |
-| server | `SUPABASE_URL` | `lib/supabase.ts` | Same project URL, for token checks |
-| server | `SUPABASE_ANON_KEY` | `lib/supabase.ts` | Same public key |
-| server | `CLIENT_ORIGIN` | `index.ts` | Which site may call the API (CORS). Defaults to `http://localhost:5173`. |
+| server | `SUPABASE_URL` | `lib/supabase.ts`, `lib/storage.ts`, tests | Same project URL, for token checks and photo storage |
+| server | `SUPABASE_ANON_KEY` | `lib/supabase.ts`, `test/getTestToken.ts` | Same public key |
+| server | `CLIENT_ORIGIN` | `app.ts` | Which site may call the API (CORS). Defaults to `http://localhost:5173`. |
 | server | `PORT` | `index.ts` | Port to listen on. Defaults to 3000. |
-| server | `SUPABASE_SERVICE_ROLE_KEY` | `lib/storage.ts`, `scripts/seed.ts` | Proof photo storage and the Auth admin API. Server only. |
-| server | `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` (and `TEST_USER2_*`, `TEST_USER3_*`) | `test/getTestToken.ts`, `scripts/seed.ts` | Demo accounts for `npm test` and `npm run seed` |
+| server | `SUPABASE_SERVICE_ROLE_KEY` | `lib/storage.ts`, `scripts/seed.ts`, `sessions/proof.test.ts` | Proof photo storage and the Auth admin API. Server only. |
+| server | `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` (and `TEST_USER2_*`, `TEST_USER3_*`) | `test/getTestToken.ts`, `scripts/seed.ts`, `scripts/streak.ts` | Demo accounts for `npm test`, `npm run seed` and `npm run streak` (the streak script reads only `TEST_USER3_EMAIL` and the other two emails, to refuse a clash) |
 
 ---
 
 ## 4. File reference
 
-Format for each file: **Purpose**, then **Functions/exports**, then **Suggested comments**.
+Format for each file: **Purpose**, then **Functions/exports**, then **Suggested comments** (already in the code since 2026-12-06).
+
+Files with an entry here: `main.tsx`, `App.tsx`, `vercel.json`, `lib/supabase.ts`, the four files in `auth/`, the auth pages and `Today.tsx`, `AuthShell.tsx`, the landing components, `index.css`, the server's `index.ts`, `config/db.ts`, `lib/supabase.ts`, `middleware/requireAuth.ts` and the `subjects/` files, and the first two SQL files. Everything else is described in the [Project map](#1-project-map) only.
+
+Where code has changed since an entry was written, the entry says so in an **Update** note.
 
 ### 4.1 Client: entry and routing
 
@@ -221,7 +260,7 @@ Format for each file: **Purpose**, then **Functions/exports**, then **Suggested 
 
 **Purpose:** Starts the React app inside `<div id="root">` in `index.html`.
 
-The wrapper order matters. `BrowserRouter` is outermost so every component can use router hooks. `AuthProvider` sits inside it so the guards inside `App` can read the session.
+The wrapper order matters. `BrowserRouter` is outermost so every component can use router hooks. `AuthProvider` sits inside it so the guards inside `App` can read the session. Before rendering, `listenForInstall()` starts listening for the browser's install offer (see `lib/install.ts`).
 
 **Suggested comments**
 
@@ -239,7 +278,7 @@ createRoot(document.getElementById("root")!).render(
 
 | Function | What it does |
 |---|---|
-| `App()` | Returns the `<Routes>` tree. Layout routes (`<Route element={<Guard />}>` with no `path`) wrap child routes so the guard runs first. |
+| `App()` | Returns the `<Routes>` tree. Layout routes (`<Route element={<Guard />}>` with no `path`) wrap child routes so the guard runs first. The logged-in pages sit inside `AppLayout` (navigation), and a `*` route shows `NotFound`. |
 
 **Suggested comments**
 
@@ -275,7 +314,7 @@ function App() {
 
 **Purpose:** Tells Vercel to serve `index.html` for every URL. Without it, refreshing `/today` gives a 404 because no `today` file exists on the server. React Router then reads the URL and shows the right page.
 
-JSON doesn't allow comments, so document this in the README or here.
+JSON doesn't allow comments, so document this in the README or here. It also sends response headers: `X-Frame-Options: DENY` and CSP `frame-ancestors 'none'` (no embedding in other sites), `X-Content-Type-Options: nosniff` and `Referrer-Policy`.
 
 ---
 
@@ -289,7 +328,7 @@ JSON doesn't allow comments, so document this in the README or here.
 |---|---|
 | `supabase` | The shared client. Import it; don't create another one. |
 
-**Suggested comments** (replace the current STEP comments, see [5.3](#53-leftover-tutorial-comments-in-libsupabasets))
+**Suggested comments** (already in the code; the STEP notes are gone, see [5.3](#53-leftover-tutorial-comments-in-libsupabasets))
 
 ```ts
 /**
@@ -589,27 +628,11 @@ export default function ResetPassword() {
 
 #### `client/src/pages/Today.tsx`
 
-**Purpose:** The main logged-in page. Right now it is a placeholder with a log-out button.
+> **Update (2026-12-14):** Today is no longer a placeholder, and the log-out button moved to Profile (`components/profile/LogoutConfirm.tsx`), which still calls `supabase.auth.signOut()` and relies on `RequireAuth` to redirect to `/login`.
 
-| Function | What it does |
-|---|---|
-| `handleLogout()` | Calls `signOut`. On success, `RequireAuth` sees `session === null` and redirects to `/login`. |
+**Purpose:** The home screen after login. It shows the streak badge and week strip, today's plan, the session timer and Pomodoro (with the focus view, sounds and Spotify), and manual entry. Its parts live in `components/today/`.
 
-**Suggested comments**
-
-```tsx
-/**
- * Today page: the user's home after login.
- *
- * TODO: Replace placeholder with today's plan and study timer.
- */
-export default function Today() {
-```
-
-```tsx
-  // No navigate() needed: after signOut, RequireAuth redirects to /login.
-  async function handleLogout() {
-```
+It loads the streak, week, plan, topics and sessions through `lib/api.ts`. If all five are in the GET cache from an earlier visit, it draws them straight away and refreshes behind them. `Today()` has no doc comment in the code yet.
 
 ---
 
@@ -859,56 +882,21 @@ export default function Footer() {
 
 > **Update (2026-12-06):** the app, middleware and `/health` routes now live in `server/src/app.ts`, and `index.ts` only starts it (tests import `app` directly). `/me` moved to `server/src/profile/` (GET, PATCH, DELETE). The comments below are in those files now.
 
-**Purpose:** Creates the Express app, sets middleware, defines routes, and starts listening.
+**Purpose:** Starts the API. It imports `app` from `app.ts` and listens on `PORT` (default 3000). `listen()` lives here so tests can import the app without opening a port.
 
-| Route | Auth | What it does |
+**`server/src/app.ts`** builds the app:
+
+| Step or route | Auth | What it does |
 | --- | --- | --- |
-| `GET /me` | Yes | Returns the logged-in user's profile name. 404 if no profile row. |
+| `app.disable("x-powered-by")` | n/a | Stops the API announcing it is Express. |
+| `cors({ origin: CLIENT_ORIGIN })` | n/a | Only the frontend may call the API from a browser (default `http://localhost:5173`). |
+| `express.json()` | n/a | Reads JSON bodies. Bodies over 100 kB get a 413 from the error handler. |
+| `/me`, `/subjects`, `/topics`, `/sessions`, `/progress`, `/reports`, `/plans`, `/friends`, `/feed` | Yes | Mount one router per feature (see the table in the [Project map](#1-project-map)). Each router applies `requireAuth` itself. |
 | `GET /health` | No | Returns `{ ok: true }` if the server is up. |
 | `GET /health/db` | No | Runs `select 1` to check the database connection. |
-| `/subjects` | Yes | Mounts the subjects router. See [`subjects.routes.ts`](#serversrcsubjectssubjectsroutests). |
+| Error handler | n/a | Bad JSON gives 422, an oversized body 413, anything else a plain 500 without a stack trace. |
 
-**Suggested comments**
-
-```ts
-/**
- * StreakLy API server.
- *
- * Every route that reads user data must use requireAuth, which sets
- * res.locals.userId from the verified token.
- */
-```
-
-```ts
-// Only the frontend may call this API from a browser.
-app.use(
-  cors({
-```
-
-```ts
-/**
- * GET /me — the logged-in user's profile.
- *
- * @returns 200 `{ profile: { name } }`, 404 if no profile, 500 on DB error.
- */
-app.get("/me", requireAuth, async (_req, res) => {
-```
-
-```ts
-    // $1 placeholder, never string concatenation: prevents SQL injection.
-    // userId comes from the verified token, never from the request body.
-    const result = await pool.query("SELECT name FROM profiles WHERE id = $1", [
-```
-
-```ts
-/** GET /health — confirms the server is running. */
-app.get("/health", (req, res) => {
-```
-
-```ts
-/** GET /health/db — server can reach the database. */
-app.get("/health/db", async (req, res) => {
-```
+The doc comments that this section used to suggest are now in `app.ts`, `index.ts` and `profile/profile.controller.ts`.
 
 ---
 
@@ -1219,6 +1207,8 @@ create function public.handle_new_user() returns trigger language plpgsql securi
 
 Issues found while writing this guide. These are the "legacy code" smells: misleading comments, template leftovers, and repetition. Fix them, or list them in the deliverable as identified issues.
 
+**Status (rechecked against the code on 2026-12-14):** 5.1 to 5.5, 5.7 and 5.8 are resolved. 5.6, three of the four items in 5.9, and 5.10 still apply.
+
 ### 5.1 Inaccurate comment in `requireAuth.ts`
 
 **Fixed (2026-12-06).** The comment now reads `Expected format: "Bearer <token>"`.
@@ -1259,10 +1249,12 @@ Outside JSX this is an empty code block holding a comment, which Prettier format
 
 ### 5.6 Repeated code
 
+**Still open (2026-12-14):** the password input is still written out in each of `Login.tsx`, `SignUp.tsx` and `ResetPassword.tsx`, and `components/auth/` holds only `AuthShell.tsx`.
+
 - The show/hide password input (input + eye button, about 25 lines) is copied in `Login.tsx`, `SignUp.tsx`, and `ResetPassword.tsx`. A `PasswordInput` component in `components/auth/` would put it in one place.
 - The same long input `className` appears in all four auth pages. A shared component or constant would mean one edit changes all of them.
 - All four auth pages repeat the same `loading` / `message` / `try-catch-finally` flow (see the pattern in [4.4](#44-client-pages)).
-- `addSubject` and `renameSubject` repeat the name validation, and `renameSubject` and `setSubjectArchived` repeat the database error handling.
+- The name check and the 404 and 409 handling are still repeated in each subjects handler, though `parseName` and `dbErrors.ts` now hold the shared parts.
 
 ### 5.7 Possibly unused files (Vite template leftovers)
 
@@ -1279,7 +1271,7 @@ Search the project once more before deleting.
 
 ### 5.8 No `.env.example` files
 
-Done (2026-12-02): `client/.env.example` and `server/.env.example` list every variable with a placeholder value (see [Section 3](#3-environment-variables)).
+**Fixed (2026-12-02).** `client/.env.example` and `server/.env.example` list every variable with a placeholder value (see [Section 3](#3-environment-variables)).
 
 ### 5.9 Small cleanups
 
@@ -1290,17 +1282,16 @@ Done (2026-12-02): `client/.env.example` and `server/.env.example` list every va
 
 ### 5.10 `/reset-password` accepts any session
 
-[ResetPassword.tsx:48](../client/src/pages/ResetPassword.tsx#L48) only checks that a session exists. A user who is already logged in can open `/reset-password` directly and get the new-password form without using an email link. Fix this by allowing the form only after Supabase fires the `PASSWORD_RECOVERY` auth event.
+**Still open (2026-12-14).** [ResetPassword.tsx](../client/src/pages/ResetPassword.tsx) only checks that a session exists (`session === null` shows "Link expired"). A user who is already logged in can open `/reset-password` directly and get the new-password form without using an email link. Fix this by allowing the form only after Supabase fires the `PASSWORD_RECOVERY` auth event.
 
 ---
 
 ## 6. Function and comment list (LMS submission)
 
-This is the list the activity asks for. Before submitting:
+This is the list the activity asks for. The comments in it were added to the code on 2026-12-06 (commit `940e4a5`), so the code and this list should match. Before submitting:
 
-1. Paste each comment directly above its function, replacing any existing comment on that function.
-2. Add the line-level comments from [Section 4](#4-file-reference) for code that isn't immediately understandable.
-3. If you reword a comment in the code, make the same change here so the list matches.
+1. Check that each comment still matches the function. If you reword a comment in the code, make the same change here.
+2. Check the line-level comments from [Section 4](#4-file-reference) are still in the code.
 
 ### Client: app and auth
 
@@ -1326,8 +1317,8 @@ This is the list the activity asks for. Before submitting:
 | `ForgotPassword.handleSubmit` | `client/src/pages/ForgotPassword.tsx` | Requests a reset email whose link returns to this site's /reset-password page. |
 | `ResetPassword` | `client/src/pages/ResetPassword.tsx` | Reset-password page, opened from the link in the reset email. The link signs the user in with a temporary session. With no session the link is invalid or used, so we show "Link expired" instead of the form. |
 | `ResetPassword.handleSubmit` | `client/src/pages/ResetPassword.tsx` | Saves the new password, then signs out so the user logs in again with it. |
-| `Today` | `client/src/pages/Today.tsx` | Today page: the user's home after login. TODO: Replace placeholder with today's plan and study timer. |
-| `Today.handleLogout` | `client/src/pages/Today.tsx` | No navigate() needed: after signOut, RequireAuth redirects to /login. |
+| `Today` | `client/src/pages/Today.tsx` | No comment in the code yet. Suggested: Today page: the user's home after login. Shows the streak, week, today's plan and the session timers. |
+| `LogoutConfirm.handleLogout` | `client/src/components/profile/LogoutConfirm.tsx` | No navigate() here: the route guard sends logged-out users away by itself. (This replaces `Today.handleLogout`, which moved to Profile.) |
 
 ### Client: landing components
 
