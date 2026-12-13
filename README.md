@@ -31,7 +31,7 @@
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
   <img src="https://img.shields.io/badge/Vite_8-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 8">
   <img src="https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
-  <img src="https://img.shields.io/badge/Node.js_22%2B-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22+">
+  <img src="https://img.shields.io/badge/Node.js_22.13%2B-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22.13+">
   <img src="https://img.shields.io/badge/Express_5-000000?style=flat-square&logo=express&logoColor=white" alt="Express 5">
   <img src="https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase">
   <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
@@ -72,16 +72,19 @@ Students often study in bursts and underestimate how long a topic will take. Str
 
 ## Features
 
-The features follow the three groups in the [requirements](docs/requirements.md).
+The first three groups follow the [requirements](docs/requirements.md), with a few extras such as streak milestones and Spotify. The last one covers how the app runs on phones and laptops.
 
 ### Core tracking
 
 - **Accounts.** Sign up, log in, stay logged in between visits, and log out. Reset a forgotten password from an email link. Change your password (other devices are signed out) or delete your account from Profile.
-- **Subjects and topics.** Group topics by course and give each topic an estimate in hours. Subjects and topics are archived, not deleted, so past sessions and reports stay correct.
+- **Subjects and topics.** Group topics by course and give each topic an estimate in hours. Subjects and topics are archived, not deleted, so past sessions and weekly reports stay correct.
 - **Daily plan.** Pick the topics for today and see the total planned time next to what you have done so far.
-- **Session timer.** Start and stop a timer tied to a topic, switch to Pomodoro focus and break intervals, or log a past session by its start and end time. Optional focus audio plays soft brown noise made in the browser.
-- **Streaks and calendar.** See your current and longest streak. Any session counts the day. A study calendar on Profile marks the days you studied.
-- **Analytics.** See this week's time, days studied and subject balance, plus estimated against actual hours for every topic and subject.
+- **Session timer.** Time a topic with a stopwatch or a Pomodoro (25 minutes of focus, 5 of break), or log a past session by its start and end time. A running session survives a refresh and shows on every page of the app.
+- **Focus audio.** Play brown noise, pink noise, rain, wind or ocean, all generated in the browser. Start from one of three presets or set each level in the mixer.
+- **Sound effects.** Bells mark the end of each Pomodoro focus block and break, and a short tone confirms other saved sessions. One switch turns them off.
+- **Spotify.** Pick one of three playlists or paste a playlist, album or track link, then play it in Spotify's embedded player or open it in Spotify.
+- **Streaks and calendar.** See your current and longest streak. Any session counts the day. Milestones at 1, 3, 7, 14, 30, 100, 200 and 365 days light up more squares on your streak badge. Tap the badge on Today to see them all. A study calendar on Profile marks the days you studied.
+- **Analytics.** See this week's time, days studied and subject balance, plus estimated against actual hours for each active subject. Open a subject to compare its topics.
 
 ### Peer accountability
 
@@ -92,9 +95,14 @@ The features follow the three groups in the [requirements](docs/requirements.md)
 
 ### Reporting
 
-- **Weekly report.** Step through past weeks to see time studied, days studied and hours per day, and export a week as a CSV file.
-- **Estimation trend.** For each subject, see how long each topic took compared with your estimate, oldest first.
+- **Weekly summary.** Step through past weeks to see time studied, days studied and hours per day, and export a week as a CSV file.
+- **Estimation trend.** For each active subject, see how long each topic you have studied took compared with your estimate, oldest first.
 - **History and export.** List every session, filter by subject and date range, and export your history as CSV.
+
+### Phone and laptop
+
+- **Installable app.** Install StreakLy from Profile or the landing page and open it in its own window. On Android and computers, the install button appears in browsers that support it, such as Chrome and Edge. On iPhone and iPad, it shows the Share → Add to Home Screen steps. The app still needs an internet connection.
+- **Laptop layout.** On a laptop-width screen with a mouse or trackpad, a sidebar replaces the bottom tab bar and pages use the extra width.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -124,10 +132,10 @@ Phone screens (390 × 844) from the seeded demo account, Sam Reyes.
 | Layer | Technology |
 | --- | --- |
 | Front end | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 7, Phosphor Icons |
-| Back end | Node.js 22+, Express 5, TypeScript, `pg` (node-postgres) |
+| Back end | Node.js 22.13+, Express 5, TypeScript, `pg` (node-postgres) |
 | Database, auth and storage | Supabase: PostgreSQL, Supabase Auth, Supabase Storage |
 | Hosting | Vercel (client), Render (API), Supabase (database, auth, storage) |
-| Testing | Vitest and Supertest (API tests against the real database) |
+| Testing | Vitest and Supertest (API tests against the real database), Vitest (client unit tests) |
 | Tooling | ESLint (client), Husky and commitlint (Conventional Commits on every commit message) |
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -152,7 +160,7 @@ flowchart LR
 
 Only the API talks to the database. [DATA-MANAGEMENT.md](docs/submission/DATA-MANAGEMENT.md) has the full security model.
 
-- The API checks the Supabase token on every request.
+- The API checks the Supabase token on every request except the two health checks (`/health` and `/health/db`).
 - The user id comes only from the token.
 - Row Level Security is on, with no public access.
 - Proof photos stay in a private bucket behind short-lived signed links.
@@ -161,7 +169,7 @@ Only the API talks to the database. [DATA-MANAGEMENT.md](docs/submission/DATA-MA
 
 ## Getting started
 
-You need [Node.js](https://nodejs.org/) 22 or later and a [Supabase](https://supabase.com/) project.
+You need [Node.js](https://nodejs.org/) 22.13 or a later LTS version, and a [Supabase](https://supabase.com/) project.
 
 ### Local setup
 
@@ -171,12 +179,14 @@ You need [Node.js](https://nodejs.org/) 22 or later and a [Supabase](https://sup
    git clone https://github.com/Geoffkai/StreakLy.git
    cd StreakLy
    npm install
-   cd server && npm install
-   cd ../client && npm install
+   cd server
+   npm install
+   cd ../client
+   npm install
    cd ..
    ```
 
-2. In the Supabase SQL editor, run the files in `db/` in order (001 to 004).
+2. In the Supabase SQL editor, run the files in `db/` in order (001 to 004). To test sign-up and password reset locally, also add `http://localhost:5173/today` and `http://localhost:5173/reset-password` to the Redirect URLs (Authentication → URL Configuration).
 
 3. Copy the example env files and fill them in (see [Environment variables](#environment-variables)).
 
@@ -192,21 +202,33 @@ You need [Node.js](https://nodejs.org/) 22 or later and a [Supabase](https://sup
    npm run seed
    ```
 
-   The seed also creates test user 3. Its dates count back from today, so run it on the day you test. [SAMPLE-LOGINS.md](docs/submission/SAMPLE-LOGINS.md) lists the accounts.
+   The seed also creates test user 3 if its login is in `server/.env`. The seeded dates count back from today, so run it on the day you test. [SAMPLE-LOGINS.md](docs/submission/SAMPLE-LOGINS.md) lists the accounts.
+
+   Optional: to show the streak milestones, give test user 3 a long streak. This needs user 3's login in `server/.env` and one seed run first. From `server/`, pass a whole number of days up to 800 (0 removes the streak).
+
+   ```bash
+   npm run streak -- 100
+   ```
+
+   The streak ends yesterday, so logging a session today makes it 101. Running the seed again removes it.
 
 5. Start the API and the client in two terminals from the repository root.
 
    ```bash
-   cd server && npm run dev   # API on port 3000
+   cd server
+   npm run dev   # API on port 3000
    ```
 
    ```bash
-   cd client && npm run dev   # client on port 5173
+   cd client
+   npm run dev   # client on port 5173
    ```
 
    Open <http://localhost:5173>. To check the API, visit <http://localhost:3000/health/db>.
 
 ### Environment variables
+
+The server does not start without `DATABASE_URL` and the three `SUPABASE_` values.
 
 | Variable | Where | Purpose |
 | --- | --- | --- |
@@ -215,10 +237,10 @@ You need [Node.js](https://nodejs.org/) 22 or later and a [Supabase](https://sup
 | `DATABASE_URL` | `server/.env` | Postgres connection string (Project Settings → Database, pooler) |
 | `SUPABASE_URL` | `server/.env` | Project URL (Project Settings → API) |
 | `SUPABASE_ANON_KEY` | `server/.env` | Public anon key, used to check login tokens |
-| `SUPABASE_SERVICE_ROLE_KEY` | `server/.env` | Storage and Auth admin access. Required |
+| `SUPABASE_SERVICE_ROLE_KEY` | `server/.env` | Storage and Auth admin access |
 | `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` | `server/.env` | Test user 1 (Sam), for tests and the seed |
 | `TEST_USER2_EMAIL`, `TEST_USER2_PASSWORD` | `server/.env` | Test user 2 (Mika), for tests and the seed |
-| `TEST_USER3_EMAIL`, `TEST_USER3_PASSWORD` | `server/.env` | Test user 3 (Ari), optional |
+| `TEST_USER3_EMAIL`, `TEST_USER3_PASSWORD` | `server/.env` | Test user 3 (Ari), optional. Needed for `npm run streak` |
 | `VITE_API_URL` | `client/.env` | API base URL |
 | `VITE_SUPABASE_URL` | `client/.env` | Same as `SUPABASE_URL` |
 | `VITE_SUPABASE_ANON_KEY` | `client/.env` | Same as `SUPABASE_ANON_KEY` |
@@ -230,15 +252,24 @@ You need [Node.js](https://nodejs.org/) 22 or later and a [Supabase](https://sup
 
 ## Running tests
 
-The Vitest and Supertest tests run against the real Supabase database with the test accounts in `server/.env`. They remove the friendship between test users 1 and 2, so run the seed again afterwards.
+The client and the server each have their own test suite. Run both from the repository root.
+
+**Client.** 56 unit tests for the focus audio and streak milestone logic. They do not use the database.
 
 ```bash
-cd server
-npm test
-npm run seed
+npm test --prefix client
 ```
 
-The [test specification](docs/submission/TEST-SPECIFICATION.md) lists all 274 cases. As of 2026-12-02, all 258 automated tests pass.
+**Server.** 260 tests: 241 API tests and 19 validation unit tests. The API tests run against the real Supabase database with the test accounts in `server/.env`. They remove the friendship between test users 1 and 2, so run the seed again afterwards.
+
+```bash
+npm test --prefix server
+npm run seed --prefix server
+```
+
+All client tests passed on 2026-12-14. The last recorded full server run, on 2026-12-06, also passed.
+
+The [test specification](docs/submission/TEST-SPECIFICATION.md) describes 274 cases, automated and manual, with the status of each. It was written before the 56 client tests and two of the server tests were added, so its count differs from the totals above.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -254,13 +285,13 @@ StreakLy/
 └── LICENSE
 ```
 
-[CODE-GUIDE.md](docs/CODE-GUIDE.md) explains every directory and file.
+[CODE-GUIDE.md](docs/CODE-GUIDE.md) explains how the main pieces connect and walks through the core files.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Deployment
 
-The client runs on Vercel, the API on Render, and the database, auth and photo storage on Supabase. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) has the settings for each service.
+The client runs on Vercel, the API on Render, and the database, auth and photo storage on Supabase. [DEPLOYMENT.md](docs/DEPLOYMENT.md) has the settings for each service. On Render's free plan the API sleeps when idle, so the first request after a quiet spell can take up to a minute.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -268,12 +299,12 @@ The client runs on Vercel, the API on Render, and the database, auth and photo s
 
 - [requirements.md](docs/requirements.md): user stories, use cases and traceability
 - [PRODUCT.md](docs/PRODUCT.md): users and product principles
-- [CODE-GUIDE.md](docs/CODE-GUIDE.md): every directory, file and function
+- [CODE-GUIDE.md](docs/CODE-GUIDE.md): how the code fits together, with notes on the core files
 - [API.md](docs/API.md): API routes
 - [DEPLOYMENT.md](docs/DEPLOYMENT.md): Render, Vercel and Supabase Auth settings
 - [STREAKLY-DEVLOG.md](docs/STREAKLY-DEVLOG.md): build log and design decisions
 - [VITEST-CHEATSHEET.md](docs/VITEST-CHEATSHEET.md): writing and running tests
-- [TEST-SPECIFICATION.md](docs/submission/TEST-SPECIFICATION.md): all 274 test cases with status
+- [TEST-SPECIFICATION.md](docs/submission/TEST-SPECIFICATION.md): 274 test cases and their status
 - [SAMPLE-LOGINS.md](docs/submission/SAMPLE-LOGINS.md): sample accounts
 - [TEST-DATASETS.md](docs/submission/TEST-DATASETS.md): what the seed creates
 - [DATA-MANAGEMENT.md](docs/submission/DATA-MANAGEMENT.md): data handling, access control and secrets
@@ -296,6 +327,7 @@ GitHub: [@Geoffkai](https://github.com/Geoffkai)
 - [Supabase](https://supabase.com/) for the database, authentication and storage
 - [Phosphor Icons](https://phosphoricons.com/) for the interface icons
 - [Google Fonts](https://fonts.google.com/) for Bricolage Grotesque and Plus Jakarta Sans
+- [Spotify](https://open.spotify.com/) for the embedded player
 - [Vercel](https://vercel.com/) and [Render](https://render.com/) for hosting
 - [Shields.io](https://shields.io/) for the badges
 
