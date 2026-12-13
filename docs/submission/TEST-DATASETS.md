@@ -97,6 +97,7 @@ One plan dated the seed day with Partial Derivatives (3 h), Software Testing (2.
 - If `TEST_USER3_EMAIL` and `TEST_USER3_PASSWORD` are set, the seed creates the account through the Supabase admin API (email already confirmed) when it does not exist yet, and names it "Ari Cruz".
 - Every run deletes all of Ari's subjects (and so topics and sessions), plans, reactions and friendships, then adds **one pending friend request from Ari to Sam**.
 - If the variables are missing, the seed prints a note and skips Ari.
+- **`npm run streak -- N` changes Ari.** It is a separate demo script (`server/src/scripts/streak.ts`), not part of the seed. For a whole number N from 0 to 800 (default 366) it replaces Ari's subject "Streak demo" with one topic, "Daily review" (999 h estimate), and one 25-minute session on each of the N days up to and including yesterday. Today is left open, so the streak is N and becomes N + 1 once Ari logs a session today. `N = 0` only deletes the subject. It touches nothing else and needs `TEST_USER3_EMAIL` and an existing Ari profile (it does not read the password). While it is in place, Ari has data, so the empty-state checks below do not hold. The next `npm run seed` deletes all of Ari's subjects, including "Streak demo".
 
 ## 6. Friendships and reactions (tables `friendships`, `reactions`)
 
@@ -153,7 +154,7 @@ npm run seed
 |---|---|
 | Sam | Subjects with the seed's names (CMSC 128, Math 55, Physics 71, STAT 105, PE 2), and through cascades their topics, sessions, plan items and reactions; the plan for the seed day; the Sam–Mika friendship |
 | Mika | Subjects with the seed's names (CMSC 142, Math 55), with the same cascades |
-| Ari | All subjects, plans, reactions and friendships |
+| Ari | All subjects (including a "Streak demo" subject made by `npm run streak`), plans, reactions and friendships |
 | Storage | Proof photos of the sessions removed above (done after the database commit) |
 
 **What it keeps:** anything else in the accounts, such as a subject with another name, or plans on other days.

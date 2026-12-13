@@ -1,6 +1,6 @@
 # Vitest Cheat Sheet
 
-A quick reference for writing and running tests in `server/`. The examples use made-up functions, not StreakLy code.
+A quick reference for writing and running tests in `server/`. The examples use made-up functions, not StreakLy code. The client has its own small suite; see section 11.
 
 ---
 
@@ -179,3 +179,15 @@ Read this before changing anything. Decide whether the **code** is wrong or the 
 3. **Refactor:** clean up while the tests stay green.
 
 If a new test passes right away, it may not be testing anything new.
+
+---
+
+## 11. Client tests
+
+The client (`client/`) has its own Vitest suite, separate from the server's.
+
+- Run `npm test` inside `client/`. It runs `vitest run` once and stops.
+- It needs **no database, no `.env` and no network**. The tests call plain functions only (no components, no browser).
+- The test files sit next to the code, as in section 1: `src/lib/sound/*.test.ts` (sound layers, saved settings, chime timing, save sound, Spotify links) and `src/components/today/tiers.test.ts` (streak milestones).
+- The server's `--no-file-parallelism` flag is not needed here, because the files share nothing.
+- Everything else in this sheet (matchers, naming, hooks, reading failures) applies the same way.

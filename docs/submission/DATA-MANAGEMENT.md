@@ -27,7 +27,7 @@ All data lives in one Supabase project: a PostgreSQL database, Supabase Auth, an
 | `reactions` | Fire, clap or heart on a friend's session | Social activity | `user_id` |
 | Storage bucket `proofs` (added 2026-12-02, `003_proof_photos.sql`) | Proof photos, at `<userId>/<sessionId>/<uuid>.jpg` (or `.png`, `.webp`) | **Yes**: a photo may show the person, their notes or their room | first folder of the path |
 
-StreakLy does not collect phone numbers, addresses, school IDs, location or payment data. The browser keeps only the Supabase login session and, while a timer runs, the timer's start time in `localStorage` (D37).
+StreakLy does not collect phone numbers, addresses, school IDs, location or payment data. The browser keeps the Supabase login session and a few settings in `localStorage`, none of them personal data: the running timer or Pomodoro (`streakly.timer`, `streakly.pomodoro`, D37), the last streak milestone shown (`streakly.tier`), the focus sound mix, volume, effects switch and chosen Spotify item (`streakly.sound`), two markers that stop a chime or save sound from playing twice (`streakly.chime`, `streakly.saveSound`) and whether the install tip was dismissed (`streakly.installTip`). `sessionStorage` holds only how many rows each list had (`streakly.count.*`, `streakly.countOwner`), so a loading skeleton is about the right height. The running timer and Pomodoro are cleared on log out and on account deletion; the other keys are settings and stay on the device. The Spotify player is loaded from Spotify (`open.spotify.com`) only after a person taps **Play here**; StreakLy sends Spotify no account data and has no Spotify login or key.
 
 ## 2. Access control
 
@@ -86,10 +86,10 @@ Every input is checked twice: by the server before the query, and by database co
 | Subject and topic names | Must be text; spaces trimmed; not empty | 422 |
 | Profile name (`PATCH /me`) | Text; spaces trimmed; 1 to 50 characters; no control characters and no invisible or direction-changing characters (zero-width spaces, left-to-right and right-to-left marks and overrides, word joiners, byte-order mark). The zero-width joiner stays allowed so emoji work. These characters could make a name look like someone else's in search and the feed | 422 "Name must be 1 to 50 characters" |
 | `today` for friends' streaks | A real `YYYY-MM-DD` day within one day of the server's UTC date | 422 |
-| Estimated hours | A number (not text), above 0, at most 999.99 | 422 |
-| Session start and end | Real timestamps; end after start; duration at least 1 second; end not in the future | 422 |
+| Estimated hours | A number (not text), rounded to 2 decimals first, then above 0 and at most 999.99 (so 0.001 and 999.996 are refused) | 422 |
+| Session start and end | Real timestamps; end after start; duration at least 1 second and at most 24 hours; end not in the future | 422 |
 | Session duration | **Computed by the server** from start and end. A duration sent by the client is ignored (D23) | (ignored) |
-| `local_date`, plan dates, report and calendar dates | Exactly `YYYY-MM-DD` and a real calendar day (no 30 February, no year 0000) | 422 |
+| `local_date`, plan dates, report and calendar dates | Exactly `YYYY-MM-DD` and a real calendar day (no 30 February, no year 0000). A session's `local_date` must also be within one day of the start's UTC date | 422 |
 | Calendar range | `from` not after `to`; at most 366 days | 422 |
 | `is_shared`, `is_archived` | Must be `true` or `false` | 422 |
 | Reaction type | `fire`, `clap` or `heart` | 422 |
@@ -100,6 +100,7 @@ Every input is checked twice: by the server before the query, and by database co
 | Proof photo upload count | Fewer than 3 files already in the session's folder | 429 |
 | Proof photo file | Storage checks the **declared** content type against the bucket's list (JPEG, PNG, WebP) and the 5 MB limit. It does **not** inspect the bytes, so a file could claim to be an image without being one. The app only shows photos in an `<img>` tag from the Supabase domain (`supabase.co`), never from the app's own domain, so such a file cannot run script in StreakLy | (rejected by Storage) |
 | Request body | Must be valid JSON | 422 (D35) |
+| Request body size | At most 100 kB (the Express default) | 413 "Request body is too large" |
 
 ### 3.2 Database constraints
 

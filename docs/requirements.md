@@ -284,7 +284,7 @@ All design diagrams are marked **Completed** in PR5.
 
 ## Project Status
 
-As of **2026-12-04**:
+As of **2026-12-04** (client tests: 2026-12-14):
 
 | Phase | Status |
 |---|---|
@@ -294,7 +294,7 @@ As of **2026-12-04**:
 | Design models (UCD, SD, CD) | ✅ Completed |
 | Package diagram + schema | ✅ Completed |
 | Implementation (all features) | ✅ Done (all 28 stories) |
-| Test specification | 🔄 Drafted (`docs/submission/TEST-SPECIFICATION.md`: 274 cases; 258 automated pass (re-run 2026-12-04), 2 manual pass, 14 manual not run yet) |
+| Test specification | 🔄 Drafted (`docs/submission/TEST-SPECIFICATION.md`: 274 cases; 258 automated pass (re-run 2026-12-04), 2 manual pass, 14 manual not run yet. Appendix A adds 2 server tests and 56 client unit tests outside the 274; the 56 client tests passed 2026-12-14) |
 | Demo videos | 🔄 Script drafted (`docs/submission/DEMO-SCRIPT.md`), not recorded yet |
 
 ---

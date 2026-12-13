@@ -4,7 +4,7 @@
 |---|---|
 | **Project** | StreakLy, CMSC 128 |
 | **Author** | Geoffrey Adam A. Tomagan |
-| **Version / date** | Draft, 2026-12-04 |
+| **Version / date** | Draft, 2026-12-04. Appendix A (client unit tests) added 2026-12-14 |
 | **Scope** | All 28 user stories (SID_1 to SID_28), 17 use cases, 20 features |
 | **Related docs** | `SAMPLE-LOGINS.md` (accounts), `TEST-DATASETS.md` (seed data), `docs/requirements.md` (stories, UC, FT, NFR) |
 
@@ -12,7 +12,7 @@
 
 ## 1. How to run the automated suite
 
-The automated tests are API tests. They call the Express app directly (Vitest + Supertest, no running server needed) and use the real Supabase database (D20, D21).
+The 258 numbered automated cases (TC_001 to TC_258) are API tests. They call the Express app directly (Vitest + Supertest, no running server needed) and use the real Supabase database (D20, D21). The client has a second, small suite of unit tests that needs no database. It is listed in [Appendix A](#appendix-a-tests-added-after-the-274-cases) and is outside the 274 cases.
 
 **Before the first run,** `server/.env` must contain:
 
@@ -50,6 +50,7 @@ npm run seed      # puts the demo data back (see below)
 | `reports/trend.test.ts` | October 2021 |
 | `profile/profile.test.ts` | May 2022 (throwaway account only) |
 
+- **Client unit tests.** `cd client && npm test` runs `vitest run`. These tests need no `.env`, no database and no network, so they can be run on any machine after `npm install` (see Appendix A).
 - `profile.test.ts` renames Sam during the run and writes the old name back at the end. Its DELETE /me tests run only on a throwaway account the test creates and removes; they never delete a demo account.
 - The two-user blocks in `friends.test.ts`, `feed.test.ts`, `progress.test.ts`, `proof.test.ts` and `trend.test.ts` use `describe.skipIf(!process.env.TEST_USER2_EMAIL)`. Without user 2 in `.env` they are skipped, not failed.
 - `NIL_ID` (`00000000-0000-0000-0000-000000000000`) is a valid id that matches nothing. A request with it goes through the same "0 rows, so 404" path as a request for another user's data (D26), so it tests ownership without touching a real account.
@@ -69,6 +70,7 @@ npm run seed      # puts the demo data back (see below)
 | Status | Test cases | Notes |
 |---|---|---|
 | **Pass** | 258 automated (TC_001 to TC_258) | Full `npm test` run on 2026-12-04: 13 files, 258 tests passed, with `SUPABASE_SERVICE_ROLE_KEY` set and the seed data in place |
+| **Pass, not in the 274** | 2 server tests and 56 client tests (Appendix A) | Added after this table's 2026-12-04 run. The 56 client tests were run on 2026-12-14 (6 files, all passed). The 2 server tests are part of the 260 server tests that the devlog records as passing on 2026-12-06 (Day 23); they were **not** re-run when this appendix was written |
 | **Pass** | 2 manual (TC_272, TC_274) | Run in the browser on 2026-12-02 by the QA agent with Playwright: account deletion on a throwaway account, and the phone layout check |
 | **Not run yet** | 14 manual (TC_259 to TC_271, TC_273) | To be run on a phone-sized and a laptop-sized browser |
 
@@ -484,9 +486,9 @@ After TC_268, run `npm run seed` again to restore the Sam–Mika friendship and 
 | SID_12 Streak continues | TC_106–TC_108, TC_110 | TC_263 |
 | SID_13 Estimate vs actual | TC_130–TC_133 | TC_265 |
 | SID_14 Weekly totals, balance | TC_135, TC_136, TC_138 | TC_265, TC_267 |
-| SID_15 Pomodoro | (client only) | TC_263 |
+| SID_15 Pomodoro | (client only; chime timing has unit tests, Appendix A, CU_01 to CU_15) | TC_263 |
 | SID_16 Calendar | TC_121–TC_129 | TC_269 |
-| SID_17 Focus audio | (client only) | TC_263 |
+| SID_17 Focus audio | (client only; sound layers, saved settings, save sound and Spotify links have unit tests, Appendix A, CU_16 to CU_56) | TC_263 |
 | SID_18 Search, send request | TC_143–TC_163, TC_173–TC_177, TC_187 | TC_268 |
 | SID_19 Accept / decline | TC_164–TC_169, TC_178–TC_184, TC_186 | TC_268 |
 | SID_20 Remove friend | TC_170–TC_172, TC_185, TC_187, TC_214 | TC_268 |
@@ -504,6 +506,38 @@ After TC_268, run `npm run seed` again to restore the Sam–Mika friendship and 
 
 - Creating, renaming and archiving a subject (POST /subjects, PATCH /subjects/:id, PATCH /subjects/:id/archived) have no test of their own. Archive is exercised in the setup of TC_132 and the reports file, and the name rules are covered by the unit tests TC_002–TC_005. These are covered by hand in TC_264.
 - Register, log in, log out and reset password are handled by Supabase Auth in the browser, so they are tested by hand only (TC_259–TC_262).
-- Pomodoro, focus audio and CSV export run only in the browser and are tested by hand.
+- Pomodoro, focus audio and CSV export run only in the browser. Their pure logic (chime timing, sound layers, saved sound settings, the save sound, Spotify link parsing, streak milestones) has client unit tests (Appendix A). What a person sees and hears is still tested by hand (TC_263), including whether the sounds actually play.
 - Changing the password is done by Supabase Auth in the browser, so it is tested by hand only (TC_271).
 - The RTM has no story for the profile page, renaming or account deletion. Their test cases are linked to SID_1–SID_3 as the closest match; the RTM may need a new story for them.
+
+---
+
+## Appendix A. Tests added after the 274 cases
+
+These tests were added after the 2026-12-04 run. They are **outside the 274 cases** and have their own ids (`SC_` for server, `CU_` for client) so they cannot clash with TC_259 to TC_274. They are not in the traceability table in section 7.
+
+### A.1 Server (2 tests)
+
+File: `server/src/sessions/sessions.test.ts`. Both send `POST /sessions` and expect **422** (see `DATA-MANAGEMENT.md` section 3.1 for the rules). Both are part of the 260 server tests.
+
+| Id | Test (describe › test name) | Expected | Status |
+|---|---|---|---|
+| SC_01 | POST /sessions › rejects a session longer than a day | 422: a start in 1900 makes the session far longer than 24 hours | Pass (last recorded full server run: 2026-12-06, Day 23 of the devlog; not re-run for this appendix) |
+| SC_02 | POST /sessions › rejects a local_date far from the start time | 422: `local_date` 2099-01-01 is more than one day from the start's UTC date | Pass (same run) |
+
+### A.2 Client unit tests (56 tests in 6 files)
+
+Run with `cd client && npm test`. They test plain functions, with no browser, database or network. They passed on 2026-12-14: 6 files, 56 tests.
+
+| File (`client/src/`) | Covers | Tests | Ids |
+|---|---|---|---|
+| `lib/sound/chimeSchedule.test.ts` | When a Pomodoro focus end or break end is due, how long a missed chime stays valid (one minute), and that the same chime or save sound is claimed only once per browser | 15 | CU_01 to CU_15 |
+| `lib/sound/layers.test.ts` | The generated noise: brown, pink and rain have the right character, loops join without a click, levels stay under full scale, five layers in a fixed order | 13 | CU_16 to CU_28 |
+| `lib/sound/prefs.test.ts` | Saved sound settings: broken or edited values fall back to defaults, levels are clamped, the three presets, matching a mix to a preset | 11 | CU_29 to CU_39 |
+| `lib/sound/saveSound.test.ts` | Which tone plays when a session is saved, and when it stays silent (an auto-saved Pomodoro block already rang its chime) | 7 | CU_40 to CU_46 |
+| `lib/sound/spotify.test.ts` | Reading a Spotify playlist, album or track link or URI, rejecting anything else, the three built-in playlists | 7 | CU_47 to CU_53 |
+| `components/today/tiers.test.ts` | Streak milestones at 1, 3, 7, 14, 30, 100, 200 and 365 days: no tier before day 1, switching exactly on each threshold, staying on the top tier past a year | 3 | CU_54 to CU_56 |
+
+The ids follow the order of the tests in each file. Status of all 56: **Pass** (2026-12-14).
+
+These tests do not play audio or draw anything. Whether the sounds are audible, the mixer works and the badge looks right is covered by hand in TC_263 and the demo script.

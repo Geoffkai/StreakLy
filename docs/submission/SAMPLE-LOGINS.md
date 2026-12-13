@@ -58,6 +58,8 @@ The seed's dates are relative to the day it runs. Run it on the day of testing (
 
 The seed creates and resets Ari (`server/src/scripts/seed.ts`). If `TEST_USER3_EMAIL` is not set, the seed prints a note and skips Ari.
 
+**Streak demo (optional).** `npm run streak -- 100` (run in `server/`, after one seed) gives Ari a streak of any number of days from 0 to 800, to show the streak milestones. It adds one subject, "Streak demo", with a topic "Daily review" and one 25-minute session per day, ending yesterday, so logging a session today makes the streak one longer. Each run replaces the last one, and `npm run streak -- 0` removes it. It needs `TEST_USER3_EMAIL` and an existing Ari profile, and it stops if Ari is the same account as Sam or Mika. **While it is in place, Ari is not the empty account described above** (the empty states, TC_263 step 7 and the profile zeros do not apply). The next `npm run seed` wipes it and makes Ari empty again.
+
 To test sign-up (TC_259), use a new email address, not one of these accounts.
 
 **Never delete Sam, Mika or Ari.** Test "Delete account" (TC_272) and "Change password" (TC_271) only on an account you have just signed up for that purpose. Deleting a demo account removes it and all its data for good; the seed can recreate only Ari. The automated delete tests already follow this rule: they create and delete their own throwaway account.
