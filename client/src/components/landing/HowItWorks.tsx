@@ -70,7 +70,7 @@ export default function HowItWorks() {
               <video
                 src="/how-it-works.mp4"
                 poster="/how-it-works.jpg"
-                aria-label="How StreakLy works: plan your topics, time the session, and today's square fills"
+                aria-label="How StreakLy works: plan your topics, time the session, today's square fills, and a seven-day streak grows into a full year"
                 className="size-full object-cover"
                 autoPlay={!reducedMotion}
                 muted
@@ -80,7 +80,7 @@ export default function HowItWorks() {
               />
             </div>
             <figcaption className="mt-3 text-sm font-semibold text-ink-3">
-              Plan, time, and today's square fills. 26 seconds.
+              One empty square, then a full year. 44 seconds, with sound.
             </figcaption>
           </figure>
         </div>
