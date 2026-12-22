@@ -7,9 +7,9 @@ const ROW = 4;
 // "3.0", or "(2.0)" for PE and NSTP; a lab row has "---" instead
 const UNITS = /^(\d+(\.\d+)?|\(\d+(\.\d+)?\))$/;
 const NO_UNITS = /^-+$/;
-// "CMSC 198.1", "Math 21", "NSTP 1 (CWTS)": letters, a short number, at most a short suffix.
+// "CMSC 198.1", "CMSC 190-1", "PE 2 SWIM", "NSTP 1 (CWTS)": letters, a short number, at most a short suffix.
 // an address or a birth date in the code column must not pass for a course
-const CODE = /^[a-z][a-z .&/-]*\d{1,3}(\.\d{1,2})?([ -]?([a-z]{1,3}|\([a-z]{1,5}\)))?$/i;
+const CODE = /^[a-z][a-z .&/-]*\d{1,3}([.-]\d{1,2})?([ -]?([a-z]{1,5}|\([a-z]{1,5}\)))?$/i;
 
 /**
  * Reads the courses off one page of a UP Form 5. Columns are found from the table's

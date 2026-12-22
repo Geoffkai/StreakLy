@@ -125,6 +125,8 @@ describe("parseForm5", () => {
       "STS 1",
       "Math 21",
       "PI 100",
+      "CMSC 190-1",
+      "PE 2 SWIM",
     ];
     const rows = codes.map((code, n) => row(444 - n * 10, code, "A", "3.0"));
     expect(parse(...rows)?.map((c) => c.code)).toEqual(codes);
