@@ -256,7 +256,7 @@ The server does not start without `DATABASE_URL` and the three `SUPABASE_` value
 
 The client and the server each have their own test suite. Run both from the repository root.
 
-**Client.** 114 unit tests for the focus audio, streak milestone, API reply cache, page reload, Form 5 reading and study priority logic. They do not use the database.
+**Client.** 115 unit tests for the focus audio, streak milestone, API reply cache, page reload, Form 5 reading and study priority logic. They do not use the database.
 
 ```bash
 npm test --prefix client
@@ -269,7 +269,7 @@ npm test --prefix server               # same as test:unit
 npm run test:integration --prefix server
 ```
 
-All client tests passed on 2026-12-22. The last recorded full server run, on 2026-12-06, also passed.
+All client tests passed on 2026-12-23. The last recorded full server run, on 2026-12-06, also passed.
 
 The [test specification](docs/submission/TEST-SPECIFICATION.md) describes 274 cases, automated and manual, with the status of each. It was written before the client tests and some of the server tests were added, so its count differs from the totals above.
 
