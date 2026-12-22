@@ -12,10 +12,15 @@ listenForInstall();
 
 // a page chunk from an old deploy is gone: reload once for the new build instead of a white screen
 window.addEventListener("vite:preloadError", (event) => {
-  const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY)) || null;
-  if (!shouldReloadForChunkError(last, Date.now())) return;
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY)) || null;
+    if (!shouldReloadForChunkError(last, Date.now())) return;
+    // write first: if storage throws we must not swallow the error or we could reload forever
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return; // storage unavailable: let the error surface
+  }
   event.preventDefault();
-  sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
   window.location.reload();
 });
 
