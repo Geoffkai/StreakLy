@@ -6,6 +6,7 @@ import type { ImportSubjectsResponse, Json, SubjectsResponse } from "../../../se
 import { readForm5Pdf } from "../lib/form5/readForm5Pdf";
 import type { Form5Course } from "../lib/form5/parseForm5";
 import { setSubjectOrder } from "../components/ui/subjectColor";
+import { saveCount } from "../lib/listCount";
 import {
   ALERT,
   BTN_PRIMARY,
@@ -47,11 +48,13 @@ export default function ImportForm5() {
   const inputRef = useRef<HTMLInputElement>(null);
   const focusInputNext = useRef(false); // set by "Choose another file", whose button goes away
   const mounted = useRef(false); // false once the user has left, so a late save doesn't pull them back
+  const readRef = useRef<AbortController>(null); // the PDF read under way, stopped on leaving
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      readRef.current?.abort();
     };
   }, []);
 
@@ -70,7 +73,8 @@ export default function ImportForm5() {
     setError("");
     setReading(true);
     try {
-      const found = await readForm5Pdf(file);
+      readRef.current = new AbortController();
+      const found = await readForm5Pdf(file, readRef.current.signal);
       const data = await apiFetch<Json<SubjectsResponse>>("/subjects");
       setUnticked(new Set());
       setCourses(found.map((c) => ({ ...c, note: matchNote(c.code, data.subjects) })));
@@ -105,7 +109,7 @@ export default function ImportForm5() {
         : "";
   // shown next to whatever was just pressed: the file input, or the buttons under the list
   const alert = error && (
-    <p role="alert" className={`mt-4 ${ALERT}`}>
+    <p id="import-error" role="alert" className={`mt-4 ${ALERT}`}>
       {error}
     </p>
   );
@@ -130,6 +134,8 @@ export default function ImportForm5() {
       const data = await apiFetch<Json<SubjectsResponse>>("/subjects");
       // same as AppLayout, so the new subjects' colours don't change on reload
       setSubjectOrder(data.subjects.map((s) => s.id).reverse());
+      // so the Subjects skeleton reserves room for the new rows
+      saveCount("subjects", data.subjects.filter((s) => !s.is_archived).length);
     } catch {
       // the import went through; the dots just fall back to first-seen order
     }
@@ -165,6 +171,8 @@ export default function ImportForm5() {
               accept="application/pdf"
               // aria-disabled, not disabled: the input keeps focus while the file is read
               aria-disabled={reading}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "import-error" : undefined}
               onClick={(e) => reading && e.preventDefault()}
               onChange={handleFile}
               className="block min-h-11 w-full min-w-0 cursor-pointer rounded-xl text-sm font-medium text-ink-2 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-2xl file:border file:border-solid file:border-ink-3 file:bg-sheet file:px-4 file:font-bold file:text-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
@@ -186,6 +194,7 @@ export default function ImportForm5() {
             >
               Check your courses
             </h2>
+            <p className="mb-2 text-[13px] font-medium text-ink-2">Untick any you don't want.</p>
             <ul aria-labelledby="review-heading" className={SHEET}>
               {courses.map((course) => (
                 <li key={course.code} className="border-line not-first:border-t">
@@ -223,8 +232,8 @@ export default function ImportForm5() {
                 {saving
                   ? "Adding…"
                   : chosen.length === 0
-                    ? "Add subjects"
-                    : `Add ${chosen.length} ${chosen.length === 1 ? "subject" : "subjects"}`}
+                    ? "Import courses"
+                    : `Import ${chosen.length} ${chosen.length === 1 ? "course" : "courses"}`}
               </button>
               <button
                 type="button"

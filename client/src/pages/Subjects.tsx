@@ -45,7 +45,7 @@ function importMessage({ created, updated }: ImportSubjectsResponse) {
       : created
         ? `${subjects(created)} added`
         : `${subjects(updated)} updated`;
-  return `${done} from your Form 5. Add topics to a subject to get study priorities, and archive the ones you've finished.`;
+  return `${done} from your Form 5. Add topics to a subject to get study priorities, and archive any old subjects.`;
 }
 
 // the desk-only row cells (bar, totals, status); the bar is aria-hidden, the text joins the link's name
@@ -154,6 +154,7 @@ export default function Subjects() {
   const [editing, setEditing] = useState(false); // rename + archive buttons show only while editing
   const [adding, setAdding] = useState(false); // an add on its way: the button reads "Adding…"
   const [importNote, setImportNote] = useState("");
+  const importNoteRef = useRef<HTMLParagraphElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set()); // subjects with a rename or archive change on its way
@@ -182,6 +183,11 @@ export default function Subjects() {
     }, 100);
     return () => clearTimeout(timer);
   }, [location, navigate]);
+
+  // arriving from the import, focus goes to what it did
+  useEffect(() => {
+    if (importNote) importNoteRef.current?.focus();
+  }, [importNote]);
 
   // Load the list when the page opens (and on "Try again")
   useEffect(() => {
@@ -418,7 +424,11 @@ export default function Subjects() {
       </div>
       {/* always mounted so screen readers hear the change */}
       <div role="status">
-        {importNote && <p className={`mt-4 px-3.5 py-3 text-sm font-semibold ${SHEET}`}>{importNote}</p>}
+        {importNote && (
+          <p ref={importNoteRef} tabIndex={-1} className={`mt-4 px-3.5 py-3 text-sm font-semibold ${SHEET}`}>
+            {importNote}
+          </p>
+        )}
       </div>
       {error && (
         <p role="alert" className={`mt-4 ${ALERT}`}>
