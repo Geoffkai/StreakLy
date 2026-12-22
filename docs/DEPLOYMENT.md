@@ -22,3 +22,33 @@ The app runs on three services. Deploy the API first, since the client needs its
 
 > [!TIP]
 > On Render's free plan the API sleeps after a while without traffic. The first request after a pause can take up to a minute while it wakes up. Open `https://<your-api>.onrender.com/health` before a demo.
+
+## Migrations
+
+`npm run migrate` (in `server`) is a dry run by default: it lists what would be applied. Add `--apply` to run it. See [db/README.md](../db/README.md).
+
+For the production database, which already has `001`–`004` applied by hand, baseline once, then apply as usual:
+
+```
+npm run migrate -- --baseline 004_profile_name_rules.sql --apply
+npm run migrate -- --apply
+```
+
+## Test database
+
+Integration tests need their own database, never the production one.
+
+1. Create a second Supabase project.
+2. Copy `server/.env.test.example` to `server/.env.test` and fill it in.
+3. `npm run migrate -- --env test --apply`
+4. `npm run test:integration`
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request: client lint, tests and build, and server type check and unit tests. No secrets are needed.
+
+The integration job is off by default. To turn it on, set the repository variable `RUN_INTEGRATION` to `true` and add a secret `SERVER_ENV_TEST` containing the full contents of `server/.env.test`.
+
+## Vercel build note
+
+The client build reads `server/src/contract/api.ts` for its API types. Keep "Include files outside the root directory in the Build Step" enabled in the Vercel project settings, or the build fails.
