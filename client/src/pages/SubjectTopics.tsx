@@ -108,6 +108,8 @@ export default function SubjectTopics() {
   const [lastArchived, setLastArchived] = useState<Topic | null>(null); // for "Archived X. Undo"
   const [editing, setEditing] = useState(false); // edit + archive buttons show only while editing
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set()); // topics with an edit or archive change on its way
+  const [savingExams, setSavingExams] = useState<ReadonlySet<string>>(new Set()); // subjects with a date on its way
+  const switches = useRef(0); // rail switches so far, so a late failure knows its form is gone
   const editToggleRef = useRef<HTMLButtonElement>(null);
   const focusToggleNext = useRef(false); // set when the toggle should take focus after the next render
   const writes = useRef(0); // bumped by every change, so a refresh that started before one is dropped
@@ -143,6 +145,10 @@ export default function SubjectTopics() {
       editToggleRef.current?.focus();
     }
   });
+
+  useEffect(() => {
+    switches.current += 1;
+  }, [id]);
 
   // a failed refresh behind content already on screen stays silent
   const failLoad = useEffectEvent((message: string) => {
@@ -203,6 +209,9 @@ export default function SubjectTopics() {
 
   // optimistic, like the topic edits; the error is rethrown for ExamDate's alert
   async function saveExamDate(target: Subject, exam_date: string | null) {
+    const startedAt = switches.current;
+    setError("");
+    markSavingExam(target.id, true);
     writes.current += 1;
     applyExamDate(target.id, exam_date);
     try {
@@ -213,7 +222,14 @@ export default function SubjectTopics() {
       applyExamDate(target.id, data.subject.exam_date);
     } catch (error) {
       applyExamDate(target.id, target.exam_date);
+      // the form that sent it went with the subject switch, so the page has to say it
+      if (switches.current !== startedAt) {
+        const reason = error instanceof Error ? error.message : "Try again.";
+        setError(`Could not save the exam date for ${target.name}: ${reason}`);
+      }
       throw error;
+    } finally {
+      markSavingExam(target.id, false);
     }
   }
 
@@ -229,6 +245,15 @@ export default function SubjectTopics() {
 
   function replaceTopic(updated: Topic) {
     setTopics((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+  }
+
+  function markSavingExam(subjectId: string, busy: boolean) {
+    setSavingExams((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(subjectId);
+      else next.delete(subjectId);
+      return next;
+    });
   }
 
   function markPending(topicId: string, busy: boolean) {
@@ -549,6 +574,7 @@ export default function SubjectTopics() {
           <ExamDate
             key={subject.id}
             value={subject.exam_date}
+            busy={savingExams.has(subject.id)}
             onSave={(examDate) => saveExamDate(subject, examDate)}
             className={`mt-5 ${topicsFade ? FADE_IN : ""}`}
           />
