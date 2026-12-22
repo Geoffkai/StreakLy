@@ -24,20 +24,30 @@ export function userLimiter(opts: {
     ...base,
     windowMs: opts.windowMs,
     limit: opts.limit,
-    keyGenerator: (_req, res) => String(res.locals.userId),
+    keyGenerator: (_req, res) => {
+      // a limiter mounted before requireAuth must fail loudly, not share one bucket
+      if (!res.locals.userId) throw new Error("userLimiter must be mounted after requireAuth");
+      return String(res.locals.userId);
+    },
     skip: (req) => off() || (opts.methods !== undefined && !opts.methods.includes(req.method)),
     handler: tooMany(opts.message),
   });
 }
 
-/** Broad per-ip cap, mounted first. Health checks are exempt so uptime pings never get blocked. */
-export const ipLimiter: RequestHandler = rateLimit({
+const isHealth = (path: string) => path === "/health" || path === "/health/db";
+
+/** Broad per-ip cap. Health checks are exempt so uptime pings never get blocked. */
+export function makeIpLimiter(limit: number): RequestHandler {
+  return rateLimit({
   ...base,
-  windowMs: 15 * 60 * 1000,
-  limit: 1000,
-  skip: (req) => off() || req.path.startsWith("/health"),
-  handler: tooMany("Too many requests, please try again later"),
-});
+    windowMs: 15 * 60 * 1000,
+    limit,
+    skip: (req) => off() || isHealth(req.path),
+    handler: tooMany("Too many requests, please try again later"),
+  });
+}
+
+export const ipLimiter = makeIpLimiter(1000);
 
 export const writeLimiter = userLimiter({
   windowMs: 15 * 60 * 1000,

@@ -23,10 +23,10 @@ import profileRouter from "./profile/profile.routes";
 export const app = express(); //create the app
 app.disable("x-powered-by"); // don't tell scanners which framework this is
 // Render sits behind proxies; without this every client looks like the proxy ip
-app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
+const hops = Number(process.env.TRUST_PROXY_HOPS);
+app.set("trust proxy", process.env.TRUST_PROXY_HOPS && Number.isInteger(hops) && hops >= 0 ? hops : 1);
 
 app.use(requestLog); // first, so every request is logged
-app.use(ipLimiter); // after the log so blocked requests are logged too
 
 // Only the frontend may call this API from a browser.
 app.use(
@@ -34,6 +34,8 @@ app.use(
     origin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
   }),
 );
+// after cors so a 429 still carries the CORS header and the browser can read it
+app.use(ipLimiter);
 app.use(express.json()); //let it read JSON request bodies
 
 app.use("/me", profileRouter);

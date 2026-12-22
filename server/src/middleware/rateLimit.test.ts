@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ipLimiter, userLimiter } from "./rateLimit";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeIpLimiter, userLimiter } from "./rateLimit";
 
 // the unit env sets RATE_LIMIT=off; these cases need the limiter on
 const saved = process.env.RATE_LIMIT;
@@ -58,10 +58,28 @@ describe("userLimiter", () => {
 });
 
 describe("ipLimiter", () => {
-  it("is exported and skips health checks", async () => {
+  it("limits other paths but never health checks", async () => {
     const app = express();
-    app.use(ipLimiter);
+    app.use(makeIpLimiter(1));
+    app.get("/x", (_req, res) => res.json({}));
     app.get("/health", (_req, res) => res.json({}));
-    for (let i = 0; i < 3; i++) await request(app).get("/health").expect(200);
+    app.get("/health/db", (_req, res) => res.json({}));
+    await request(app).get("/x").expect(200);
+    await request(app).get("/x").expect(429);
+    for (let i = 0; i < 3; i++) {
+      await request(app).get("/health").expect(200);
+      await request(app).get("/health/db").expect(200);
+    }
+  });
+});
+
+describe("userLimiter without auth", () => {
+  it("throws instead of sharing one bucket", async () => {
+    const app = express();
+    app.use(userLimiter({ windowMs: 60_000, limit: 2, message: "x" }));
+    app.get("/x", (_req, res) => res.json({}));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await request(app).get("/x").expect(500);
+    spy.mockRestore();
   });
 });
