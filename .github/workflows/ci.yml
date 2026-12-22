@@ -26,6 +26,8 @@ jobs:
     steps:
       # full checkout: the client build type-imports server/src/contract/api.ts
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -43,6 +45,8 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -55,13 +59,19 @@ jobs:
 
   integration:
     # opt-in: needs a separate test database, never the production one
-    if: ${{ vars.RUN_INTEGRATION == 'true' }}
+    if: ${{ vars.RUN_INTEGRATION == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # two runs must not hit the one test database at once
+    concurrency:
+      group: integration-test-db
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: server
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
