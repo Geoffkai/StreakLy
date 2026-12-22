@@ -16,13 +16,16 @@ type Props = {
 
 export default function StudyNext({ topics, plan, today, onAdd, className = "" }: Props) {
   const [error, setError] = useState("");
+  const [added, setAdded] = useState(""); // read out: a button's new label alone may not be
   const top = rankTopics(topics, today).slice(0, 3);
   if (top.length === 0) return null;
 
-  async function handleAdd(topicId: string) {
+  async function handleAdd({ topic_id, topic_name }: Topic) {
     setError("");
+    setAdded("");
     try {
-      await onAdd(topicId);
+      await onAdd(topic_id);
+      setAdded(`Added ${topic_name} to today's plan`);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not add the topic");
     }
@@ -74,7 +77,7 @@ export default function StudyNext({ topics, plan, today, onAdd, className = "" }
                 type="button"
                 aria-disabled={planned}
                 aria-label={planned ? `In plan: ${topic.topic_name}` : `Add to plan: ${topic.topic_name}`}
-                onClick={() => !planned && handleAdd(topic.topic_id)}
+                onClick={() => !planned && handleAdd(topic)}
                 className={`${BTN_QUIET} shrink-0 gap-1.5 px-3 text-sm aria-disabled:cursor-default aria-disabled:text-ink-2 aria-disabled:hover:border-line-2 aria-disabled:active:scale-100`}
               >
                 {planned ? (
@@ -88,6 +91,11 @@ export default function StudyNext({ topics, plan, today, onAdd, className = "" }
           );
         })}
       </ol>
+
+      {/* always mounted so screen readers hear the change */}
+      <p role="status" className="sr-only">
+        {added}
+      </p>
     </section>
   );
 }

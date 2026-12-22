@@ -180,3 +180,39 @@ describe("reason", () => {
     expect(reason({ exam_date: "2027-03-29" })).toBe("Exam in 97 days · 2h 00m left");
   });
 });
+
+describe("skipped topics (already planned)", () => {
+  const skip = (...ids: string[]) => new Set(ids);
+
+  test("only limits which topic is picked", () => {
+    const list = [topic("A", "Math"), topic("B", "Math")];
+    const [first] = rankTopics(list, TODAY, skip("Math-A"));
+    expect(first.topic.topic_name).toBe("B");
+    expect(first.score).toBeCloseTo(scoreOf(list));
+  });
+
+  test("the reason counts skipped topics", () => {
+    const [first] = rankTopics(
+      [topic("A", "Math", { actual_seconds: 3600, last_studied: "2026-12-19" }), topic("B", "Math")],
+      TODAY,
+      skip("Math-A"),
+    );
+    expect(first.reason).toBe("Last studied 3 days ago · 3h 00m left");
+  });
+
+  test("drops a subject whose only unfinished topics are skipped, rather than pick a finished one", () => {
+    const list = [topic("A", "Math"), topic("B", "Math", { actual_seconds: 7200 })];
+    expect(rankTopics(list, TODAY, skip("Math-A"))).toEqual([]);
+  });
+
+  test("an urgent subject reviews a topic that is not skipped", () => {
+    const soon = { exam_date: "2026-12-23" };
+    const list = [topic("A", "Math", { ...soon, actual_seconds: 7200 }), topic("B", "Math", { ...soon, actual_seconds: 7200 })];
+    expect(rankTopics(list, TODAY, skip("Math-A"))[0].topic.topic_name).toBe("B");
+  });
+
+  test("drops an urgent subject with every topic skipped", () => {
+    const list = [topic("A", "Math", { exam_date: TODAY }), topic("A", "Bio")];
+    expect(rankTopics(list, TODAY, skip("Math-A")).map((r) => r.topic.subject_name)).toEqual(["Bio"]);
+  });
+});

@@ -28,21 +28,20 @@ function examLabel(days: number) {
   return days === 1 ? "Exam tomorrow" : `Exam in ${days} days`;
 }
 
-// null when the subject has nothing to suggest
-function rankSubject(topics: Topic[], today: string) {
+// null when the subject has nothing to suggest. skipped topics still count in every figure
+function rankSubject(topics: Topic[], today: string, skip?: ReadonlySet<string>) {
   const { exam_date, units } = topics[0]; // the same on every topic of a subject
   const examDays = exam_date == null ? -1 : daysBetween(today, exam_date);
   const daysLeft = examDays >= 0 ? examDays : null; // a passed exam is no exam
   const urgent = daysLeft !== null && daysLeft <= URGENT_DAYS;
 
-  const unfinished = topics.filter((t) => secondsLeft(t) > 0);
-  if (unfinished.length === 0 && !urgent) return null;
-  // a started topic first, then by name; with nothing left, the first by name to review
-  const [topic] = [...(unfinished.length > 0 ? unfinished : topics)].sort(
-    (a, b) =>
-      (unfinished.length > 0 ? Number(b.actual_seconds > 0) - Number(a.actual_seconds > 0) : 0) ||
-      byName(a.topic_name, b.topic_name),
+  const pickable = skip ? topics.filter((t) => !skip.has(t.topic_id)) : topics;
+  const unfinished = pickable.filter((t) => secondsLeft(t) > 0);
+  // a started topic first, then by name. with nothing left to do, an exam this close still gets a review
+  const [topic] = (unfinished.length > 0 ? unfinished : urgent ? [...pickable] : []).sort(
+    (a, b) => Number(b.actual_seconds > 0) - Number(a.actual_seconds > 0) || byName(a.topic_name, b.topic_name),
   );
+  if (!topic) return null;
 
   const left = topics.reduce((sum, t) => sum + secondsLeft(t), 0);
   const lastStudied = topics.reduce((latest, t) => ((t.last_studied ?? "") > latest ? t.last_studied! : latest), "");
@@ -66,12 +65,16 @@ function rankSubject(topics: Topic[], today: string) {
   return { topic, score, reason: parts.join(" · "), urgentDays: urgent ? daysLeft : Infinity };
 }
 
-export function rankTopics(topics: Topic[], today: string): { topic: Topic; score: number; reason: string }[] {
+export function rankTopics(
+  topics: Topic[],
+  today: string,
+  skip?: ReadonlySet<string>,
+): { topic: Topic; score: number; reason: string }[] {
   const bySubject = new Map<string, Topic[]>();
   for (const t of topics) bySubject.set(t.subject_id, [...(bySubject.get(t.subject_id) ?? []), t]);
 
   return [...bySubject.values()]
-    .map((group) => rankSubject(group, today))
+    .map((group) => rankSubject(group, today, skip))
     .filter((ranked) => ranked !== null)
     .sort(
       (a, b) =>

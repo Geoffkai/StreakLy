@@ -53,6 +53,8 @@ const weekPath = (today: string) => `/progress/calendar?from=${addDays(today, -6
 const planPath = (today: string) => `/plans/${today}`;
 const sessionsPath = (today: string) => `/sessions?from=${today}&to=${today}`;
 
+const STILL_SAVING = "Still saving that topic, try again.";
+
 // all five replies or none: a half-cached page would mix old and new numbers
 function cachedToday(today: string) {
   const streak = cachedGet<Json<StreakResponse>>(streakPath(today));
@@ -161,12 +163,7 @@ export default function Today() {
   const nextPlanned = plan.find((i) => !isDone(studiedToday(i.topic_id), i.estimated_hours * 3600));
   const planDone = plan.length > 0 && !nextPlanned;
   const unplanned = topics.find((t) => !plan.some((i) => i.topic_id === t.topic_id));
-  const ranked = nextPlanned
-    ? undefined
-    : rankTopics(
-        topics.filter((t) => !plan.some((i) => i.topic_id === t.topic_id)),
-        today,
-      )[0];
+  const ranked = nextPlanned ? undefined : rankTopics(topics, today, new Set(plan.map((i) => i.topic_id)))[0];
   const suggestedId = nextPlanned?.topic_id ?? ranked?.topic.topic_id ?? unplanned?.topic_id;
   const nextTopicId = chosenTopicId || suggestedId || topics[0]?.topic_id || "";
   const nextTopic = topics.find((t) => t.topic_id === nextTopicId);
@@ -250,7 +247,9 @@ export default function Today() {
   // On failure the change is undone and the error rethrown for the caller's alert
   async function addPlanItem(topicId: string) {
     const topic = topics.find((t) => t.topic_id === topicId);
-    if (!topic || planPending.current.has(topicId) || plan.some((i) => i.topic_id === topicId)) return;
+    if (!topic) return;
+    if (planPending.current.has(topicId)) throw new Error(STILL_SAVING);
+    if (plan.some((i) => i.topic_id === topicId)) return;
     planPending.current.add(topicId);
     writes.current += 1;
     const { topic_name, subject_id, subject_name, estimated_hours } = topic;
@@ -271,7 +270,8 @@ export default function Today() {
 
   async function removePlanItem(topicId: string) {
     const index = plan.findIndex((i) => i.topic_id === topicId);
-    if (index === -1 || planPending.current.has(topicId)) return;
+    if (index === -1) return;
+    if (planPending.current.has(topicId)) throw new Error(STILL_SAVING);
     const item = plan[index];
     planPending.current.add(topicId);
     writes.current += 1;
