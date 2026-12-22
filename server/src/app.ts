@@ -8,6 +8,7 @@ import "dotenv/config";
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { pool } from "./config/db";
+import { requestLog } from "./middleware/requestLog";
 import subjectsRouter from "./subjects/subjects.routes";
 import topicsRouter from "./topics/topics.routes";
 import sessionsRouter from "./sessions/sessions.routes";
@@ -20,6 +21,8 @@ import profileRouter from "./profile/profile.routes";
 
 export const app = express(); //create the app
 app.disable("x-powered-by"); // don't tell scanners which framework this is
+
+app.use(requestLog); // first, so every request is logged
 
 // Only the frontend may call this API from a browser.
 app.use(
@@ -64,7 +67,7 @@ app.get("/health/db", async (_req, res) => {
 
 // last stop for errors passed to next(): Express's default page is HTML with a stack trace
 app.use(
-  (err: { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+  (err: { type?: string }, req: Request, res: Response, _next: NextFunction) => {
     if (err.type === "entity.parse.failed") {
       return res.status(422).json({ message: "Body must be valid JSON" });
     }
@@ -72,7 +75,7 @@ app.use(
     if (err.type === "entity.too.large") {
       return res.status(413).json({ message: "Request body is too large" });
     }
-    console.error(err);
+    console.error(req.method, req.originalUrl.split("?")[0], err);
     return res
       .status(500)
       .json({ ok: false, message: "Internal Server Error" });
