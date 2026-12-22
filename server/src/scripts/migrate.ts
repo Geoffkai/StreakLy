@@ -2,35 +2,23 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
 import pg from "pg";
-import { checksum, planMigrations, withTransactionControl } from "./migrationPlan";
+import { checksum, MIGRATE_USAGE, parseMigrateArgs, planMigrations, withTransactionControl } from "./migrationPlan";
 
 // applies the SQL files in db/ in order and records each in public.schema_migrations.
 // dry run by default; nothing changes without --apply.
 //   npm run migrate -- --env test            (dry run against .env.test)
 //   npm run migrate -- --env test --apply
-//   npm run migrate -- --baseline 004_profile_name_rules.sql --apply   (existing db that already has 001-004)
-
-const args = process.argv.slice(2);
-const flag = (name: string) => args.includes(name);
+//   npm run migrate -- --env prod --baseline 004_profile_name_rules.sql --apply   (existing db that already has 001-004)
 
 function fail(message: string): never {
   console.error(message);
   process.exit(1);
 }
 
-// a flag with no value must stop the run, not fall back to a default (the default is production)
-const value = (name: string) => {
-  const i = args.indexOf(name);
-  if (i === -1) return undefined;
-  const v = args[i + 1];
-  if (v === undefined || v.startsWith("--")) fail(`${name} needs a value`);
-  return v;
-};
-
-const envName = value("--env") ?? "prod";
-if (envName !== "prod" && envName !== "test") fail(`--env must be prod or test, got "${envName}"`);
-const apply = flag("--apply");
-const baseline = value("--baseline");
+// parsed before anything else so a bad flag can never reach an env file or a connection
+const parsed = parseMigrateArgs(process.argv.slice(2));
+if (!parsed.ok) fail(`${parsed.error}\n${MIGRATE_USAGE}`);
+const { env: envName, apply, baseline } = parsed.args;
 
 // the env file is chosen here, before any connection, so a missing file can never fall back to another database
 const serverDir = path.resolve(__dirname, "../..");
@@ -45,13 +33,21 @@ if (process.env.DATABASE_URL && process.env.DATABASE_URL !== url) {
   fail(`DATABASE_URL is set in your shell and differs from ${envFile}; unset it and run again`);
 }
 
+// parsed once here so a malformed url is reported without echoing it (it holds the password)
+let host: string;
+try {
+  host = new URL(url).host;
+} catch {
+  fail(`DATABASE_URL in ${envFile} is not a valid url`);
+}
+
 const dbDir = path.resolve(serverDir, "../db");
 const files = readdirSync(dbDir)
   .filter((f) => f.endsWith(".sql"))
   .map((name) => ({ name, sql: readFileSync(path.join(dbDir, name), "utf8") }));
 
 async function main() {
-  console.log(`target: ${new URL(url!).host} (${envName})${apply ? "" : " [dry run]"}`);
+  console.log(`target: ${host} (${envName})${apply ? "" : " [dry run]"}`);
   const pool = new pg.Pool({ connectionString: url, max: 1 });
   try {
     // a dry run must not change the database, so the ledger is only created with --apply

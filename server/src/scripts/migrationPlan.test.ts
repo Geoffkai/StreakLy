@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checksum, planMigrations, withTransactionControl } from "./migrationPlan";
+import { checksum, parseMigrateArgs, planMigrations, withTransactionControl } from "./migrationPlan";
 
 const file = (name: string, sql: string) => ({ name, sql });
 const row = (name: string, sql: string) => ({ filename: name, checksum: checksum(sql) });
@@ -47,5 +47,37 @@ describe("withTransactionControl", () => {
   it("allows a new file that only mentions commit in a comment or identifier", () => {
     const files = [file("006_x.sql", "-- commit; later\nalter table t add column commit_sha text;")];
     expect(withTransactionControl(files)).toEqual([]);
+  });
+});
+
+describe("parseMigrateArgs", () => {
+  it("treats a bare run as a dry run against prod", () => {
+    expect(parseMigrateArgs([])).toEqual({ ok: true, args: { env: "prod", apply: false, baseline: undefined } });
+  });
+
+  it("accepts --env test --apply", () => {
+    expect(parseMigrateArgs(["--env", "test", "--apply"])).toMatchObject({ ok: true, args: { env: "test", apply: true } });
+  });
+
+  it("accepts a baseline run with an explicit env", () => {
+    const r = parseMigrateArgs(["--env", "prod", "--baseline", "004_profile_name_rules.sql", "--apply"]);
+    expect(r).toEqual({ ok: true, args: { env: "prod", apply: true, baseline: "004_profile_name_rules.sql" } });
+  });
+
+  it("rejects --apply without --env, with or without a baseline", () => {
+    expect(parseMigrateArgs(["--apply"]).ok).toBe(false);
+    expect(parseMigrateArgs(["--baseline", "004_profile_name_rules.sql", "--apply"]).ok).toBe(false);
+  });
+
+  it("rejects the --env=test form, typos and stray words", () => {
+    expect(parseMigrateArgs(["--env=test", "--apply"]).ok).toBe(false);
+    expect(parseMigrateArgs(["--aply"]).ok).toBe(false);
+    expect(parseMigrateArgs(["test"]).ok).toBe(false);
+  });
+
+  it("rejects a bad or missing value", () => {
+    expect(parseMigrateArgs(["--env", "staging"]).ok).toBe(false);
+    expect(parseMigrateArgs(["--env"]).ok).toBe(false);
+    expect(parseMigrateArgs(["--baseline", "--apply"]).ok).toBe(false);
   });
 });
