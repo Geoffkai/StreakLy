@@ -17,7 +17,12 @@ export async function readForm5Pdf(file: File): Promise<Form5Course[]> {
     throw new Error("Couldn't load the PDF reader. Check your connection and try again.");
   });
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  const data = new Uint8Array(await file.arrayBuffer());
+  // fails if the file was moved, or is in a cloud folder that isn't downloaded
+  const data = new Uint8Array(
+    await file.arrayBuffer().catch(() => {
+      throw new Error("Couldn't read that file. Try again.");
+    }),
+  );
   // errors only: pdfjs warnings can quote the document
   const task = pdfjs.getDocument({ data, verbosity: pdfjs.VerbosityLevel.ERRORS });
 
@@ -34,10 +39,14 @@ export async function readForm5Pdf(file: File): Promise<Form5Course[]> {
       courses = parseForm5(items);
     }
   } catch (error) {
+    const name = error instanceof Error ? error.name : "";
     throw new Error(
-      error instanceof Error && error.name === "PasswordException"
+      name === "PasswordException"
         ? "That PDF is password-protected. Remove the password and try again."
-        : "Couldn't read that file as a PDF. Download your Form 5 again and retry.",
+        : name === "InvalidPDFException"
+          ? "Couldn't read that file as a PDF. Download your Form 5 again and retry."
+          : // anything else is likely the worker failing to download
+            "Couldn't open your Form 5. Check your connection and try again.",
       { cause: error },
     );
   } finally {
