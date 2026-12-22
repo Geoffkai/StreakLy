@@ -9,6 +9,7 @@ import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { pool } from "./config/db";
 import { requestLog } from "./middleware/requestLog";
+import { ipLimiter } from "./middleware/rateLimit";
 import subjectsRouter from "./subjects/subjects.routes";
 import topicsRouter from "./topics/topics.routes";
 import sessionsRouter from "./sessions/sessions.routes";
@@ -21,8 +22,11 @@ import profileRouter from "./profile/profile.routes";
 
 export const app = express(); //create the app
 app.disable("x-powered-by"); // don't tell scanners which framework this is
+// Render sits behind proxies; without this every client looks like the proxy ip
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
 
 app.use(requestLog); // first, so every request is logged
+app.use(ipLimiter); // after the log so blocked requests are logged too
 
 // Only the frontend may call this API from a browser.
 app.use(

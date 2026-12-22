@@ -7,7 +7,7 @@ The app runs on three services. Deploy the API first, since the client needs its
 - Root directory: `server`
 - Build command: `npm install --include=dev && npm run build`. The build needs `typescript`, a dev dependency, and `--include=dev` installs it even when `NODE_ENV` is `production`.
 - Start command: `npm start`
-- Environment: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `CLIENT_ORIGIN` set to the Vercel production URL (`https://<your-app>.vercel.app`, no trailing slash). Render provides `PORT`.
+- Environment: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `CLIENT_ORIGIN` set to the Vercel production URL (`https://<your-app>.vercel.app`, no trailing slash). Render provides `PORT`. Optional: `TRUST_PROXY_HOPS` (proxies in front of the API, default 1 on Render; check `req.ip` if rate limits look shared between users).
 
 **Client on Vercel**
 
