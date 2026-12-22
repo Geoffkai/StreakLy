@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { CameraIcon, DownloadSimpleIcon, ImageBrokenIcon, TrashIcon } from "@phosphor-icons/react";
 import { apiFetch, cachedGet } from "../../lib/api";
-import type { Json, SessionsResponse, SubjectsResponse } from "../../../../server/src/contract/api";
+import type { Json, SessionResponse, SessionsResponse, SubjectsResponse } from "../../../../server/src/contract/api";
 import { formatDuration } from "../../lib/dates";
 import { lastCount, saveCount } from "../../lib/listCount";
 import { ALERT, BTN_QUIET, FADE_IN, HEADING, ICON_BTN, INPUT, SHEET, STALE } from "../ui/classes";
@@ -134,7 +134,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
     setSharing((prev) => new Set(prev).add(session.id));
     writes.current++;
     try {
-      await apiFetch(`/sessions/${session.id}/shared`, {
+      await apiFetch<Json<SessionResponse>>(`/sessions/${session.id}/shared`, {
         method: "PATCH",
         body: JSON.stringify({ is_shared: !session.is_shared }),
       });

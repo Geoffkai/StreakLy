@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const getSession = vi.hoisted(() => vi.fn());
 vi.mock("./supabase", () => ({ supabase: { auth: { getSession } } }));
 
-import { apiFetch } from "./api";
+import { apiFetch, cachedGet } from "./api";
 
 const fetchMock = vi.fn();
 
@@ -44,6 +44,25 @@ describe("apiFetch", () => {
   it("returns null for a 204", async () => {
     fetchMock.mockResolvedValue(reply(204));
     expect(await apiFetch("/sessions/1", { method: "DELETE" })).toBeNull();
+  });
+
+  it("says it can't reach StreakLy when the request fails", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(apiFetch("/subjects")).rejects.toThrow("Can't reach StreakLy. Check your connection and try again.");
+  });
+
+  it("says the same for an OK reply that is not JSON", async () => {
+    fetchMock.mockResolvedValue({ status: 200, ok: true, json: async () => { throw new SyntaxError("bad"); } } as unknown as Response);
+    await expect(apiFetch("/subjects")).rejects.toThrow("Can't reach StreakLy. Check your connection and try again.");
+  });
+
+  it("empties the GET cache after a write", async () => {
+    fetchMock.mockResolvedValue(reply(200, { subjects: [] }));
+    await apiFetch("/subjects");
+    expect(cachedGet("/subjects")).toEqual({ subjects: [] });
+    fetchMock.mockResolvedValue(reply(201, { subject: {} }));
+    await apiFetch("/subjects", { method: "POST" });
+    expect(cachedGet("/subjects")).toBeUndefined();
   });
 
   it("throws the server's message on a non-OK reply", async () => {
