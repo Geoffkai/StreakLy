@@ -1,12 +1,5 @@
 import { pool } from "../config/db";
-
-export type PlanItem = {
-  topic_id: string;
-  topic_name: string;
-  subject_id: string;
-  subject_name: string;
-  estimated_hours: number;
-};
+import type { PlanItem } from "../contract/api";
 
 export async function findPlanItems(
   userId: string,

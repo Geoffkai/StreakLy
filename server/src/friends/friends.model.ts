@@ -1,32 +1,10 @@
 import { pool } from "../config/db";
-
-export type FriendStatus = "friends" | "outgoing" | "incoming" | null;
-
-export type SearchResult = {
-  id: string;
-  name: string;
-  status: FriendStatus;
-};
-
-export type Friend = {
-  friendship_id: string;
-  user_id: string;
-  name: string;
-  since: Date;
-};
-
-export type FriendRequest = {
-  friendship_id: string;
-  user_id: string;
-  name: string;
-  created_at: Date;
-};
-
-export type FriendLists = {
-  friends: Friend[];
-  incoming: FriendRequest[];
-  outgoing: FriendRequest[];
-};
+import type {
+  Friend,
+  FriendLists,
+  FriendRequest,
+  SearchResult,
+} from "../contract/api";
 
 // `pattern` arrives already escaped and wrapped in %...%; '\\' in JS is one backslash in SQL
 export async function searchProfiles(

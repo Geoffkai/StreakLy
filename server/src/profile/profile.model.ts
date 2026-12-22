@@ -1,13 +1,5 @@
 import { pool } from "../config/db";
-
-export type Profile = {
-  name: string;
-  created_at: Date;
-  total_seconds: number;
-  session_count: number;
-  subject_count: number;
-  friend_count: number;
-};
+import type { Profile } from "../contract/api";
 
 export async function findProfile(
   userId: string,

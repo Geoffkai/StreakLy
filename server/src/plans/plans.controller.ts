@@ -1,4 +1,8 @@
 import type { Request, Response } from "express";
+import type {
+  PlanItemResponse,
+  PlanResponse,
+} from "../contract/api";
 import { findPlanItems, addPlanItem, deletePlanItem } from "./plans.model";
 import { parseLocalDate } from "../lib/validation";
 import { isDuplicate, isInvalidId } from "../lib/dbErrors";
@@ -17,9 +21,10 @@ export async function getPlan(req: Request<{ date: string }>, res: Response) {
     // hours have at most 2 decimals; rounding drops float noise like 0.30000000000000004
     const totalHours = Math.round(sum * 100) / 100;
 
-    return res.status(200).json({
+    const body: PlanResponse = {
       plan: { date, items, total_estimated_hours: totalHours },
-    });
+    };
+    return res.status(200).json(body);
   } catch (error) {
     console.error(error);
     return res
@@ -43,7 +48,8 @@ export async function addItem(req: Request<{ date: string }>, res: Response) {
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(201).json({ item });
+    const body: PlanItemResponse = { item };
+    return res.status(201).json(body);
   } catch (error) {
     if (isDuplicate(error)) {
       return res.status(409).json({ message: "Topic is already in the plan" });

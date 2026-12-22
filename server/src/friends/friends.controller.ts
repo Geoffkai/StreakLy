@@ -1,4 +1,10 @@
 import type { Request, Response } from "express";
+import type {
+  FriendRequestResponse,
+  FriendResponse,
+  FriendsResponse,
+  SearchResponse,
+} from "../contract/api";
 import { DatabaseError } from "pg";
 import {
   searchProfiles,
@@ -32,7 +38,8 @@ export async function searchUsers(req: Request, res: Response) {
     const escaped = q.replace(/[\\%_]/g, "\\$&");
     const users = await searchProfiles(`%${escaped}%`, userId);
 
-    return res.status(200).json({ users });
+    const body: SearchResponse = { users };
+    return res.status(200).json(body);
   } catch (err) {
     console.error(err);
     return res
@@ -60,13 +67,14 @@ export async function listFriends(req: Request, res: Response) {
       ? await findCurrentStreaks(lists.friends.map((f) => f.user_id), today)
       : null;
 
-    return res.status(200).json({
+    const body: FriendsResponse = {
       ...lists,
       friends: lists.friends.map((f) => ({
         ...f,
         streak: streaks ? (streaks.get(f.user_id) ?? 0) : null,
       })),
-    });
+    };
+    return res.status(200).json(body);
   } catch (err) {
     console.error(err);
     return res
@@ -95,7 +103,8 @@ export async function sendRequest(req: Request, res: Response) {
       return res.status(409).json({ message: "Friendship already exists" });
     }
 
-    return res.status(201).json({ request });
+    const body: FriendRequestResponse = { request };
+    return res.status(201).json(body);
   } catch (err) {
     if (isDuplicate(err)) {
       return res.status(409).json({ message: "Friendship already exists" });
@@ -143,7 +152,8 @@ export async function respondToRequest(
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(200).json({ friend });
+    const body: FriendResponse = { friend };
+    return res.status(200).json(body);
   } catch (err) {
     if (isInvalidId(err)) {
       return res.status(404).json({ message: "No match found" });

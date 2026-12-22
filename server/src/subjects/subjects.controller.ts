@@ -1,4 +1,8 @@
 import type { Request, Response } from "express";
+import type {
+  SubjectResponse,
+  SubjectsResponse,
+} from "../contract/api";
 import {
   findSubjectsByUser,
   createSubject,
@@ -18,7 +22,8 @@ export async function listSubjects(_req: Request, res: Response) {
     const userId = res.locals.userId;
 
     const subjects = await findSubjectsByUser(userId);
-    return res.status(200).json({ subjects });
+    const body: SubjectsResponse = { subjects };
+    return res.status(200).json(body);
   } catch (err) {
     console.error(err);
     return res.status(500).json({ ok: false });
@@ -42,7 +47,8 @@ export async function addSubject(req: Request, res: Response) {
 
     const subject = await createSubject(parsedName, userId);
 
-    return res.status(201).json({ subject });
+    const body: SubjectResponse = { subject };
+    return res.status(201).json(body);
   } catch (err) {
     if (isDuplicate(err)) {
       return res.status(409).json({ message: "Subject already exists" });
@@ -77,7 +83,8 @@ export async function renameSubject(
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(200).json({ subject });
+    const body: SubjectResponse = { subject };
+    return res.status(200).json(body);
   } catch (err) {
     if (isDuplicate(err)) {
       return res.status(409).json({ message: "Subject already exists" });
@@ -117,7 +124,8 @@ export async function setSubjectArchived(
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(200).json({ subject });
+    const body: SubjectResponse = { subject };
+    return res.status(200).json(body);
   } catch (err) {
     if (isInvalidId(err)) {
       return res.status(404).json({ message: "No match found" });

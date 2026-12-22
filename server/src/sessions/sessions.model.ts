@@ -1,22 +1,5 @@
 import { pool } from "../config/db";
-
-export type Session = {
-  id: string;
-  topic_id: string;
-  started_at: Date;
-  ended_at: Date;
-  duration_seconds: number;
-  local_date: string;
-  is_shared: boolean;
-  proof_image_path: string | null;
-};
-
-// history rows also carry names, so the UI doesn't need extra requests
-export type SessionWithNames = Session & {
-  topic_name: string;
-  subject_id: string;
-  subject_name: string;
-};
+import type { Session, SessionWithNames } from "../contract/api";
 
 // pg turns a `date` into a JS Date at midnight *local time*; in UTC that's the
 // day before (tested: "2026-11-26" came back as "2026-11-25T16:00:00.000Z").

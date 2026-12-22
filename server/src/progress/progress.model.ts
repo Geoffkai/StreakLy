@@ -1,24 +1,5 @@
 import { pool } from "../config/db";
-
-export type Streak = {
-  current: number;
-  longest: number;
-  studied_today: boolean;
-};
-
-export type CalendarDay = {
-  date: string;
-  total_seconds: number;
-};
-
-export type TopicProgress = {
-  topic_id: string;
-  topic_name: string;
-  subject_id: string;
-  subject_name: string;
-  estimated_hours: number;
-  actual_seconds: number;
-};
+import type { CalendarDay, Streak, TopicProgress } from "../contract/api";
 
 // consecutive days minus their row number give the same date, so each run
 // (island) groups together; a run ending yesterday is still alive today

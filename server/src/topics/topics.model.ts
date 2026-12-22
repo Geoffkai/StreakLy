@@ -1,12 +1,5 @@
 import { pool } from "../config/db";
-
-export type Topic = {
-  id: string;
-  subject_id: string;
-  name: string;
-  estimated_hours: number;
-  is_archived: boolean;
-};
+import type { Topic } from "../contract/api";
 
 //pg returns `numeric` as a string ("2.50"), so cast it to a JS number
 const COLUMNS =
