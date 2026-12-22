@@ -18,7 +18,11 @@ const NEGLECT_POINTS = 10;
 const NEGLECT_CAP_DAYS = 14; // also what a never-studied subject counts as
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
-const secondsLeft = (t: Topic) => Math.max(0, t.estimated_hours * 3600 - t.actual_seconds);
+// estimates are stored to 0.01 h (36 s), so under 30 s left counts as done
+const secondsLeft = (t: Topic) => {
+  const left = t.estimated_hours * 3600 - t.actual_seconds;
+  return left < 30 ? 0 : left;
+};
 
 // both "YYYY-MM-DD" parse as UTC midnight, so a daylight-saving change can't shift a day
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;

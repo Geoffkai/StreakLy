@@ -216,3 +216,10 @@ describe("skipped topics (already planned)", () => {
     expect(rankTopics(list, TODAY, skip("Math-A")).map((r) => r.topic.subject_name)).toEqual(["Bio"]);
   });
 });
+
+// estimates are stored to 0.01 h, so a few seconds can be left over after the whole estimate is studied
+test("counts a topic with under 30 seconds left as done", () => {
+  const t = (actual_seconds: number) => topic("A", "Math", { estimated_hours: 1.17, actual_seconds });
+  expect(rankTopics([t(4200)], TODAY)).toEqual([]);
+  expect(rankTopics([t(4182)], TODAY)).toHaveLength(1);
+});

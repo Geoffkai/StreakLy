@@ -10,6 +10,7 @@ import type {
   SessionResponse,
   SessionsResponse,
   StreakResponse,
+  SubjectsResponse,
   TopicProgressResponse,
 } from "../../../server/src/contract/api";
 import { formatDuration, localToday } from "../lib/dates";
@@ -169,7 +170,11 @@ export default function Today() {
   const nextTopic = topics.find((t) => t.topic_id === nextTopicId);
   const showPlanDone = planDone && !chosenTopicId && !unplanned;
   // why it was suggested; a topic the user picked needs no reason
-  const reason = !chosenTopicId && ranked?.topic.topic_id === nextTopicId ? ranked.reason : "";
+  const fromPlan = nextPlanned?.topic_id === nextTopicId;
+  const rankedReason = ranked?.topic.topic_id === nextTopicId ? ranked.reason : "";
+  const reason = chosenTopicId ? "" : fromPlan ? "From today's plan" : rankedReason;
+  // AppLayout has already fetched the subjects. with some, "add a subject" would send them in a circle
+  const hasSubjects = cachedGet<Json<SubjectsResponse>>("/subjects")?.subjects.some((s) => !s.is_archived);
   const paused = streak.current === 0 && streak.longest > 0;
 
   async function saveSession(body: NewSession, source: SaveSource = "focus") {
@@ -418,13 +423,17 @@ export default function Today() {
                     <Link to="/subjects" className={BTN_PRIMARY}>
                       Go to Subjects
                     </Link>
-                    <Link to="/subjects/import" className={BTN_QUIET}>
-                      Import from Form 5
-                    </Link>
+                    {!hasSubjects && (
+                      <Link to="/subjects/import" className={BTN_QUIET}>
+                        Import from Form 5
+                      </Link>
+                    )}
                   </div>
                 }
               >
-                Add a subject and its topics first, then plan and time your study here.
+                {hasSubjects
+                  ? "Open a subject and add its topics with time estimates. Then StreakLy can suggest what to study first."
+                  : "Add a subject and its topics first, then plan and time your study here."}
               </EmptyState>
             </div>
           ) : (
@@ -549,7 +558,14 @@ export default function Today() {
                   onStart={startTimer}
                   className={fadeIn}
                 />
-                <StudyNext topics={topics} plan={plan} today={today} onAdd={addPlanItem} className={fadeIn} />
+                <StudyNext
+                  topics={topics}
+                  plan={plan}
+                  today={today}
+                  nextUpId={showPlanDone ? "" : nextTopicId}
+                  onAdd={addPlanItem}
+                  className={fadeIn}
+                />
               </div>
             </>
           )}
