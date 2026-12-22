@@ -5,8 +5,9 @@ import { createHash } from "node:crypto";
 export type MigrationFile = { name: string; sql: string };
 export type AppliedMigration = { filename: string; checksum: string };
 
+// line endings are normalized so a CRLF checkout (git autocrlf) and an LF checkout hash the same
 export function checksum(sql: string): string {
-  return createHash("sha256").update(sql, "utf8").digest("hex");
+  return createHash("sha256").update(sql.replace(/\r\n/g, "\n"), "utf8").digest("hex");
 }
 
 // pending = files never applied; changed = applied files edited since (ledger rows for deleted files are ignored)

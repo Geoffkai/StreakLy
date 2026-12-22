@@ -8,6 +8,10 @@ describe("checksum", () => {
   it("is the sha256 hex of the contents", () => {
     expect(checksum("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
+
+  it("ignores line-ending differences between checkouts", () => {
+    expect(checksum("a\r\nb\n")).toBe(checksum("a\nb\n"));
+  });
 });
 
 describe("planMigrations", () => {
