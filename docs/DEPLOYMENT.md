@@ -38,6 +38,12 @@ The production database already has `001`–`004` applied by hand. Migrate befor
 
 Why this order: the new decline code writes status `declined`, which `006` allows. Deploying first makes every decline a 500. Applying `005` and `006` before the deploy is safe with the old code.
 
+`007` (subject units and exam date) follows the same rule: apply it to production **before** the branch that needs it is merged, or every subjects and progress query returns 500. It only adds nullable columns, so the old code is fine with it.
+
+1. `npm run migrate -- --env prod` (dry run: `007` should be the only pending file)
+2. `npm run migrate -- --env prod --apply`
+3. Only then merge and deploy the API.
+
 ## Test database
 
 Integration tests need their own database, never the production one.
