@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { apiFetch, cachedGet } from "../lib/api";
-import type { Json, SubjectResponse, SubjectsResponse, TopicProgressResponse } from "../../../server/src/contract/api";
+import type { ImportSubjectsResponse, Json, SubjectResponse, SubjectsResponse, TopicProgressResponse } from "../../../server/src/contract/api";
 import { formatDuration } from "../lib/dates";
 import { lastCount, saveCount } from "../lib/listCount";
 import {
@@ -10,6 +10,7 @@ import {
   ArchiveIcon,
   CaretDownIcon,
   CaretRightIcon,
+  FileArrowUpIcon,
 } from "@phosphor-icons/react";
 import EmptyState from "../components/ui/EmptyState";
 import {
@@ -34,6 +35,18 @@ import { subjectDot } from "../components/ui/subjectColor";
 
 type Subject = Json<SubjectsResponse>["subjects"][number];
 type TopicProgress = Json<TopicProgressResponse>["topics"][number];
+
+// shown once after a Form 5 import
+function importMessage({ created, updated }: ImportSubjectsResponse) {
+  const subjects = (n: number) => `${n} ${n === 1 ? "subject" : "subjects"}`;
+  const done =
+    created && updated
+      ? `${subjects(created)} added and ${updated} updated`
+      : created
+        ? `${subjects(created)} added`
+        : `${subjects(updated)} updated`;
+  return `${done} from your Form 5. Add topics to a subject to get study priorities, and archive the ones you've finished.`;
+}
 
 // the desk-only row cells (bar, totals, status); the bar is aria-hidden, the text joins the link's name
 function ProgressCells({ estimated, actual }: { estimated: number; actual: number }) {
@@ -140,6 +153,9 @@ export default function Subjects() {
   const [lastArchived, setLastArchived] = useState<Subject | null>(null); // for "Archived X. Undo"
   const [editing, setEditing] = useState(false); // rename + archive buttons show only while editing
   const [adding, setAdding] = useState(false); // an add on its way: the button reads "Adding…"
+  const [importNote, setImportNote] = useState("");
+  const location = useLocation();
+  const navigate = useNavigate();
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set()); // subjects with a rename or archive change on its way
   const editToggleRef = useRef<HTMLButtonElement>(null);
   const focusToggleNext = useRef(false); // set when the toggle should take focus after the next render
@@ -154,6 +170,18 @@ export default function Subjects() {
       editToggleRef.current?.focus();
     }
   });
+
+  // back from a Form 5 import: fill the note after mount (so screen readers hear it), then drop
+  // the history state so a refresh doesn't repeat it
+  useEffect(() => {
+    const imported = (location.state as { imported?: ImportSubjectsResponse } | null)?.imported;
+    if (!imported) return;
+    const timer = setTimeout(() => {
+      setImportNote(importMessage(imported));
+      navigate(location.pathname, { replace: true, state: null });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [location, navigate]);
 
   // Load the list when the page opens (and on "Try again")
   useEffect(() => {
@@ -379,6 +407,18 @@ export default function Subjects() {
             </button>
           </div>
         </form>
+        {/* its own grid row on desk, so it doesn't stretch the title and form row */}
+        <Link
+          to="/subjects/import"
+          className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-bold text-ember-ink hover:underline desk:col-span-5 desk:col-start-8 desk:justify-self-start"
+        >
+          <FileArrowUpIcon aria-hidden className="size-5" />
+          Import from Form 5
+        </Link>
+      </div>
+      {/* always mounted so screen readers hear the change */}
+      <div role="status">
+        {importNote && <p className={`mt-4 px-3.5 py-3 text-sm font-semibold ${SHEET}`}>{importNote}</p>}
       </div>
       {error && (
         <p role="alert" className={`mt-4 ${ALERT}`}>
@@ -429,7 +469,14 @@ export default function Subjects() {
       {/* Empty state */}
       {!loading && !loadError && active.length === 0 && (
         <div className={`mt-5 desk:mt-10 ${fadeIn}`}>
-          <EmptyState title="No subjects yet">
+          <EmptyState
+            title="No subjects yet"
+            action={
+              <Link to="/subjects/import" className={BTN_QUIET}>
+                Import from Form 5
+              </Link>
+            }
+          >
             Add the courses you're taking this semester.
           </EmptyState>
         </div>
