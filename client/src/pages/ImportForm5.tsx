@@ -216,6 +216,10 @@ export default function ImportForm5() {
                 </li>
               ))}
             </ul>
+            {/* a row the parser drops must not go unnoticed */}
+            <p className="mt-2 text-[13px] font-medium text-ink-2">
+              Missing a course? You can add it by hand in Subjects.
+            </p>
             {alert}
             {/* always mounted so screen readers hear the change */}
             <p id="pick-hint" role="status" className="mt-3 text-sm font-semibold text-ink-2">
