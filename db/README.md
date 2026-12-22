@@ -6,7 +6,7 @@ Plain SQL files, applied in name order by `server/src/scripts/migrate.ts`. Each 
 ## Add a migration
 
 Create the next numbered file (`006_what_it_does.sql`). Do not add `begin;` / `commit;`: the runner wraps
-each file in its own transaction. (001, 002 and 004 keep theirs and are only baselined or run once on a fresh database.)
+each file in its own transaction and refuses to apply a new file that has them. (Only 001-004 are exempt; they keep theirs and are only baselined or run once on a fresh database.)
 
 ## Apply
 

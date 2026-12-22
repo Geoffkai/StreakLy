@@ -23,3 +23,13 @@ export function planMigrations(files: MigrationFile[], applied: AppliedMigration
   }
   return { pending, changed };
 }
+
+// the runner wraps each file in its own transaction, so new files must not start or end one.
+// 001-004 were written before the runner and are immutable, so they are the only exceptions.
+const LEGACY = new Set(["001_tables.sql", "002_profile_trigger.sql", "003_proof_photos.sql", "004_profile_name_rules.sql"]);
+
+export function withTransactionControl(files: MigrationFile[]): string[] {
+  return files
+    .filter((f) => !LEGACY.has(f.name) && /^\s*(begin|commit)\s*;/im.test(f.sql))
+    .map((f) => f.name);
+}

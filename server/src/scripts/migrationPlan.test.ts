@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checksum, planMigrations } from "./migrationPlan";
+import { checksum, planMigrations, withTransactionControl } from "./migrationPlan";
 
 const file = (name: string, sql: string) => ({ name, sql });
 const row = (name: string, sql: string) => ({ filename: name, checksum: checksum(sql) });
@@ -30,5 +30,22 @@ describe("planMigrations", () => {
   it("ignores ledger rows for files no longer on disk", () => {
     const plan = planMigrations([file("002_b.sql", "b")], [row("001_gone.sql", "x")]);
     expect(plan).toEqual({ pending: ["002_b.sql"], changed: [] });
+  });
+});
+
+describe("withTransactionControl", () => {
+  it("allows the legacy files to keep their own begin/commit", () => {
+    const files = [file("001_tables.sql", "begin;\ncreate table t();\ncommit;")];
+    expect(withTransactionControl(files)).toEqual([]);
+  });
+
+  it("reports a new file with a top-level begin or commit", () => {
+    const files = [file("006_x.sql", "begin;\nselect 1;\ncommit;"), file("007_y.sql", "select 1;\n  COMMIT ;")];
+    expect(withTransactionControl(files)).toEqual(["006_x.sql", "007_y.sql"]);
+  });
+
+  it("allows a new file that only mentions commit in a comment or identifier", () => {
+    const files = [file("006_x.sql", "-- commit; later\nalter table t add column commit_sha text;")];
+    expect(withTransactionControl(files)).toEqual([]);
   });
 });
