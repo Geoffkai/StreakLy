@@ -90,8 +90,9 @@ export async function sendRequest(req: Request, res: Response) {
 
     const request = await createRequest(addresseeId, userId);
 
+    // a pending, accepted or blocked (declined) pair all look the same, so a decline isn't revealed
     if (!request) {
-      return res.status(404).json({ message: "No match found" });
+      return res.status(409).json({ message: "Friendship already exists" });
     }
 
     return res.status(201).json({ request });

@@ -482,7 +482,7 @@ describe.skipIf(!process.env.TEST_USER2_EMAIL)("friends between two users", () =
     expect(friendshipIds(mine.body.friends)).not.toContain(friendshipId);
   });
 
-  test("the addressee can decline, which removes the request", async () => {
+  test("a declined request leaves both lists and shows no status in search", async () => {
     const sent = await sendRequest(token, { user_id: otherId });
     expect(sent.status).toBe(201);
     const declinedId = sent.body.request.friendship_id;
@@ -494,7 +494,65 @@ describe.skipIf(!process.env.TEST_USER2_EMAIL)("friends between two users", () =
     const theirs = await getLists(otherToken);
     expect(friendshipIds(mine.body.outgoing)).not.toContain(declinedId);
     expect(friendshipIds(theirs.body.incoming)).not.toContain(declinedId);
+    expect(friendshipIds(mine.body.friends)).not.toContain(declinedId);
+    expect(friendshipIds(theirs.body.friends)).not.toContain(declinedId);
+    //null for both sides, so the decline isn't revealed
     expect(await statusOf(token, otherName, otherId)).toBeNull();
+    expect(await statusOf(otherToken, userName, userId)).toBeNull();
+  });
+
+  test("the declined requester can't re-send, and gets the same 409 as a duplicate", async () => {
+    const res = await sendRequest(token, { user_id: otherId });
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ message: "Friendship already exists" });
+  });
+
+  test("the declined requester can't delete the declined row to skip the cooldown", async () => {
+    const row = await pool.query(
+      `SELECT id FROM friendships WHERE requester_id = $1 AND addressee_id = $2`,
+      [userId, otherId],
+    );
+
+    const res = await removeFriendship(token, row.rows[0].id);
+
+    expect(res.status).toBe(404);
+    expect((await sendRequest(token, { user_id: otherId })).status).toBe(409);
+  });
+
+  test("the decliner can send a request back right away", async () => {
+    const res = await sendRequest(otherToken, { user_id: userId });
+
+    expect(res.status).toBe(201);
+    const mine = await getLists(token);
+    expect(friendshipIds(mine.body.incoming)).toContain(
+      res.body.request.friendship_id,
+    );
+
+    //put the pair back to free for the next tests
+    await deleteFriendshipBetweenUs();
+  });
+
+  test("the requester can re-send once the 30 day cooldown has passed", async () => {
+    const sent = await sendRequest(token, { user_id: otherId });
+    expect(sent.status).toBe(201);
+    await respond(otherToken, sent.body.request.friendship_id, {
+      action: "decline",
+    });
+    await pool.query(
+      `UPDATE friendships SET responded_at = now() - interval '31 days'
+      WHERE id = $1`,
+      [sent.body.request.friendship_id],
+    );
+
+    const again = await sendRequest(token, { user_id: otherId });
+
+    expect(again.status).toBe(201);
+    const theirs = await getLists(otherToken);
+    expect(friendshipIds(theirs.body.incoming)).toContain(
+      again.body.request.friendship_id,
+    );
+    await deleteFriendshipBetweenUs();
   });
 
   test("the sender can cancel an outgoing request", async () => {
