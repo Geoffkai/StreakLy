@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import type {
+  ImportSubjectsResponse,
   SubjectResponse,
   SubjectsResponse,
 } from "../contract/api";
@@ -8,8 +9,14 @@ import {
   createSubject,
   updateSubjectName,
   updateSubjectArchived,
+  updateSubjectExamDate,
+  importSubjects,
 } from "./subjects.model";
-import { parseName } from "../lib/validation";
+import {
+  parseName,
+  parseLocalDate,
+  parseImportSubjects,
+} from "../lib/validation";
 import { isDuplicate, isInvalidId } from "../lib/dbErrors";
 
 /**
@@ -119,6 +126,67 @@ export async function setSubjectArchived(
     }
 
     const subject = await updateSubjectArchived(isArchived, subjectId, userId);
+
+    if (!subject) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    const body: SubjectResponse = { subject };
+    return res.status(200).json(body);
+  } catch (err) {
+    if (isInvalidId(err)) {
+      return res.status(404).json({ message: "No match found" });
+    }
+    console.error(err);
+    res.status(500).json({ ok: false });
+  }
+}
+
+/**
+ * POST /subjects/import — adds the courses read off a Form 5.
+ *
+ * @returns 200 `{ created, updated }`, 422 unless `subjects` is 1-30 valid
+ *          items, or 500.
+ */
+export async function importSubjectList(req: Request, res: Response) {
+  try {
+    const userId = res.locals.userId;
+
+    const subjects = parseImportSubjects(req.body?.subjects);
+    if (!subjects) {
+      return res.status(422).json({ message: "Wrong or invalid subjects format" });
+    }
+
+    const body: ImportSubjectsResponse = await importSubjects(subjects, userId);
+    return res.status(200).json(body);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ ok: false });
+  }
+}
+
+/**
+ * PATCH /subjects/:id/exam-date — sets or clears one subject's exam date.
+ *
+ * @returns 200 `{ subject }`, 422 unless `exam_date` is a real YYYY-MM-DD day or
+ *          null, 404 if the id is malformed or not theirs, or 500.
+ */
+export async function setSubjectExamDate(
+  req: Request<{ id: string }>,
+  res: Response,
+) {
+  try {
+    const userId = res.locals.userId;
+    const subjectId = req.params.id;
+    const raw = req.body?.exam_date;
+    const examDate = parseLocalDate(raw);
+
+    // null clears the date; anything else that didn't parse (or is missing) is bad input
+    if (raw !== null && examDate === null) {
+      return res.status(422).json({ message: "Wrong or invalid date format" });
+    }
+
+    const subject = await updateSubjectExamDate(examDate, subjectId, userId);
 
     if (!subject) {
       return res.status(404).json({ message: "No match found" });

@@ -20,6 +20,8 @@ export type Subject = {
   id: string;
   name: string;
   is_archived: boolean;
+  units: number | null;
+  exam_date: string | null; // YYYY-MM-DD
 };
 
 // topics
@@ -78,6 +80,9 @@ export type TopicProgress = {
   subject_name: string;
   estimated_hours: number;
   actual_seconds: number;
+  units: number | null; // the subject's
+  exam_date: string | null; // the subject's, YYYY-MM-DD
+  last_studied: string | null; // latest session's local_date
 };
 
 // reports
@@ -199,6 +204,7 @@ export type ProofUpload = { path: string; token: string };
 // one type per 2xx body (204s have none)
 export type SubjectsResponse = { subjects: Subject[] };
 export type SubjectResponse = { subject: Subject };
+export type ImportSubjectsResponse = { created: number; updated: number };
 
 export type TopicsResponse = { topics: Topic[] };
 export type TopicResponse = { topic: Topic };
