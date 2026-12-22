@@ -25,6 +25,12 @@ describe("parseName", () => {
   test("rejects a name that isn't a string", () => {
     expect(parseName(42)).toBeNull();
   });
+
+  // Postgres refuses a NUL, so it must be a 422 here and not a 500 there
+  test("rejects control characters inside a name", () => {
+    for (const name of ["Ma\u0000th", "Ma\tth", "Ma\nth"]) expect(parseName(name)).toBeNull();
+    expect(parseName("\tMath\n")).toBe("Math");
+  });
 });
 
 describe("parseHours", () => {

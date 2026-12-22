@@ -1,7 +1,8 @@
-/** Trims a name. Non-strings and blank names both become null, so one check rejects both. */
+/** Trims a name. Non-strings, blank names and names with control characters become null, so one check rejects all. */
 export function parseName(value: unknown): string | null {
   const parsedNamed = typeof value === "string" ? value.trim() : null;
-  const returnedNamed = parsedNamed === "" ? null : parsedNamed;
+  // Postgres refuses a NUL, which would surface as a 500
+  const returnedNamed = parsedNamed === "" || /\p{Cc}/u.test(parsedNamed ?? "") ? null : parsedNamed;
 
   return returnedNamed;
 }
