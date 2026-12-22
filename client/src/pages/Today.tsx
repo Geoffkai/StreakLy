@@ -83,6 +83,10 @@ export default function Today() {
   const [plan, setPlan] = useState<PlanItem[]>(cached?.plan ?? []);
   const [topics, setTopics] = useState<Topic[]>(cached?.topics ?? []);
   const [todaySessions, setTodaySessions] = useState<Session[]>(cached?.sessions ?? []);
+  // only matters with no topics: with some subjects, "add a subject" would send them in a circle
+  const [hasSubjects, setHasSubjects] = useState(
+    () => cachedGet<Json<SubjectsResponse>>("/subjects")?.subjects.some((s) => !s.is_archived) ?? false,
+  );
   const [loading, setLoading] = useState(!cached); // with the last visit's data: no skeleton, a silent refresh
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -130,8 +134,12 @@ export default function Today() {
           apiFetch<Json<TopicProgressResponse>>("/progress/topics"),
           apiFetch<Json<SessionsResponse>>(sessionsPath(today)),
         ]);
+        // asked for, not read from the cache: any write empties it. a failure just leaves the no-subjects text
+        const noTopics = topicData.topics.length === 0;
+        const subjectData = noTopics ? await apiFetch<Json<SubjectsResponse>>("/subjects").catch(() => null) : null;
         // a change made meanwhile is newer than these replies
         if (writes.current !== seen) return;
+        if (noTopics) setHasSubjects(subjectData?.subjects.some((s) => !s.is_archived) ?? false);
         setStreak(streakData.streak);
         setDays(calendarData.days);
         setPlan(planData.plan.items);
@@ -173,8 +181,6 @@ export default function Today() {
   const fromPlan = nextPlanned?.topic_id === nextTopicId;
   const rankedReason = ranked?.topic.topic_id === nextTopicId ? ranked.reason : "";
   const reason = chosenTopicId ? "" : fromPlan ? "From today's plan" : rankedReason;
-  // AppLayout has already fetched the subjects. with some, "add a subject" would send them in a circle
-  const hasSubjects = cachedGet<Json<SubjectsResponse>>("/subjects")?.subjects.some((s) => !s.is_archived);
   const paused = streak.current === 0 && streak.longest > 0;
 
   async function saveSession(body: NewSession, source: SaveSource = "focus") {
