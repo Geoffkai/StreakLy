@@ -39,7 +39,7 @@ const isHealth = (path: string) => path === "/health" || path === "/health/db";
 /** Broad per-ip cap. Health checks are exempt so uptime pings never get blocked. */
 export function makeIpLimiter(limit: number): RequestHandler {
   return rateLimit({
-  ...base,
+    ...base,
     windowMs: 15 * 60 * 1000,
     limit,
     skip: (req) => off() || isHealth(req.path),
@@ -47,7 +47,7 @@ export function makeIpLimiter(limit: number): RequestHandler {
   });
 }
 
-export const ipLimiter = makeIpLimiter(1000);
+export const ipLimiter = makeIpLimiter(3000);
 
 export const writeLimiter = userLimiter({
   windowMs: 15 * 60 * 1000,

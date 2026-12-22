@@ -23,8 +23,9 @@ import profileRouter from "./profile/profile.routes";
 export const app = express(); //create the app
 app.disable("x-powered-by"); // don't tell scanners which framework this is
 // Render sits behind proxies; without this every client looks like the proxy ip
-const hops = Number(process.env.TRUST_PROXY_HOPS);
-app.set("trust proxy", process.env.TRUST_PROXY_HOPS && Number.isInteger(hops) && hops >= 0 ? hops : 1);
+const rawHops = (process.env.TRUST_PROXY_HOPS ?? "").trim();
+const hops = Number(rawHops);
+app.set("trust proxy", rawHops && Number.isInteger(hops) && hops >= 0 ? hops : 1);
 
 app.use(requestLog); // first, so every request is logged
 
