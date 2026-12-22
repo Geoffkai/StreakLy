@@ -13,6 +13,7 @@ import type {
   TopicProgressResponse,
 } from "../../../server/src/contract/api";
 import { formatDuration, localToday } from "../lib/dates";
+import { rankTopics } from "../lib/priority";
 import { lastCount, saveCount } from "../lib/listCount";
 import { claimChime, SAVE_SOUND_KEY } from "../lib/sound/chimeSchedule";
 import { playEffect } from "../lib/sound/engine";
@@ -24,6 +25,7 @@ import EmptyState from "../components/ui/EmptyState";
 import StreakBadge from "../components/today/StreakBadge";
 import WeekStrip, { WeekStripSkeleton } from "../components/today/WeekStrip";
 import PlanList, { PlanListSkeleton } from "../components/today/PlanList";
+import StudyNext from "../components/today/StudyNext";
 import TopicSelect from "../components/today/TopicSelect";
 import ManualEntry from "../components/today/ManualEntry";
 import FocusView, { type FocusMode } from "../components/today/FocusView";
@@ -103,6 +105,8 @@ export default function Today() {
   const startRef = useRef<HTMLButtonElement>(null);
   const manualButtonRef = useRef<HTMLButtonElement>(null);
   const writes = useRef(0); // bumped by every change, so a refresh that started before one is dropped
+  // topics with a plan write on its way: the plan list and the priorities can't race on one topic
+  const planPending = useRef(new Set<string>());
   // content that replaces a skeleton fades in; a cached revisit just appears
   const fadeIn = cached ? "" : FADE_IN;
 
@@ -153,14 +157,22 @@ export default function Today() {
       .reduce((sum, s) => sum + s.duration_seconds, 0);
   }
 
-  // next up: the first plan item not done yet; once the plan is done, the first topic outside it
+  // next up: the first plan item not done yet; with the plan empty or done, the best-ranked topic outside it
   const nextPlanned = plan.find((i) => !isDone(studiedToday(i.topic_id), i.estimated_hours * 3600));
   const planDone = plan.length > 0 && !nextPlanned;
   const unplanned = topics.find((t) => !plan.some((i) => i.topic_id === t.topic_id));
-  const suggestedId = planDone ? unplanned?.topic_id : nextPlanned?.topic_id;
+  const ranked = nextPlanned
+    ? undefined
+    : rankTopics(
+        topics.filter((t) => !plan.some((i) => i.topic_id === t.topic_id)),
+        today,
+      )[0];
+  const suggestedId = nextPlanned?.topic_id ?? ranked?.topic.topic_id ?? unplanned?.topic_id;
   const nextTopicId = chosenTopicId || suggestedId || topics[0]?.topic_id || "";
   const nextTopic = topics.find((t) => t.topic_id === nextTopicId);
   const showPlanDone = planDone && !chosenTopicId && !unplanned;
+  // why it was suggested; a topic the user picked needs no reason
+  const reason = !chosenTopicId && ranked?.topic.topic_id === nextTopicId ? ranked.reason : "";
   const paused = streak.current === 0 && streak.longest > 0;
 
   async function saveSession(body: NewSession, source: SaveSource = "focus") {
@@ -203,6 +215,19 @@ export default function Today() {
           : { current: prev.current + 1, longest: Math.max(prev.longest, prev.current + 1), studied_today: true },
       );
     }
+    // any day's session counts towards the ranking
+    setTopics((prev) =>
+      prev.map((t) =>
+        t.topic_id === session.topic_id
+          ? {
+              ...t,
+              actual_seconds: t.actual_seconds + session.duration_seconds,
+              last_studied:
+                t.last_studied != null && t.last_studied > session.local_date ? t.last_studied : session.local_date,
+            }
+          : t,
+      ),
+    );
     const name = topics.find((t) => t.topic_id === session.topic_id)?.topic_name ?? "your topic";
     const logged = `Logged: ${formatDuration(session.duration_seconds)} on ${name}.${session.local_date === today ? " Today counts." : ""}`;
     setToast(logged);
@@ -222,10 +247,11 @@ export default function Today() {
   }
 
   // optimistic: the row is built from the topic and shows at once, then the server's item replaces it.
-  // On failure the change is undone and the error rethrown for PlanList's alert
+  // On failure the change is undone and the error rethrown for the caller's alert
   async function addPlanItem(topicId: string) {
     const topic = topics.find((t) => t.topic_id === topicId);
-    if (!topic) return;
+    if (!topic || planPending.current.has(topicId) || plan.some((i) => i.topic_id === topicId)) return;
+    planPending.current.add(topicId);
     writes.current += 1;
     const { topic_name, subject_id, subject_name, estimated_hours } = topic;
     setPlan((prev) => [...prev, { topic_id: topicId, topic_name, subject_id, subject_name, estimated_hours }]);
@@ -238,13 +264,16 @@ export default function Today() {
     } catch (error) {
       setPlan((prev) => prev.filter((i) => i.topic_id !== topicId));
       throw error;
+    } finally {
+      planPending.current.delete(topicId);
     }
   }
 
   async function removePlanItem(topicId: string) {
     const index = plan.findIndex((i) => i.topic_id === topicId);
-    if (index === -1) return;
+    if (index === -1 || planPending.current.has(topicId)) return;
     const item = plan[index];
+    planPending.current.add(topicId);
     writes.current += 1;
     setPlan((prev) => prev.filter((i) => i.topic_id !== topicId));
     try {
@@ -252,6 +281,8 @@ export default function Today() {
     } catch (error) {
       setPlan((prev) => [...prev.slice(0, index), item, ...prev.slice(index)]); // back where it was
       throw error;
+    } finally {
+      planPending.current.delete(topicId);
     }
   }
 
@@ -383,9 +414,14 @@ export default function Today() {
               <EmptyState
                 title="No topics yet"
                 action={
-                  <Link to="/subjects" className={BTN_PRIMARY}>
-                    Go to Subjects
-                  </Link>
+                  <div className="flex flex-col gap-2">
+                    <Link to="/subjects" className={BTN_PRIMARY}>
+                      Go to Subjects
+                    </Link>
+                    <Link to="/subjects/import" className={BTN_QUIET}>
+                      Import from Form 5
+                    </Link>
+                  </div>
                 }
               >
                 Add a subject and its topics first, then plan and time your study here.
@@ -424,6 +460,7 @@ export default function Today() {
                       )}
                       {paused || showPlanDone ? `${nextTopic?.topic_name} · ` : ""}
                       {nextTopic?.subject_name} · Est {formatDuration((nextTopic?.estimated_hours ?? 0) * 3600)}
+                      {reason && <span className="block text-ink-2">{reason}</span>}
                     </p>
                     <button
                       type="button"
@@ -502,7 +539,7 @@ export default function Today() {
               </div>
 
               {/* PlanList's own mt-7 is dropped on desk; the grid's row gap spaces it from the week */}
-              <div className="contents desk:col-span-7 desk:row-start-2 desk:block desk:*:mt-0">
+              <div className="contents desk:col-span-7 desk:row-start-2 desk:block desk:*:first:mt-0">
                 <PlanList
                   items={plan}
                   topics={topics}
@@ -512,6 +549,7 @@ export default function Today() {
                   onStart={startTimer}
                   className={fadeIn}
                 />
+                <StudyNext topics={topics} plan={plan} today={today} onAdd={addPlanItem} className={fadeIn} />
               </div>
             </>
           )}
