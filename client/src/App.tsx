@@ -6,11 +6,11 @@ import RequireAuth from "./auth/RequireAuth";
 import RedirectIfAuthed from "./auth/RedirectIfAuthed";
 import Landing from "./pages/Landing";
 import NotFound from "./pages/NotFound";
-import AppLayout from "./components/app/AppLayout";
 import { AppLoader } from "./components/ui/LogoLoader";
 import { useAppLoading } from "./lib/loaderGate";
 
-// logged-in pages and the reset flow load on demand, so landing visitors skip the sound engine, charts and Spotify picker
+// the app shell, logged-in pages and the reset flow load on demand, so landing visitors skip the sound engine, charts and Spotify picker
+const AppLayout = lazy(() => import("./components/app/AppLayout"));
 const Today = lazy(() => import("./pages/Today"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
