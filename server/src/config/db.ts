@@ -16,3 +16,9 @@ if (!process.env.DATABASE_URL) {
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
+
+// an idle client can be dropped by the Supabase pooler; without a listener
+// that 'error' event is unhandled and crashes node. pg discards the client itself.
+pool.on("error", (err) => {
+  console.error("postgres pool error", err);
+});

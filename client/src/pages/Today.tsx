@@ -2,6 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { CheckCircleIcon, PlayIcon, PlusIcon, TimerIcon } from "@phosphor-icons/react";
 import { apiFetch, cachedGet } from "../lib/api";
+import type {
+  CalendarResponse,
+  Json,
+  PlanItemResponse,
+  PlanResponse,
+  SessionResponse,
+  SessionsResponse,
+  StreakResponse,
+  TopicProgressResponse,
+} from "../../../server/src/contract/api";
 import { formatDuration, localToday } from "../lib/dates";
 import { lastCount, saveCount } from "../lib/listCount";
 import { claimChime, SAVE_SOUND_KEY } from "../lib/sound/chimeSchedule";
@@ -43,11 +53,11 @@ const sessionsPath = (today: string) => `/sessions?from=${today}&to=${today}`;
 
 // all five replies or none: a half-cached page would mix old and new numbers
 function cachedToday(today: string) {
-  const streak = cachedGet<{ streak: Streak }>(streakPath(today));
-  const week = cachedGet<{ days: CalendarDay[] }>(weekPath(today));
-  const plan = cachedGet<{ plan: { items: PlanItem[] } }>(planPath(today));
-  const topics = cachedGet<{ topics: Topic[] }>("/progress/topics");
-  const sessions = cachedGet<{ sessions: Session[] }>(sessionsPath(today));
+  const streak = cachedGet<Json<StreakResponse>>(streakPath(today));
+  const week = cachedGet<Json<CalendarResponse>>(weekPath(today));
+  const plan = cachedGet<Json<PlanResponse>>(planPath(today));
+  const topics = cachedGet<Json<TopicProgressResponse>>("/progress/topics");
+  const sessions = cachedGet<Json<SessionsResponse>>(sessionsPath(today));
   if (!streak || !week || !plan || !topics || !sessions) return undefined;
   return {
     streak: streak.streak,
@@ -107,11 +117,11 @@ export default function Today() {
     async function load() {
       try {
         const [streakData, calendarData, planData, topicData, sessionData] = await Promise.all([
-          apiFetch(streakPath(today)),
-          apiFetch(weekPath(today)),
-          apiFetch(planPath(today)),
-          apiFetch("/progress/topics"),
-          apiFetch(sessionsPath(today)),
+          apiFetch<Json<StreakResponse>>(streakPath(today)),
+          apiFetch<Json<CalendarResponse>>(weekPath(today)),
+          apiFetch<Json<PlanResponse>>(planPath(today)),
+          apiFetch<Json<TopicProgressResponse>>("/progress/topics"),
+          apiFetch<Json<SessionsResponse>>(sessionsPath(today)),
         ]);
         // a change made meanwhile is newer than these replies
         if (writes.current !== seen) return;
@@ -157,7 +167,7 @@ export default function Today() {
     writes.current += 1;
     // read before the optimistic setStreak below, which flips it
     const studiedTodayBefore = streak.studied_today;
-    const data = await apiFetch("/sessions", {
+    const data = await apiFetch<Json<SessionResponse>>("/sessions", {
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -199,7 +209,10 @@ export default function Today() {
     setSavedSession(session);
     // the streak and week strip are worked out by the server, so ask again
     try {
-      const [streakData, calendarData] = await Promise.all([apiFetch(streakPath(today)), apiFetch(weekPath(today))]);
+      const [streakData, calendarData] = await Promise.all([
+        apiFetch<Json<StreakResponse>>(streakPath(today)),
+        apiFetch<Json<CalendarResponse>>(weekPath(today)),
+      ]);
       setStreak(streakData.streak);
       setDays(calendarData.days);
     } catch {
@@ -217,7 +230,7 @@ export default function Today() {
     const { topic_name, subject_id, subject_name, estimated_hours } = topic;
     setPlan((prev) => [...prev, { topic_id: topicId, topic_name, subject_id, subject_name, estimated_hours }]);
     try {
-      const data = await apiFetch(`/plans/${today}/items`, {
+      const data = await apiFetch<Json<PlanItemResponse>>(`/plans/${today}/items`, {
         method: "POST",
         body: JSON.stringify({ topic_id: topicId }),
       });
@@ -235,7 +248,7 @@ export default function Today() {
     writes.current += 1;
     setPlan((prev) => prev.filter((i) => i.topic_id !== topicId));
     try {
-      await apiFetch(`/plans/${today}/items/${topicId}`, { method: "DELETE" });
+      await apiFetch<null>(`/plans/${today}/items/${topicId}`, { method: "DELETE" });
     } catch (error) {
       setPlan((prev) => [...prev.slice(0, index), item, ...prev.slice(index)]); // back where it was
       throw error;

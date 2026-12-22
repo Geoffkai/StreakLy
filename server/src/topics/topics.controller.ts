@@ -1,4 +1,8 @@
 import type { Request, Response } from "express";
+import type {
+  TopicResponse,
+  TopicsResponse,
+} from "../contract/api";
 import {
   findTopicsBySubject,
   createTopic,
@@ -19,7 +23,8 @@ export async function listTopics(req: Request, res: Response) {
     }
 
     const topics = await findTopicsBySubject(subjectId, userId);
-    return res.status(200).json({ topics });
+    const body: TopicsResponse = { topics };
+    return res.status(200).json(body);
   } catch (err) {
     if (isInvalidId(err)) {
       return res.status(404).json({ message: "No match found" });
@@ -50,7 +55,8 @@ export async function addTopic(req: Request, res: Response) {
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(201).json({ topic });
+    const body: TopicResponse = { topic };
+    return res.status(201).json(body);
   } catch (err) {
     if (isDuplicate(err)) {
       return res.status(409).json({ message: "Topic already exists" });
@@ -84,7 +90,8 @@ export async function editTopic(req: Request<{ id: string }>, res: Response) {
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(200).json({ topic });
+    const body: TopicResponse = { topic };
+    return res.status(200).json(body);
   } catch (err) {
     if (isDuplicate(err)) {
       return res.status(409).json({ message: "Topic already exists" });
@@ -121,7 +128,8 @@ export async function setTopicArchived(
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(200).json({ topic });
+    const body: TopicResponse = { topic };
+    return res.status(200).json(body);
   } catch (err) {
     if (isInvalidId(err)) {
       return res.status(404).json({ message: "No match found" });

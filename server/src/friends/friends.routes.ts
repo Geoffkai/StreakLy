@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/requireAuth";
+import { friendRequestLimiter, searchLimiter, writeLimiter } from "../middleware/rateLimit";
 import {
   searchUsers,
   listFriends,
@@ -11,9 +12,10 @@ import {
 const router = Router();
 
 router.use(requireAuth);
-router.get("/search", searchUsers);
+router.use(writeLimiter);
+router.get("/search", searchLimiter, searchUsers);
 router.get("/", listFriends);
-router.post("/requests", sendRequest);
+router.post("/requests", friendRequestLimiter, sendRequest);
 router.patch("/requests/:id", respondToRequest);
 router.delete("/:id", removeFriendship);
 

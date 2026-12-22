@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LockSimpleIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { apiFetch, cachedGet } from "../lib/api";
+import type { FriendRequestResponse, FriendResponse, FriendsResponse, Json } from "../../../server/src/contract/api";
 import { localToday } from "../lib/dates";
 import { saveCount } from "../lib/listCount";
 import { ALERT, BTN_QUIET, BTN_TINT, FADE_IN, PAGE_TITLE } from "../components/ui/classes";
@@ -61,7 +62,7 @@ export default function Socials() {
     async function load() {
       const id = ++listsLoad.current;
       try {
-        const data = await apiFetch(friendsPath());
+        const data = await apiFetch<Json<FriendsResponse>>(friendsPath());
         if (id === listsLoad.current) {
           setLists(data);
           saveCounts(data);
@@ -80,7 +81,7 @@ export default function Socials() {
 
   async function reloadLists() {
     const id = ++listsLoad.current;
-    const data = await apiFetch(friendsPath());
+    const data = await apiFetch<Json<FriendsResponse>>(friendsPath());
     if (id === listsLoad.current) {
       setLists(data);
       saveCounts(data);
@@ -125,7 +126,7 @@ export default function Socials() {
     setError("");
     let request: FriendRequest;
     try {
-      const data = await apiFetch("/friends/requests", {
+      const data = await apiFetch<Json<FriendRequestResponse>>("/friends/requests", {
         method: "POST",
         body: JSON.stringify({ user_id: userId }),
       });
@@ -167,7 +168,7 @@ export default function Socials() {
           : lists.friends,
     });
     settle(
-      apiFetch(`/friends/requests/${friendshipId}`, {
+      apiFetch<Json<FriendResponse> | null>(`/friends/requests/${friendshipId}`, {
         method: "PATCH",
         body: JSON.stringify({ action }),
       }),
@@ -186,7 +187,7 @@ export default function Socials() {
       outgoing: without(lists.outgoing, friendshipId),
     });
     settle(
-      apiFetch(`/friends/${friendshipId}`, { method: "DELETE" }),
+      apiFetch<null>(`/friends/${friendshipId}`, { method: "DELETE" }),
       friendshipId,
       lists,
       "Could not update your friends",

@@ -1,4 +1,9 @@
 import type { Request, Response } from "express";
+import type {
+  CalendarResponse,
+  StreakResponse,
+  TopicProgressResponse,
+} from "../contract/api";
 import {
   findStreak,
   findCalendarDays,
@@ -18,7 +23,8 @@ export async function getStreak(req: Request, res: Response) {
     }
 
     const streak = await findStreak(res.locals.userId, today);
-    return res.status(200).json({ streak });
+    const body: StreakResponse = { streak };
+    return res.status(200).json(body);
   } catch (error) {
     console.error(error);
     return res
@@ -44,7 +50,8 @@ export async function getCalendar(req: Request, res: Response) {
     }
 
     const days = await findCalendarDays(res.locals.userId, from, to);
-    return res.status(200).json({ days });
+    const body: CalendarResponse = { days };
+    return res.status(200).json(body);
   } catch (error) {
     console.error(error);
     return res
@@ -56,7 +63,8 @@ export async function getCalendar(req: Request, res: Response) {
 export async function getTopicProgress(_req: Request, res: Response) {
   try {
     const topics = await findTopicProgress(res.locals.userId);
-    return res.status(200).json({ topics });
+    const body: TopicProgressResponse = { topics };
+    return res.status(200).json(body);
   } catch (error) {
     console.error(error);
     return res

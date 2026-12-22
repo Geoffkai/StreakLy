@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api";
+import type { Json, SearchResponse } from "../../../../server/src/contract/api";
 import { ALERT, BTN_PRIMARY, BTN_QUIET, FADE_IN, HEADING, INPUT, SHEET } from "../ui/classes";
 import Avatar from "./Avatar";
 import type { FriendLists, FriendStatus, SearchUser } from "./types";
@@ -31,7 +32,7 @@ export default function FriendSearch({ lists, onAdd, onAccept, onCancel }: Props
     let ignore = false;
     const timer = setTimeout(async () => {
       try {
-        const data = await apiFetch(
+        const data = await apiFetch<Json<SearchResponse>>(
           `/friends/search?q=${encodeURIComponent(q)}`,
         );
         // a slower, older search must not overwrite a newer one

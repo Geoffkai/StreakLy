@@ -5,6 +5,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!.env.test.example
 
 # Build output (created when you build the app)
 dist/
@@ -33,6 +34,7 @@ CLAUDE.md
 docs/API-WALKTHROUGH.md
 docs/CLIENT-WALKTHROUGH.md
 docs/FEATURES-WALKTHROUGH.md
+docs/HARDENING-WALKTHROUGH.md
 
 # AI design specs and plans, and the audio walkthrough (private notes)
 docs/superpowers/

@@ -1,20 +1,30 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router";
 import SignUp from "./pages/SignUp";
 import Login from "./pages/Login";
-import Today from "./pages/Today";
 import RequireAuth from "./auth/RequireAuth";
 import RedirectIfAuthed from "./auth/RedirectIfAuthed";
 import Landing from "./pages/Landing";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import Subjects from "./pages/Subjects";
-import SubjectTopics from "./pages/SubjectTopics";
-import Insights from "./pages/Insights";
-import Socials from "./pages/Socials";
-import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
-import AppLayout from "./components/app/AppLayout";
 import { AppLoader } from "./components/ui/LogoLoader";
+import { useAppLoading } from "./lib/loaderGate";
+
+// the app shell, logged-in pages and the reset flow load on demand, so landing visitors skip the sound engine, charts and Spotify picker
+const AppLayout = lazy(() => import("./components/app/AppLayout"));
+const Today = lazy(() => import("./pages/Today"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const Subjects = lazy(() => import("./pages/Subjects"));
+const SubjectTopics = lazy(() => import("./pages/SubjectTopics"));
+const Insights = lazy(() => import("./pages/Insights"));
+const Socials = lazy(() => import("./pages/Socials"));
+const Profile = lazy(() => import("./pages/Profile"));
+
+// shown while a page chunk downloads: counts as an app-level wait (the wait ends when this unmounts)
+function RouteLoading() {
+  useAppLoading(true);
+  return null;
+}
 
 /**
  * App route table.
@@ -25,30 +35,32 @@ import { AppLoader } from "./components/ui/LogoLoader";
 function App() {
   return (
     <>
-      <Routes>
-        {/* Logged-out only. Logged-in users get sent to /today. */}
-        <Route element={<RedirectIfAuthed />}>
-          <Route path="/" element={<Landing />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="/login" element={<Login />} />
-        </Route>
-        {/* Logged-in only. Logged-out users get sent to /login. */}
-        <Route element={<RequireAuth />}>
-          <Route element={<AppLayout />}>
-            <Route path="/today" element={<Today />} />
-            <Route path="/subjects" element={<Subjects />} />
-            <Route path="/subjects/:id" element={<SubjectTopics />} />
-            <Route path="/insights" element={<Insights />} />
-            <Route path="/socials" element={<Socials />} />
-            <Route path="/profile" element={<Profile />} />
+      <Suspense fallback={<RouteLoading />}>
+        <Routes>
+          {/* Logged-out only. Logged-in users get sent to /today. */}
+          <Route element={<RedirectIfAuthed />}>
+            <Route path="/" element={<Landing />} />
+            <Route path="/signup" element={<SignUp />} />
+            <Route path="/login" element={<Login />} />
           </Route>
-        </Route>
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        {/* No guard on purpose: the reset link's temporary session would make RedirectIfAuthed bounce them to /today. */}
-        <Route path="/reset-password" element={<ResetPassword />} />
-        {/* anything else, signed in or out */}
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+          {/* Logged-in only. Logged-out users get sent to /login. */}
+          <Route element={<RequireAuth />}>
+            <Route element={<AppLayout />}>
+              <Route path="/today" element={<Today />} />
+              <Route path="/subjects" element={<Subjects />} />
+              <Route path="/subjects/:id" element={<SubjectTopics />} />
+              <Route path="/insights" element={<Insights />} />
+              <Route path="/socials" element={<Socials />} />
+              <Route path="/profile" element={<Profile />} />
+            </Route>
+          </Route>
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          {/* No guard on purpose: the reset link's temporary session would make RedirectIfAuthed bounce them to /today. */}
+          <Route path="/reset-password" element={<ResetPassword />} />
+          {/* anything else, signed in or out */}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
       {/* one loader for app-level waits (auth check, subject colours), on top of every route */}
       <AppLoader />
     </>

@@ -1,19 +1,10 @@
 import { pool } from "../config/db";
-
-export type SubjectTotal = {
-  subject_id: string;
-  subject_name: string;
-  total_seconds: number;
-};
-
-export type WeeklyReport = {
-  from: string;
-  to: string;
-  total_seconds: number;
-  days_studied: number;
-  session_count: number;
-  subjects: SubjectTotal[];
-};
+import type {
+  SubjectTotal,
+  TrendSubject,
+  TrendTopic,
+  WeeklyReport,
+} from "../contract/api";
 
 export async function findWeeklyReport(
   userId: string,
@@ -47,21 +38,6 @@ export async function findWeeklyReport(
 
   return { ...totals.rows[0], subjects: subjects.rows };
 }
-
-export type TrendTopic = {
-  topic_id: string;
-  topic_name: string;
-  created_at: Date;
-  is_archived: boolean;
-  estimated_seconds: number;
-  actual_seconds: number;
-};
-
-export type TrendSubject = {
-  subject_id: string;
-  subject_name: string;
-  topics: TrendTopic[];
-};
 
 // archived topics count (finished ones are often archived); the inner join to sessions
 // keeps only studied topics, since unstarted ones say nothing about estimates

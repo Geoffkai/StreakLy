@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# a newer push on the same ref makes the older run pointless
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    env:
+      # the build only needs these to exist, not to be real
+      VITE_API_URL: http://localhost:3000
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_ANON_KEY: dummy-anon-key
+    steps:
+      # full checkout: the client build type-imports server/src/contract/api.ts
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      # unit project injects dummy env, so no secrets are needed
+      - run: npm run test:unit
+
+  integration:
+    # opt-in: needs a separate test database, never the production one
+    if: ${{ vars.RUN_INTEGRATION == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # two runs must not hit the one test database at once
+    concurrency:
+      group: integration-test-db
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Write server/.env.test
+        env:
+          SERVER_ENV_TEST: ${{ secrets.SERVER_ENV_TEST }}
+        run: printf '%s\n' "$SERVER_ENV_TEST" > .env.test
+      - run: npm run test:integration

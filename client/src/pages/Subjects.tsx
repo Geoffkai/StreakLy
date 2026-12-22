@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { apiFetch, cachedGet } from "../lib/api";
+import type { Json, SubjectResponse, SubjectsResponse, TopicProgressResponse } from "../../../server/src/contract/api";
 import { formatDuration } from "../lib/dates";
 import { lastCount, saveCount } from "../lib/listCount";
 import {
@@ -31,12 +32,8 @@ import {
 import { Skeleton, SkeletonLine, SkeletonRegion } from "../components/ui/Skeleton";
 import { subjectDot } from "../components/ui/subjectColor";
 
-type Subject = { id: string; name: string; is_archived: boolean };
-type TopicProgress = {
-  subject_id: string;
-  estimated_hours: number;
-  actual_seconds: number;
-};
+type Subject = Json<SubjectsResponse>["subjects"][number];
+type TopicProgress = Json<TopicProgressResponse>["topics"][number];
 
 // the desk-only row cells (bar, totals, status); the bar is aria-hidden, the text joins the link's name
 function ProgressCells({ estimated, actual }: { estimated: number; actual: number }) {
@@ -120,8 +117,8 @@ function SubjectRowsSkeleton({ count }: { count: number }) {
 // the last visit's lists: AppLayout always fetches /subjects, Today fetches /progress/topics
 function cachedLists() {
   return {
-    subjects: cachedGet<{ subjects: Subject[] }>("/subjects")?.subjects,
-    progress: cachedGet<{ topics: TopicProgress[] }>("/progress/topics")?.topics,
+    subjects: cachedGet<Json<SubjectsResponse>>("/subjects")?.subjects,
+    progress: cachedGet<Json<TopicProgressResponse>>("/progress/topics")?.topics,
   };
 }
 
@@ -164,15 +161,15 @@ export default function Subjects() {
     async function load() {
       try {
         const [data, progressData] = await Promise.all([
-          apiFetch("/subjects"),
-          apiFetch("/progress/topics"),
+          apiFetch<Json<SubjectsResponse>>("/subjects"),
+          apiFetch<Json<TopicProgressResponse>>("/progress/topics"),
         ]);
         // a change made meanwhile is newer than these replies
         if (writes.current !== seen) return;
         setSubjects(data.subjects);
         setProgress(progressData.topics);
         setLoadError("");
-        saveCount("subjects", data.subjects.filter((s: Subject) => !s.is_archived).length);
+        saveCount("subjects", data.subjects.filter((s) => !s.is_archived).length);
       } catch (error) {
         // the cached list stays on screen when only the silent refresh fails
         if (!fullyCached) {
@@ -213,7 +210,7 @@ export default function Subjects() {
     setAdding(true);
     writes.current += 1;
     try {
-      const data = await apiFetch("/subjects", {
+      const data = await apiFetch<Json<SubjectResponse>>("/subjects", {
         method: "POST",
         body: JSON.stringify({ name }),
       });
@@ -273,7 +270,7 @@ export default function Subjects() {
     replaceSubject({ ...before, name: draft.trim() });
     closeEdit();
     try {
-      const data = await apiFetch(`/subjects/${subjectId}`, {
+      const data = await apiFetch<Json<SubjectResponse>>(`/subjects/${subjectId}`, {
         method: "PATCH",
         body: JSON.stringify({ name: draft }),
       });
@@ -308,7 +305,7 @@ export default function Subjects() {
       else focusToggleNext.current = true;
     }
     try {
-      const data = await apiFetch(`/subjects/${subject.id}/archived`, {
+      const data = await apiFetch<Json<SubjectResponse>>(`/subjects/${subject.id}/archived`, {
         method: "PATCH",
         body: JSON.stringify({ is_archived: archiving }),
       });
@@ -331,7 +328,7 @@ export default function Subjects() {
     if (!archiving) {
       // /progress/topics leaves out archived subjects, so a restored one needs its topics again
       try {
-        const progressData = await apiFetch("/progress/topics");
+        const progressData = await apiFetch<Json<TopicProgressResponse>>("/progress/topics");
         setProgress(progressData.topics);
       } catch {
         // the subject is restored; only its topic count is behind until the next visit

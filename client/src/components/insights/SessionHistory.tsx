@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { CameraIcon, DownloadSimpleIcon, ImageBrokenIcon, TrashIcon } from "@phosphor-icons/react";
 import { apiFetch, cachedGet } from "../../lib/api";
+import type { Json, SessionResponse, SessionsResponse, SubjectsResponse } from "../../../../server/src/contract/api";
 import { formatDuration } from "../../lib/dates";
 import { lastCount, saveCount } from "../../lib/listCount";
 import { ALERT, BTN_QUIET, FADE_IN, HEADING, ICON_BTN, INPUT, SHEET, STALE } from "../ui/classes";
@@ -14,21 +15,9 @@ import LoadError from "./LoadError";
 import { fromLocalDate, shortDate } from "./weekDates";
 import { downloadSessionsCsv } from "./exportCsv";
 
-type Subject = { id: string; name: string; is_archived: boolean };
+type Subject = Json<SubjectsResponse>["subjects"][number];
 
-type Session = {
-  id: string;
-  topic_id: string;
-  started_at: string;
-  ended_at: string;
-  duration_seconds: number;
-  local_date: string;
-  is_shared: boolean;
-  topic_name: string;
-  subject_id: string;
-  subject_name: string;
-  proof_url: string | null;
-};
+type Session = Json<SessionsResponse>["sessions"][number];
 
 const LABEL = "mb-1 block text-[13px] font-bold text-ink-2";
 
@@ -51,9 +40,9 @@ function sessionsPath(subjectId: string, from: string, to: string) {
  * `onDelete` lets the other tabs reload their totals.
  */
 export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
-  const cached = cachedGet<{ sessions: Session[] }>(sessionsPath("", "", ""));
+  const cached = cachedGet<Json<SessionsResponse>>(sessionsPath("", "", ""));
   const [subjects, setSubjects] = useState<Subject[]>(
-    () => cachedGet<{ subjects: Subject[] }>("/subjects")?.subjects ?? [],
+    () => cachedGet<Json<SubjectsResponse>>("/subjects")?.subjects ?? [],
   );
   const [subjectId, setSubjectId] = useState("");
   const [from, setFrom] = useState("");
@@ -83,7 +72,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
   useEffect(() => {
     async function load() {
       try {
-        const data = await apiFetch("/subjects");
+        const data = await apiFetch<Json<SubjectsResponse>>("/subjects");
         setSubjects(data.subjects);
       } catch (error) {
         setLoadError(
@@ -99,7 +88,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
     async function load() {
       const writesAtStart = writes.current;
       try {
-        const data = await apiFetch(path);
+        const data = await apiFetch<Json<SessionsResponse>>(path);
         if (ignore) return;
         if (writes.current !== writesAtStart) {
           setAttempt((a) => a + 1); // a change landed meanwhile: this reply would undo it, so read again
@@ -145,7 +134,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
     setSharing((prev) => new Set(prev).add(session.id));
     writes.current++;
     try {
-      await apiFetch(`/sessions/${session.id}/shared`, {
+      await apiFetch<Json<SessionResponse>>(`/sessions/${session.id}/shared`, {
         method: "PATCH",
         body: JSON.stringify({ is_shared: !session.is_shared }),
       });
@@ -182,7 +171,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
     // the row (and the focused button) is gone, so park focus on the list heading
     headingRef.current?.focus();
     try {
-      await apiFetch(`/sessions/${session.id}`, { method: "DELETE" });
+      await apiFetch<null>(`/sessions/${session.id}`, { method: "DELETE" });
       if (!filtered) saveCount("history", remaining.length);
       onDelete();
     } catch (error) {
@@ -226,7 +215,7 @@ export default function SessionHistory({ onDelete }: { onDelete: () => void }) {
     setStatus(`Removed the photo from the ${session.topic_name} session.`);
     document.getElementById(`photo-${session.id}`)?.focus();
     try {
-      await apiFetch(`/sessions/${session.id}/proof`, { method: "DELETE" });
+      await apiFetch<null>(`/sessions/${session.id}/proof`, { method: "DELETE" });
     } catch (error) {
       // put the photo back unless a new one was uploaded meanwhile
       setSessions((prev) =>

@@ -12,6 +12,7 @@ import { isSessionRunning, subscribeSession } from "../today/shared";
 import { getSnapshot, setAmbientOn, subscribe } from "../../lib/sound/engine";
 import { usePomodoroChimes } from "../../lib/sound/usePomodoroChimes";
 import { apiFetch } from "../../lib/api";
+import type { Json, SubjectsResponse } from "../../../../server/src/contract/api";
 import { setSubjectOrder } from "../ui/subjectColor";
 import { useAppLoading } from "../../lib/loaderGate";
 import { useThemeColor } from "../../lib/useThemeColor";
@@ -45,9 +46,9 @@ export default function AppLayout() {
   useEffect(() => {
     async function loadSubjectOrder() {
       try {
-        const data = await apiFetch("/subjects");
+        const data = await apiFetch<Json<SubjectsResponse>>("/subjects");
         // the API sends newest first; reversed, a new subject never shifts the older colours
-        setSubjectOrder(data.subjects.map((s: { id: string }) => s.id).reverse());
+        setSubjectOrder(data.subjects.map((s) => s.id).reverse());
       } catch {
         // pages show their own load errors; dots just fall back to first-seen order
       } finally {

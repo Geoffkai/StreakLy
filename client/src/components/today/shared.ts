@@ -1,23 +1,19 @@
 import { toLocalDate } from "../../lib/dates";
+import type {
+  CalendarResponse,
+  Json,
+  PlanItemResponse,
+  SessionResponse,
+  StreakResponse,
+  TopicProgressResponse,
+} from "../../../../server/src/contract/api";
 
-// shapes from the server (progress, plans and sessions models)
-export type Streak = { current: number; longest: number; studied_today: boolean };
-export type Topic = {
-  topic_id: string;
-  topic_name: string;
-  subject_id: string;
-  subject_name: string;
-  estimated_hours: number;
-  actual_seconds: number;
-};
-export type PlanItem = {
-  topic_id: string;
-  topic_name: string;
-  subject_id: string;
-  subject_name: string;
-  estimated_hours: number;
-};
-export type CalendarDay = { date: string; total_seconds: number };
+// shapes from the server, derived from its contract
+export type Streak = Json<StreakResponse>["streak"];
+export type Topic = Json<TopicProgressResponse>["topics"][number];
+export type PlanItem = Json<PlanItemResponse>["item"];
+export type CalendarDay = Json<CalendarResponse>["days"][number];
+// what the client sends to POST /sessions
 export type NewSession = {
   topic_id: string;
   started_at: string;
@@ -25,7 +21,7 @@ export type NewSession = {
   local_date: string;
   is_shared: boolean;
 };
-export type Session = NewSession & { id: string; duration_seconds: number };
+export type Session = Json<SessionResponse>["session"];
 
 // a running stopwatch or pomodoro lives in localStorage so a refresh or a tab change doesn't lose it
 const TIMER_KEY = "streakly.timer";

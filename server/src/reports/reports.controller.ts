@@ -1,4 +1,8 @@
 import type { Request, Response } from "express";
+import type {
+  EstimationTrendResponse,
+  WeeklyReportResponse,
+} from "../contract/api";
 import { findWeeklyReport, findEstimationTrend } from "./reports.model";
 import { parseLocalDate } from "../lib/validation";
 
@@ -12,7 +16,8 @@ export async function getWeeklyReport(req: Request, res: Response) {
     }
 
     const report = await findWeeklyReport(res.locals.userId, from);
-    return res.status(200).json({ report });
+    const body: WeeklyReportResponse = { report };
+    return res.status(200).json(body);
   } catch (error) {
     console.error(error);
     return res
@@ -24,7 +29,8 @@ export async function getWeeklyReport(req: Request, res: Response) {
 export async function getEstimationTrend(_req: Request, res: Response) {
   try {
     const subjects = await findEstimationTrend(res.locals.userId);
-    return res.status(200).json({ subjects });
+    const body: EstimationTrendResponse = { subjects };
+    return res.status(200).json(body);
   } catch (error) {
     console.error(error);
     return res

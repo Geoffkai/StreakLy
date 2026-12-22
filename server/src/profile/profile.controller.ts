@@ -1,4 +1,8 @@
 import type { Request, Response } from "express";
+import type {
+  ProfileResponse,
+  RenameProfileResponse,
+} from "../contract/api";
 import {
   findProfile,
   updateProfileName,
@@ -23,7 +27,8 @@ export async function getProfile(_req: Request, res: Response) {
       return res.status(404).json({ message: "Profile not found" });
     }
 
-    return res.status(200).json({ profile });
+    const body: ProfileResponse = { profile };
+    return res.status(200).json(body);
   } catch (err) {
     console.error(err);
     return res
@@ -49,7 +54,8 @@ export async function renameProfile(req: Request, res: Response) {
       return res.status(404).json({ message: "Profile not found" });
     }
 
-    return res.status(200).json({ profile });
+    const body: RenameProfileResponse = { profile };
+    return res.status(200).json(body);
   } catch (err) {
     console.error(err);
     return res

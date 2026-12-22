@@ -1,26 +1,5 @@
 import { pool } from "../config/db";
-
-export type ReactionType = "fire" | "clap" | "heart";
-
-export type Post = {
-  id: string;
-  user_id: string;
-  user_name: string;
-  topic_name: string;
-  subject_id: string;
-  subject_name: string;
-  duration_seconds: number;
-  started_at: Date;
-  local_date: string;
-  reactions: Record<ReactionType, number>;
-  my_reaction: ReactionType | null;
-  proof_image_path: string | null;
-};
-
-export type Reaction = {
-  session_id: string;
-  type: ReactionType;
-};
+import type { Post, Reaction, ReactionType } from "../contract/api";
 
 // NFR_1: a session is visible to caller $1 only if it is shared, not theirs,
 // and its owner is an accepted friend in either direction

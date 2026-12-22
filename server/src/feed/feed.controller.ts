@@ -1,4 +1,8 @@
 import type { Request, Response } from "express";
+import type {
+  FeedResponse,
+  ReactionResponse,
+} from "../contract/api";
 import {
   findFeed,
   upsertReaction,
@@ -29,12 +33,13 @@ export async function listFeed(req: Request, res: Response) {
       ? await findCurrentStreaks(posts.map((p) => p.user_id), today)
       : null;
 
-    return res.status(200).json({
+    const body: FeedResponse = {
       posts: posts.map((p) => ({
         ...p,
         user_streak: streaks ? (streaks.get(p.user_id) ?? 0) : null,
       })),
-    });
+    };
+    return res.status(200).json(body);
   } catch (err) {
     console.error(err);
     return res
@@ -66,7 +71,8 @@ export async function setReaction(
       return res.status(404).json({ message: "No match found" });
     }
 
-    return res.status(200).json({ reaction });
+    const body: ReactionResponse = { reaction };
+    return res.status(200).json(body);
   } catch (err) {
     if (isInvalidId(err)) {
       return res.status(404).json({ message: "No match found" });

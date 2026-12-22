@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/requireAuth";
+import { writeLimiter } from "../middleware/rateLimit";
 import {
   addSession,
   listSessions,
@@ -13,6 +14,7 @@ import {
 const router = Router();
 
 router.use(requireAuth);
+router.use(writeLimiter);
 router.post("/", addSession);
 router.get("/", listSessions);
 router.patch("/:id/shared", setSessionShared);

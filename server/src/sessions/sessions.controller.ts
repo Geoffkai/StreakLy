@@ -1,4 +1,9 @@
 import type { Request, Response } from "express";
+import type {
+  ProofUploadResponse,
+  SessionResponse,
+  SessionsResponse,
+} from "../contract/api";
 import {
   createSession,
   findSessions,
@@ -76,7 +81,8 @@ export async function addSession(req: Request, res: Response) {
     }
 
     const [withUrl] = await withProofUrls([session]);
-    return res.status(201).json({ session: withUrl });
+    const body: SessionResponse = { session: withUrl };
+    return res.status(201).json(body);
   } catch (error) {
     if (isInvalidId(error)) {
       return res.status(404).json({ message: "No match found" });
@@ -112,7 +118,8 @@ export async function listSessions(req: Request, res: Response) {
       to: toDate,
     });
 
-    return res.status(200).json({ sessions: await withProofUrls(sessions) });
+    const body: SessionsResponse = { sessions: await withProofUrls(sessions) };
+    return res.status(200).json(body);
   } catch (error) {
     if (isInvalidId(error)) {
       return res.status(404).json({ message: "No match found" });
@@ -146,7 +153,8 @@ export async function setSessionShared(
     }
 
     const [withUrl] = await withProofUrls([session]);
-    return res.status(200).json({ session: withUrl });
+    const body: SessionResponse = { session: withUrl };
+    return res.status(200).json(body);
   } catch (error) {
     if (isInvalidId(error)) {
       return res.status(404).json({ message: "No match found" });
@@ -219,7 +227,8 @@ export async function startProofUpload(
       `${folder}/${randomUUID()}.${extension}`,
     );
 
-    return res.status(201).json({ upload });
+    const body: ProofUploadResponse = { upload };
+    return res.status(201).json(body);
   } catch (error) {
     if (isInvalidId(error)) {
       return res.status(404).json({ message: "No match found" });
@@ -276,7 +285,8 @@ export async function setSessionProof(
     await removeProofFolder(folder, latest?.proof_image_path ?? null);
 
     const [withUrl] = await withProofUrls([session]);
-    return res.status(200).json({ session: withUrl });
+    const body: SessionResponse = { session: withUrl };
+    return res.status(200).json(body);
   } catch (error) {
     if (isInvalidId(error)) {
       return res.status(404).json({ message: "No match found" });

@@ -1,11 +1,5 @@
 import { pool } from "../config/db";
-
-/** A subject as returned by the API. `user_id` is deliberately left out. */
-export type Subject = {
-  id: string;
-  name: string;
-  is_archived: boolean;
-};
+import type { Subject } from "../contract/api";
 
 /** Returns all of a user's subjects, including archived ones, newest first. */
 export async function findSubjectsByUser(userId: string): Promise<Subject[]> {

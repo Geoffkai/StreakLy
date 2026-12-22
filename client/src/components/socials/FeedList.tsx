@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, cachedGet } from "../../lib/api";
+import type { FeedResponse, Json, ReactionResponse } from "../../../../server/src/contract/api";
 import { localToday } from "../../lib/dates";
 import { saveCount } from "../../lib/listCount";
 import { ALERT, BTN_QUIET, FADE_IN, HEADING, SHEET, STALE } from "../ui/classes";
@@ -24,7 +25,7 @@ type Props = {
 };
 
 export default function FeedList({ hasFriends, onFindFriends, refreshKey, listsFailed }: Props) {
-  const cached = cachedGet<{ posts: Post[] }>(`/feed?today=${localToday()}`);
+  const cached = cachedGet<Json<FeedResponse>>(`/feed?today=${localToday()}`);
   const [posts, setPosts] = useState<Post[]>(cached?.posts ?? []);
   const [loading, setLoading] = useState(!cached); // cached: no skeleton, a silent refresh
   const [loadedKey, setLoadedKey] = useState(refreshKey); // the refreshKey the shown posts belong to
@@ -42,7 +43,7 @@ export default function FeedList({ hasFriends, onFindFriends, refreshKey, listsF
       const writesAtStart = writes.current;
       try {
         // today: the server counts each friend's streak from my calendar day
-        const data = await apiFetch(`/feed?today=${localToday()}`);
+        const data = await apiFetch<Json<FeedResponse>>(`/feed?today=${localToday()}`);
         if (ignore) return;
         if (writes.current !== writesAtStart) {
           setAttempt((a) => a + 1); // a reaction changed meanwhile: this reply would undo it, so read again
@@ -105,9 +106,9 @@ export default function FeedList({ hasFriends, onFindFriends, refreshKey, listsF
     replacePost(withReaction(post, removing ? null : type));
     try {
       if (removing) {
-        await apiFetch(`/feed/${post.id}/reaction`, { method: "DELETE" });
+        await apiFetch<null>(`/feed/${post.id}/reaction`, { method: "DELETE" });
       } else {
-        await apiFetch(`/feed/${post.id}/reaction`, {
+        await apiFetch<Json<ReactionResponse>>(`/feed/${post.id}/reaction`, {
           method: "PUT",
           body: JSON.stringify({ type }),
         });

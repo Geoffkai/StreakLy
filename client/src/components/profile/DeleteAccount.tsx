@@ -25,7 +25,7 @@ export default function DeleteAccount({ onCancel }: { onCancel: () => void }) {
     setError("");
     setDeleting(true);
     try {
-      await apiFetch("/me", { method: "DELETE" });
+      await apiFetch<null>("/me", { method: "DELETE" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete your account.");
       setDeleting(false);
