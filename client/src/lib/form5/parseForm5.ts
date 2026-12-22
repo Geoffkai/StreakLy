@@ -11,7 +11,7 @@ const UNITS = /^(\d+(\.\d+)?|\(\d+(\.\d+)?\))$/;
  * Reads the courses off one page of a UP Form 5. Columns are found from the table's
  * headers, so the fee tables beside it are ignored.
  *
- * @returns One entry per course code, or null if the page is not a Form 5.
+ * @returns One entry per course code, or null if the page is not a Form 5 with a whole table.
  */
 export function parseForm5(items: TextItem[]): Form5Course[] | null {
   // control characters go: Postgres refuses a NUL, which would fail the whole import
@@ -27,8 +27,10 @@ export function parseForm5(items: TextItem[]): Form5Course[] | null {
   const units = header("UNITS");
   if (!sec || !units) return null;
 
+  // without the end of the table, other text on the page (personal details) could pass for courses
   const end = page.find((i) => i.text.includes("TOTAL NUMBER OF UNITS"));
-  const rows = page.filter((i) => i.y < subjects.y - ROW && i.y > (end ? end.y + ROW : -Infinity));
+  if (!end) return null;
+  const rows = page.filter((i) => i.y < subjects.y - ROW && i.y > end.y + ROW);
   const codes = rows
     .filter((i) => i.x < (subjects.x + sec.x) / 2 && /[a-z]/i.test(i.text) && /\d/.test(i.text))
     .sort((a, b) => b.y - a.y);
@@ -37,9 +39,11 @@ export function parseForm5(items: TextItem[]): Form5Course[] | null {
   const reach = (units.x - sec.x) / 2;
   const courses = new Map<string, Form5Course>();
   for (const code of codes) {
-    const cell = rows.find(
-      (i) => Math.abs(i.y - code.y) <= ROW && Math.abs(i.x - units.x) < reach && UNITS.test(i.text),
-    );
+    const [cell] = rows
+      .filter(
+        (i) => Math.abs(i.y - code.y) <= ROW && Math.abs(i.x - units.x) < reach && UNITS.test(i.text),
+      )
+      .sort((a, b) => Math.abs(a.x - units.x) - Math.abs(b.x - units.x));
     const value = cell ? Number(cell.text.replace(/[()]/g, "")) : null;
     // the server takes units above 0 and up to 30
     const found = value !== null && value > 0 && value <= 30 ? value : null;

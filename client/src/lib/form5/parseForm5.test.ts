@@ -59,6 +59,17 @@ describe("parseForm5", () => {
     expect(parse(early)).toEqual([{ code: "BIO 101", units: 3 }]);
   });
 
+  it("takes the number nearest the UNITS header", () => {
+    const stray = item("9", 170, 444);
+    expect(parse([stray], row(444, "BIO 101", "A", "3.0"))).toEqual([{ code: "BIO 101", units: 3 }]);
+  });
+
+  it("merges codes that differ only in case", () => {
+    expect(parse(row(444, "BIO 101", "A", "3.0"), row(434, "Bio 101", "A1", "---"))).toEqual([
+      { code: "BIO 101", units: 3 },
+    ]);
+  });
+
   it("reads units written in parentheses (PE, NSTP)", () => {
     expect(parse(row(444, "PE 2", "GAx", "(2.0)"))).toEqual([{ code: "PE 2", units: 2 }]);
   });
@@ -103,8 +114,10 @@ describe("parseForm5", () => {
   it("returns null when the page is not a Form 5", () => {
     const rows = row(444, "BIO 101", "A", "3.0");
     // no Form 5 title
-    expect(parseForm5([...head.slice(1), ...rows])).toBeNull();
+    expect(parseForm5([...head.slice(1), ...rows, ...total])).toBeNull();
     // title but no table
-    expect(parseForm5([head[0], ...rows])).toBeNull();
+    expect(parseForm5([head[0], ...rows, ...total])).toBeNull();
+    // no end marker: whatever sits below the table could pass for courses
+    expect(parseForm5([...head, ...rows])).toBeNull();
   });
 });
