@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { apiFetch, cachedGet } from "../../lib/api";
+import type { Json, SubjectsResponse, TopicProgressResponse } from "../../../../server/src/contract/api";
 import { formatDuration } from "../../lib/dates";
 import { lastCount, saveCount } from "../../lib/listCount";
 import { BTN_QUIET, FADE_IN, HEADING, SHEET } from "../ui/classes";
@@ -10,19 +11,12 @@ import { subjectDot } from "../ui/subjectColor";
 import { BarLegend, ProgressBar, estimateStatus } from "../topics/TopicProgress";
 import LoadError from "./LoadError";
 
-type TopicProgress = {
-  topic_id: string;
-  topic_name: string;
-  subject_id: string;
-  subject_name: string;
-  estimated_hours: number;
-  actual_seconds: number;
-};
+type TopicProgress = Json<TopicProgressResponse>["topics"][number];
 
 // one row per subject: its topics' estimates and actual time added up
 type SubjectGroup = { id: string; name: string; estimated: number; actual: number };
 
-type SubjectRow = { is_archived: boolean };
+type SubjectRow = Json<SubjectsResponse>["subjects"][number];
 
 function hasActive(subjects: SubjectRow[]) {
   return subjects.some((s) => !s.is_archived);
@@ -30,8 +24,8 @@ function hasActive(subjects: SubjectRow[]) {
 
 /** Each subject's topic estimates against the time spent. Hidden when there are no subjects at all. */
 export default function EstimateList({ refreshKey }: { refreshKey: number }) {
-  const cachedTopics = cachedGet<{ topics: TopicProgress[] }>("/progress/topics");
-  const cachedSubjects = cachedGet<{ subjects: SubjectRow[] }>("/subjects");
+  const cachedTopics = cachedGet<Json<TopicProgressResponse>>("/progress/topics");
+  const cachedSubjects = cachedGet<Json<SubjectsResponse>>("/subjects");
   const cached = cachedTopics && cachedSubjects;
   const [topics, setTopics] = useState<TopicProgress[] | null>(cached ? cachedTopics.topics : null);
   const [hasSubjects, setHasSubjects] = useState(cached ? hasActive(cachedSubjects.subjects) : false);
@@ -44,8 +38,8 @@ export default function EstimateList({ refreshKey }: { refreshKey: number }) {
       try {
         // subjects too: with none at all, This week's "No subjects yet" is the one empty state
         const [data, subjectData] = await Promise.all([
-          apiFetch("/progress/topics"),
-          apiFetch("/subjects"),
+          apiFetch<Json<TopicProgressResponse>>("/progress/topics"),
+          apiFetch<Json<SubjectsResponse>>("/subjects"),
         ]);
         if (ignore) return;
         setTopics(data.topics);
@@ -53,7 +47,7 @@ export default function EstimateList({ refreshKey }: { refreshKey: number }) {
         // one row per subject
         saveCount(
           "estimates",
-          new Set(data.topics.map((t: TopicProgress) => t.subject_id)).size,
+          new Set(data.topics.map((t) => t.subject_id)).size,
         );
         setError("");
       } catch (error) {

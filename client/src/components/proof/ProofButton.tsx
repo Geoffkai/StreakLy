@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { apiFetch } from "../../lib/api";
+import type { Json, ProofUploadResponse, SessionResponse } from "../../../../server/src/contract/api";
 import { supabase } from "../../lib/supabase";
 
 // phone photos are often over the bucket's 5 MB limit, so shrink to a 1600px JPEG first
@@ -28,7 +29,7 @@ async function toJpeg(file: File): Promise<Blob> {
 // the server hands out a one-time upload link, then checks the file landed before saving it
 async function uploadProof(sessionId: string, file: File): Promise<string | null> {
   const blob = await toJpeg(file);
-  const { upload } = await apiFetch(`/sessions/${sessionId}/proof-upload`, {
+  const { upload } = await apiFetch<Json<ProofUploadResponse>>(`/sessions/${sessionId}/proof-upload`, {
     method: "POST",
     body: JSON.stringify({ content_type: "image/jpeg" }),
   });
@@ -36,7 +37,7 @@ async function uploadProof(sessionId: string, file: File): Promise<string | null
     .from("proofs")
     .uploadToSignedUrl(upload.path, upload.token, blob, { contentType: "image/jpeg" });
   if (error) throw new Error("Could not upload the photo. Try again.");
-  const data = await apiFetch(`/sessions/${sessionId}/proof`, {
+  const data = await apiFetch<Json<SessionResponse>>(`/sessions/${sessionId}/proof`, {
     method: "PUT",
     body: JSON.stringify({ path: upload.path }),
   });

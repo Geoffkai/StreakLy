@@ -1,44 +1,23 @@
-// shapes returned by server/src/friends and server/src/feed (dates arrive as ISO strings)
+// the shapes the friends and feed endpoints send, derived from the server contract so they can't drift
+// (dates arrive as ISO strings: Json<> does that conversion)
+import type {
+  FeedResponse,
+  FriendRequestResponse,
+  FriendsResponse,
+  Json,
+  SearchResponse,
+} from "../../../../server/src/contract/api";
 
-export type FriendStatus = "friends" | "outgoing" | "incoming" | null;
+export type { FriendStatus, ReactionType } from "../../../../server/src/contract/api";
 
-export type SearchUser = { id: string; name: string; status: FriendStatus };
+export type SearchUser = Json<SearchResponse>["users"][number];
 
-export type Friend = {
-  friendship_id: string;
-  user_id: string;
-  name: string;
-  since: string;
-  streak: number | null; // null when GET /friends had no ?today=
-};
+// streak is null when GET /friends had no ?today=
+export type Friend = Json<FriendsResponse>["friends"][number];
 
-export type FriendRequest = {
-  friendship_id: string;
-  user_id: string;
-  name: string;
-  created_at: string;
-};
+export type FriendRequest = Json<FriendRequestResponse>["request"];
 
-export type FriendLists = {
-  friends: Friend[];
-  incoming: FriendRequest[];
-  outgoing: FriendRequest[];
-};
+export type FriendLists = Json<FriendsResponse>;
 
-export type ReactionType = "fire" | "clap" | "heart";
-
-export type Post = {
-  id: string;
-  user_id: string;
-  user_name: string;
-  topic_name: string;
-  subject_id: string;
-  subject_name: string;
-  duration_seconds: number;
-  started_at: string;
-  local_date: string;
-  reactions: Record<ReactionType, number>;
-  my_reaction: ReactionType | null;
-  proof_url: string | null; // signed link, good for an hour
-  user_streak: number | null; // null when GET /feed had no ?today=
-};
+// proof_url is a signed link, good for an hour; user_streak is null when GET /feed had no ?today=
+export type Post = Json<FeedResponse>["posts"][number];

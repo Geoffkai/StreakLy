@@ -1,6 +1,13 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { apiFetch, cachedGet } from "../lib/api";
+import type {
+  Json,
+  SubjectsResponse,
+  TopicProgressResponse,
+  TopicResponse,
+  TopicsResponse,
+} from "../../../server/src/contract/api";
 import { formatDuration } from "../lib/dates";
 import { lastCount, saveCount } from "../lib/listCount";
 import {
@@ -31,15 +38,9 @@ import {
 import { Skeleton, SkeletonLine, SkeletonRegion } from "../components/ui/Skeleton";
 import { subjectDot } from "../components/ui/subjectColor";
 
-type Subject = { id: string; name: string; is_archived: boolean };
-type Topic = {
-  id: string;
-  subject_id: string;
-  name: string;
-  estimated_hours: number;
-  is_archived: boolean;
-};
-type TopicProgress = { topic_id: string; actual_seconds: number };
+type Subject = Json<SubjectsResponse>["subjects"][number];
+type Topic = Json<TopicsResponse>["topics"][number];
+type TopicProgress = Json<TopicProgressResponse>["topics"][number];
 
 // the API stores decimal hours: 1h 30m -> 1.5 (numeric(5,2), so 2 decimals)
 function toHours(hours: string, minutes: string) {
@@ -56,10 +57,10 @@ function hoursProblem(value: number) {
 // what the last visit left: the subject list (AppLayout always fetches it; after a change emptied the cache,
 // the rail's own list), this subject's topics and everyone's progress
 function readCache(id: string | undefined, known: Subject[]) {
-  const all = cachedGet<{ subjects: Subject[] }>("/subjects")?.subjects;
+  const all = cachedGet<Json<SubjectsResponse>>("/subjects")?.subjects;
   const subject = (all ?? known).find((s) => s.id === id) ?? null;
-  const topics = cachedGet<{ topics: Topic[] }>(`/topics?subjectId=${id}`)?.topics;
-  const progress = cachedGet<{ topics: TopicProgress[] }>("/progress/topics")?.topics;
+  const topics = cachedGet<Json<TopicsResponse>>(`/topics?subjectId=${id}`)?.topics;
+  const progress = cachedGet<Json<TopicProgressResponse>>("/progress/topics")?.topics;
   return {
     subject,
     subjects: all ? all.filter((s) => !s.is_archived) : known,
@@ -153,19 +154,17 @@ export default function SubjectTopics() {
       try {
         // asked for alongside the subject list, but only used once the subject is found
         const topicsReply = Promise.all([
-          apiFetch(`/topics?subjectId=${id}`),
-          apiFetch("/progress/topics"),
+          apiFetch<Json<TopicsResponse>>(`/topics?subjectId=${id}`),
+          apiFetch<Json<TopicProgressResponse>>("/progress/topics"),
         ]);
         topicsReply.catch(() => {});
         // there's no GET /subjects/:id, so find it in the full list
-        const data = await apiFetch("/subjects");
-        const found: Subject | undefined = data.subjects.find(
-          (s: Subject) => s.id === id,
-        );
+        const data = await apiFetch<Json<SubjectsResponse>>("/subjects");
+        const found: Subject | undefined = data.subjects.find((s) => s.id === id);
         // a change made meanwhile is newer than these replies
         if (ignore || writes.current !== seen) return;
         setSubject(found ?? null);
-        setSubjects(data.subjects.filter((s: Subject) => !s.is_archived));
+        setSubjects(data.subjects.filter((s) => !s.is_archived));
         if (!found) return;
 
         const [topicData, progressData] = await topicsReply;
@@ -173,7 +172,7 @@ export default function SubjectTopics() {
         setTopics(topicData.topics);
         setProgress(progressData.topics);
         setLoadError("");
-        saveCount(`topics:${id}`, topicData.topics.filter((t: Topic) => !t.is_archived).length);
+        saveCount(`topics:${id}`, topicData.topics.filter((t) => !t.is_archived).length);
       } catch (error) {
         if (!ignore) {
           failLoad(error instanceof Error ? error.message : "Could not load topics");
@@ -240,7 +239,7 @@ export default function SubjectTopics() {
     setSaving(true);
     writes.current += 1;
     try {
-      const data = await apiFetch("/topics", {
+      const data = await apiFetch<Json<TopicResponse>>("/topics", {
         method: "POST",
         body: JSON.stringify({ subject_id: id, name, estimated_hours }),
       });
@@ -293,7 +292,7 @@ export default function SubjectTopics() {
     replaceTopic({ ...before, name: draft.name.trim(), estimated_hours });
     closeEdit();
     try {
-      const data = await apiFetch(`/topics/${topicId}`, {
+      const data = await apiFetch<Json<TopicResponse>>(`/topics/${topicId}`, {
         method: "PATCH",
         body: JSON.stringify({ name: draft.name, estimated_hours }),
       });
@@ -336,7 +335,7 @@ export default function SubjectTopics() {
       else focusToggleNext.current = true;
     }
     try {
-      const data = await apiFetch(`/topics/${topic.id}/archived`, {
+      const data = await apiFetch<Json<TopicResponse>>(`/topics/${topic.id}/archived`, {
         method: "PATCH",
         body: JSON.stringify({ is_archived: archiving }),
       });
@@ -359,7 +358,7 @@ export default function SubjectTopics() {
     if (!archiving) {
       // /progress/topics leaves out archived topics, so an unarchived one needs its time again
       try {
-        const progressData = await apiFetch("/progress/topics");
+        const progressData = await apiFetch<Json<TopicProgressResponse>>("/progress/topics");
         setProgress(progressData.topics);
       } catch {
         // the topic is restored; only its studied time is behind until the next visit

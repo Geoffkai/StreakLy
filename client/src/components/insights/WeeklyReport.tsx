@@ -5,6 +5,7 @@ import {
   DownloadSimpleIcon,
 } from "@phosphor-icons/react";
 import { apiFetch } from "../../lib/api";
+import type { Json, SessionsResponse } from "../../../../server/src/contract/api";
 import { formatDuration, toLocalDate } from "../../lib/dates";
 import { ALERT, BTN_QUIET, FADE_IN, HEADING, ICON_BTN, SHEET, STALE } from "../ui/classes";
 import { Skeleton, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
@@ -47,7 +48,7 @@ export default function WeeklyReport({ refreshKey }: { refreshKey: number }) {
     setExporting(true);
     setExportError("");
     try {
-      const data = await apiFetch(`/sessions?from=${from}&to=${to}`);
+      const data = await apiFetch<Json<SessionsResponse>>(`/sessions?from=${from}&to=${to}`);
       downloadSessionsCsv(data.sessions, `streakly-week-${from}.csv`);
     } catch (error) {
       setExportError(

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch, cachedGet } from "../lib/api";
+import type { Json, ProfileResponse, StreakResponse } from "../../../server/src/contract/api";
 import { localToday } from "../lib/dates";
 import { saveCount } from "../lib/listCount";
 import { useAuth } from "../auth/useAuth";
@@ -13,17 +14,10 @@ import InstallRow from "../components/profile/InstallRow";
 import StudyCalendar from "../components/insights/StudyCalendar";
 import { ALERT, BTN_QUIET, FADE_IN, PAGE_TITLE } from "../components/ui/classes";
 
-type Streak = { current: number; longest: number; studied_today: boolean };
+type Streak = Json<StreakResponse>["streak"];
 
 // GET /me: the name plus all-time totals
-type ProfileData = {
-  name: string;
-  created_at: string;
-  total_seconds: number;
-  session_count: number;
-  subject_count: number;
-  friend_count: number;
-};
+type ProfileData = Json<ProfileResponse>["profile"];
 
 function streakPath() {
   return `/progress/streak?today=${localToday()}`;
@@ -36,8 +30,8 @@ const LEFT_COLUMN = "contents desk:block desk:col-span-5 desk:row-span-2 desk:mi
 /** Profile page at /profile: name, streaks, all-time totals, study calendar and account settings. */
 export default function Profile() {
   // both cached (a revisit): show them at once and refresh silently
-  const cachedMe = cachedGet<{ profile: ProfileData }>("/me");
-  const cachedStreak = cachedGet<{ streak: Streak }>(streakPath());
+  const cachedMe = cachedGet<Json<ProfileResponse>>("/me");
+  const cachedStreak = cachedGet<Json<StreakResponse>>(streakPath());
   const cached = cachedMe && cachedStreak;
   const [profile, setProfile] = useState<ProfileData | null>(cached ? cachedMe.profile : null);
   const [streak, setStreak] = useState<Streak | null>(cached ? cachedStreak.streak : null);
@@ -50,8 +44,8 @@ export default function Profile() {
     async function load() {
       try {
         const [me, streakData] = await Promise.all([
-          apiFetch("/me"),
-          apiFetch(streakPath()),
+          apiFetch<Json<ProfileResponse>>("/me"),
+          apiFetch<Json<StreakResponse>>(streakPath()),
         ]);
         setProfile(me.profile);
         setStreak(streakData.streak);

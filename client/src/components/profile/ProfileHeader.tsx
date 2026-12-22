@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { CheckCircleIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { apiFetch } from "../../lib/api";
+import type { Json, RenameProfileResponse } from "../../../../server/src/contract/api";
 import { ALERT, BTN_PRIMARY, BTN_QUIET, FADE_IN, HEADING, INPUT, SHEET } from "../ui/classes";
 
 const MAX_NAME = 50; // same limit as PATCH /me
@@ -69,7 +70,7 @@ export default function ProfileHeader({ name, email, createdAt, onRenamed }: Pro
     onRenamed(trimmed);
     stopEditing();
     try {
-      const data = await apiFetch("/me", {
+      const data = await apiFetch<Json<RenameProfileResponse>>("/me", {
         method: "PATCH",
         body: JSON.stringify({ name: trimmed }),
       });

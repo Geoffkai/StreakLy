@@ -37,7 +37,8 @@ export function setCacheUser(userId: string | undefined) {
  * @throws An Error whose message is safe to show the user.
  */
 //RequestInit = the options object fetch() takes (method, body, header...)
-export async function apiFetch(path: string, options: RequestInit = {}) {
+// T is the response type from the server contract (Json<XResponse>); null for a 204
+export async function apiFetch<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   //Ask Supabase for the session on each call: it refreshes expired tokens
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -55,7 +56,8 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
       ...options,
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
+        // no token (logged out): send nothing rather than "Bearer undefined"
+        ...(token && { Authorization: `Bearer ${token}` }),
         ...options.headers,
       },
     });
@@ -67,7 +69,7 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
     if (!isRead) clearApiCache();
   }
 
-  if (res.status === 204) return null;
+  if (res.status === 204) return null as T;
 
   const body = await res.json().catch(() => null);
   if (!res.ok || body === null) {
@@ -75,5 +77,5 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
     throw new Error(res.ok ? offline : (body?.message ?? "Something went wrong. Try again."));
   }
   if (isRead && gen === generation) replies.set(path, body);
-  return body;
+  return body as T;
 }

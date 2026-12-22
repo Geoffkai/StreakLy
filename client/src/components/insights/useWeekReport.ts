@@ -1,27 +1,16 @@
 import { useEffect, useState } from "react";
 import { apiFetch, cachedGet } from "../../lib/api";
+import type { CalendarResponse, Json, WeeklyReportResponse } from "../../../../server/src/contract/api";
 import { localToday, toLocalDate } from "../../lib/dates";
 import { saveCount } from "../../lib/listCount";
 import { addDays, fromLocalDate } from "./weekDates";
 
-export type SubjectTotal = {
-  subject_id: string;
-  subject_name: string;
-  total_seconds: number;
-};
-
-export type Report = {
-  from: string;
-  to: string;
-  total_seconds: number;
-  days_studied: number;
-  session_count: number;
-  subjects: SubjectTotal[];
-};
+export type Report = Json<WeeklyReportResponse>["report"];
+export type SubjectTotal = Report["subjects"][number];
 
 export type WeekDay = { name: string; date: string; seconds: number };
 
-type CalendarDay = { date: string; total_seconds: number };
+type CalendarDay = Json<CalendarResponse>["days"][number];
 // one week's report and per-day split, kept together so the squares always match the numbers
 type Loaded = { from: string; report: Report; days: CalendarDay[] };
 
@@ -34,8 +23,8 @@ function paths(from: string) {
 
 function fromCache(from: string): Loaded | undefined {
   const [reportPath, calendarPath] = paths(from);
-  const reportData = cachedGet<{ report: Report }>(reportPath);
-  const calendarData = cachedGet<{ days: CalendarDay[] }>(calendarPath);
+  const reportData = cachedGet<Json<WeeklyReportResponse>>(reportPath);
+  const calendarData = cachedGet<Json<CalendarResponse>>(calendarPath);
   if (!reportData || !calendarData) return undefined;
   return { from, report: reportData.report, days: calendarData.days };
 }
@@ -53,8 +42,8 @@ export function useWeekReport(from: string, refreshKey: number) {
         const [reportPath, calendarPath] = paths(from);
         // the report has the totals, the calendar has the per-day split
         const [reportData, calendarData] = await Promise.all([
-          apiFetch(reportPath),
-          apiFetch(calendarPath),
+          apiFetch<Json<WeeklyReportResponse>>(reportPath),
+          apiFetch<Json<CalendarResponse>>(calendarPath),
         ]);
         if (ignore) return;
         setLoaded({ from, report: reportData.report, days: calendarData.days });

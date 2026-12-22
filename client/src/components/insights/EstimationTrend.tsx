@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch, cachedGet } from "../../lib/api";
+import type { EstimationTrendResponse, Json } from "../../../../server/src/contract/api";
 import { formatDuration } from "../../lib/dates";
 import { lastCount, saveCount } from "../../lib/listCount";
 import { FADE_IN, INPUT, SHEET } from "../ui/classes";
@@ -8,20 +9,9 @@ import { Skeleton, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
 import { StatusTag, estimateStatus } from "../topics/TopicProgress";
 import LoadError from "./LoadError";
 
-type TrendTopic = {
-  topic_id: string;
-  topic_name: string;
-  created_at: string;
-  estimated_seconds: number;
-  actual_seconds: number;
-  is_archived: boolean;
-};
-
-type TrendSubject = {
-  subject_id: string;
-  subject_name: string;
-  topics: TrendTopic[]; // oldest first: that order is the "over time" axis
-};
+// topics are oldest first: that order is the "over time" axis
+type TrendSubject = Json<EstimationTrendResponse>["subjects"][number];
+type TrendTopic = TrendSubject["topics"][number];
 
 function ratio(topic: TrendTopic) {
   return topic.actual_seconds / topic.estimated_seconds;
@@ -88,7 +78,7 @@ export default function EstimationTrend({
   refreshKey: number;
 }) {
   const [subjects, setSubjects] = useState<TrendSubject[] | null>(
-    () => cachedGet<{ subjects: TrendSubject[] }>(TREND_PATH)?.subjects ?? null,
+    () => cachedGet<Json<EstimationTrendResponse>>(TREND_PATH)?.subjects ?? null,
   );
   const [subjectId, setSubjectId] = useState("");
   const [error, setError] = useState("");
@@ -98,7 +88,7 @@ export default function EstimationTrend({
     let ignore = false;
     async function load() {
       try {
-        const data = await apiFetch(TREND_PATH);
+        const data = await apiFetch<Json<EstimationTrendResponse>>(TREND_PATH);
         if (ignore) return;
         setSubjects(data.subjects);
         saveCount("trend", busiestOf(data.subjects)?.topics.length ?? 0);

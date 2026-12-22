@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { apiFetch, cachedGet } from "../../lib/api";
+import type { CalendarResponse, Json } from "../../../../server/src/contract/api";
 import { formatDuration, localToday, toLocalDate } from "../../lib/dates";
 import { FADE_IN, HEADING, ICON_BTN, SHEET } from "../ui/classes";
 import { Skeleton, SkeletonLine, SkeletonRegion } from "../ui/Skeleton";
 import LoadError from "./LoadError";
 import { STUDY_LEVELS, studyLevel } from "./studyLevel";
 import { shortDate } from "./weekDates";
-
-type Day = { date: string; total_seconds: number };
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
@@ -31,16 +30,16 @@ export default function StudyCalendar({ refreshKey }: { refreshKey: number }) {
 
   // the month the days belong to, so a new month never lights up with the old month's days
   const [loaded, setLoaded] = useState(() => {
-    const cached = cachedGet<{ days: Day[] }>(path);
+    const cached = cachedGet<Json<CalendarResponse>>(path);
     return cached && { from, days: cached.days };
   });
-  const days = loaded?.from === from ? loaded.days : (cachedGet<{ days: Day[] }>(path)?.days ?? null);
+  const days = loaded?.from === from ? loaded.days : (cachedGet<Json<CalendarResponse>>(path)?.days ?? null);
 
   useEffect(() => {
     let ignore = false; // a reply for a month the user already left
     async function load() {
       try {
-        const data = await apiFetch(path);
+        const data = await apiFetch<Json<CalendarResponse>>(path);
         if (ignore) return;
         setLoaded({ from, days: data.days });
         setError("");
