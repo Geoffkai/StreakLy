@@ -6,6 +6,10 @@ export type Form5Course = { code: string; units: number | null };
 const ROW = 4;
 // "3.0", or "(2.0)" for PE and NSTP; a lab row has "---" instead
 const UNITS = /^(\d+(\.\d+)?|\(\d+(\.\d+)?\))$/;
+const NO_UNITS = /^-+$/;
+// "CMSC 198.1", "Math 21", "NSTP 1 (CWTS)": letters, a short number, at most a short suffix.
+// an address or a birth date in the code column must not pass for a course
+const CODE = /^[a-z][a-z .&/-]*\d{1,3}(\.\d{1,2})?([ -]?([a-z]{1,3}|\([a-z]{1,5}\)))?$/i;
 
 /**
  * Reads the courses off one page of a UP Form 5. Columns are found from the table's
@@ -28,11 +32,13 @@ export function parseForm5(items: TextItem[]): Form5Course[] | null {
   if (!sec || !units) return null;
 
   // without the end of the table, other text on the page (personal details) could pass for courses
-  const end = page.find((i) => i.text.includes("TOTAL NUMBER OF UNITS"));
+  const below = page.filter((i) => i.y < subjects.y - ROW);
+  // the nearest total under the header, not the first in the PDF's own order
+  const [end] = below.filter((i) => i.text.includes("TOTAL NUMBER OF UNITS")).sort((a, b) => b.y - a.y);
   if (!end) return null;
-  const rows = page.filter((i) => i.y < subjects.y - ROW && i.y > end.y + ROW);
+  const rows = below.filter((i) => i.y > end.y + ROW);
   const codes = rows
-    .filter((i) => i.x < (subjects.x + sec.x) / 2 && /[a-z]/i.test(i.text) && /\d/.test(i.text))
+    .filter((i) => i.x < (subjects.x + sec.x) / 2 && CODE.test(i.text))
     .sort((a, b) => b.y - a.y);
 
   // half the SEC-to-UNITS gap: a numeric section must not pass for the units
@@ -41,10 +47,15 @@ export function parseForm5(items: TextItem[]): Form5Course[] | null {
   for (const code of codes) {
     const [cell] = rows
       .filter(
-        (i) => Math.abs(i.y - code.y) <= ROW && Math.abs(i.x - units.x) < reach && UNITS.test(i.text),
+        (i) =>
+          Math.abs(i.y - code.y) <= ROW &&
+          Math.abs(i.x - units.x) < reach &&
+          (UNITS.test(i.text) || NO_UNITS.test(i.text)),
       )
       .sort((a, b) => Math.abs(a.x - units.x) - Math.abs(b.x - units.x));
-    const value = cell ? Number(cell.text.replace(/[()]/g, "")) : null;
+    // every course row fills its UNITS cell, with a number or dashes
+    if (!cell) continue;
+    const value = UNITS.test(cell.text) ? Number(cell.text.replace(/[()]/g, "")) : null;
     // the server takes units above 0 and up to 30
     const found = value !== null && value > 0 && value <= 30 ? value : null;
 

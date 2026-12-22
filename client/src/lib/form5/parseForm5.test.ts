@@ -111,6 +111,39 @@ describe("parseForm5", () => {
     expect(parse()).toEqual([]);
   });
 
+  it("drops a row with nothing in the UNITS column", () => {
+    expect(parse([item("BIO 101", 18, 444), item("A", 143, 444)])).toEqual([]);
+  });
+
+  it("accepts the shapes a UP course code takes", () => {
+    const codes = [
+      "CMSC 128",
+      "CMSC 198.1",
+      "PE 2",
+      "KAS 1",
+      "NSTP 1 (CWTS)",
+      "STS 1",
+      "Math 21",
+      "PI 100",
+    ];
+    const rows = codes.map((code, n) => row(444 - n * 10, code, "A", "3.0"));
+    expect(parse(...rows)?.map((c) => c.code)).toEqual(codes);
+  });
+
+  it("drops text that isn't shaped like a course code, even beside a number", () => {
+    expect(
+      parse(row(444, "Blk 5 Lot 2 Sample St", "A", "3.0"), row(434, "Born Jan 5 2001", "A", "3.0")),
+    ).toEqual([]);
+  });
+
+  it("ends the table at the nearest total below its header, whatever the stream order", () => {
+    // a second form lower on the same page, its total first in the stream
+    const lower = [...row(150, "REV 2", "A", "1.0"), item("TOTAL NUMBER OF UNITS", 19, 100)];
+    expect(parseForm5([...lower, ...head, ...row(444, "BIO 101", "A", "3.0"), ...total])).toEqual([
+      { code: "BIO 101", units: 3 },
+    ]);
+  });
+
   it("returns null when the page is not a Form 5", () => {
     const rows = row(444, "BIO 101", "A", "3.0");
     // no Form 5 title
