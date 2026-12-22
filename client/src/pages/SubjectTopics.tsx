@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { apiFetch, cachedGet } from "../lib/api";
 import type {
   Json,
+  SubjectResponse,
   SubjectsResponse,
   TopicProgressResponse,
   TopicResponse,
@@ -18,6 +19,7 @@ import {
   CaretLeftIcon,
 } from "@phosphor-icons/react";
 import EstimateFields from "../components/topics/EstimateFields";
+import ExamDate from "../components/topics/ExamDate";
 import {
   ProgressBar,
   BarLegend,
@@ -191,6 +193,28 @@ export default function SubjectTopics() {
     setLoadError(""); // a retry that finds the subject gone shows "Subject not found", not this error
     setLoading(true);
     setAttempt(attempt + 1);
+  }
+
+  // both copies of the date: the header's subject (only if still shown) and the rail's list
+  function applyExamDate(subjectId: string, exam_date: string | null) {
+    setSubject((prev) => (prev?.id === subjectId ? { ...prev, exam_date } : prev));
+    setSubjects((prev) => prev.map((s) => (s.id === subjectId ? { ...s, exam_date } : s)));
+  }
+
+  // optimistic, like the topic edits; the error is rethrown for ExamDate's alert
+  async function saveExamDate(target: Subject, exam_date: string | null) {
+    writes.current += 1;
+    applyExamDate(target.id, exam_date);
+    try {
+      const data = await apiFetch<Json<SubjectResponse>>(`/subjects/${target.id}/exam-date`, {
+        method: "PATCH",
+        body: JSON.stringify({ exam_date }),
+      });
+      applyExamDate(target.id, data.subject.exam_date);
+    } catch (error) {
+      applyExamDate(target.id, target.exam_date);
+      throw error;
+    }
   }
 
   function actualSeconds(topicId: string) {
@@ -521,6 +545,15 @@ export default function SubjectTopics() {
           </SkeletonRegion>
         )}
 
+        {!loading && subject && (
+          <ExamDate
+            key={subject.id}
+            value={subject.exam_date}
+            onSave={(examDate) => saveExamDate(subject, examDate)}
+            className={`mt-5 ${topicsFade ? FADE_IN : ""}`}
+          />
+        )}
+
         {/* Add */}
         {adding && (
           <form
@@ -606,6 +639,11 @@ export default function SubjectTopics() {
 
         {loading && (
           <>
+            {/* the exam date card's box */}
+            <SkeletonRegion>
+              <Skeleton className="mt-5 h-27 rounded-[20px]" />
+            </SkeletonRegion>
+
             <SkeletonRegion className={`mt-5 p-4 ${SHEET} desk:p-6`}>
               <div className="mb-3.5 grid grid-cols-2 gap-4">
                 <div className="min-w-0">
