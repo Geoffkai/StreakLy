@@ -501,11 +501,11 @@ describe.skipIf(!process.env.TEST_USER2_EMAIL)("friends between two users", () =
     expect(await statusOf(otherToken, userName, userId)).toBeNull();
   });
 
-  test("the declined requester can't re-send, and gets the same 409 as a duplicate", async () => {
+  test("the declined requester can't re-send", async () => {
     const res = await sendRequest(token, { user_id: otherId });
 
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ message: "Friendship already exists" });
+    expect(res.body).toEqual({ message: "You can't send this person a friend request right now" });
   });
 
   test("the declined requester can't delete the declined row to skip the cooldown", async () => {

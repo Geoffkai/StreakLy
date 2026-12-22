@@ -98,9 +98,9 @@ export async function sendRequest(req: Request, res: Response) {
 
     const request = await createRequest(addresseeId, userId);
 
-    // a pending, accepted or blocked (declined) pair all look the same, so a decline isn't revealed
+    // no row came back: the pair is pending, accepted, or declined within 30 days
     if (!request) {
-      return res.status(409).json({ message: "Friendship already exists" });
+      return res.status(409).json({ message: "You can't send this person a friend request right now" });
     }
 
     const body: FriendRequestResponse = { request };
