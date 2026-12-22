@@ -11,11 +11,11 @@ each file in its own transaction and refuses to apply a new file that has them. 
 ## Apply
 
 Run from `server/`. A dry run is the default: it prints the target host and the pending files, and changes nothing.
-Add `--apply` to actually run.
+Add `--apply` to actually run; `--apply` needs an explicit `--env`.
 
 - Fresh test project: `npm run migrate -- --env test --apply`
 - Production (already has 001-004, applied by hand): record them first, then apply the rest
-  1. `npm run migrate -- --baseline 004_profile_name_rules.sql --apply`
-  2. `npm run migrate -- --apply`
+  1. `npm run migrate -- --env prod --baseline 004_profile_name_rules.sql --apply`
+  2. `npm run migrate -- --env prod --apply`
 
-`--env prod` (default) reads `server/.env`; `--env test` reads `server/.env.test`.
+`--env prod` (default for a dry run) reads `server/.env`; `--env test` reads `server/.env.test`.
