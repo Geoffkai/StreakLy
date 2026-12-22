@@ -22,6 +22,15 @@ function fakePdf(numPages: number, perPage: number) {
 
 beforeEach(() => vi.clearAllMocks());
 
+describe("readForm5Pdf offline", () => {
+  it("says to check the connection before loading the PDF reader", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    await expect(readForm5Pdf(file)).rejects.toThrow("Check your connection");
+    expect(getDocument).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("readForm5Pdf limits", () => {
   it("reads at most 10 pages and 5,000 text items of each", async () => {
     const pdf = fakePdf(50, 6000);

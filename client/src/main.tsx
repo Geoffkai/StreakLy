@@ -12,8 +12,6 @@ listenForInstall();
 
 // a page chunk from an old deploy is gone: reload once for the new build instead of a white screen
 window.addEventListener("vite:preloadError", (event) => {
-  // offline, a reload would land on the browser's offline page: let the page show its own message
-  if (!navigator.onLine) return;
   try {
     const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY)) || null;
     if (!shouldReloadForChunkError(last, Date.now())) return;

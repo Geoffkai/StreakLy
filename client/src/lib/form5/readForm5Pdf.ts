@@ -17,9 +17,12 @@ const MAX_ITEMS = 5000; // per page
 export async function readForm5Pdf(file: File, signal?: AbortSignal): Promise<Form5Course[]> {
   if (file.size > MAX_BYTES) throw new Error("That file is over 10 MB. Choose your Form 5 PDF.");
 
-  // loaded only once a file is picked: pdfjs is large
+  // loaded only once a file is picked: pdfjs is large.
+  // offline, don't even try: a failed chunk load reloads the page, and there is no page to reload to
+  const offline = "Couldn't load the PDF reader. Check your connection and try again.";
+  if (navigator.onLine === false) throw new Error(offline);
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs").catch(() => {
-    throw new Error("Couldn't load the PDF reader. Check your connection and try again.");
+    throw new Error(offline);
   });
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   // fails if the file was moved, or is in a cloud folder that isn't downloaded
