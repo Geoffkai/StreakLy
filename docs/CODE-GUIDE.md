@@ -981,6 +981,8 @@ export async function requireAuth(
 | `POST /subjects` | `addSubject` | 201 `{ subject }` | 401, 409, 422, 500 |
 | `PATCH /subjects/:id` | `renameSubject` | 200 `{ subject }` | 401, 404, 409, 422, 500 |
 | `PATCH /subjects/:id/archived` | `setSubjectArchived` | 200 `{ subject }` | 401, 404, 422, 500 |
+| `POST /subjects/import` | `importSubjectList` | 200 `{ created, updated }` | 401, 422, 500 |
+| `PATCH /subjects/:id/exam-date` | `setSubjectExamDate` | 200 `{ subject }` | 401, 404, 422, 500 |
 
 **Suggested comments**
 
@@ -1001,6 +1003,8 @@ router.use(requireAuth);
 | `addSubject(req, res)` | Trims and validates `name`, then creates the subject. |
 | `renameSubject(req, res)` | Trims and validates `name`, then renames the user's subject. |
 | `setSubjectArchived(req, res)` | Validates `is_archived`, then archives or restores the user's subject. |
+| `importSubjectList(req, res)` | Validates the list of courses read off a Form 5, then adds them. |
+| `setSubjectExamDate(req, res)` | Validates `exam_date` (a real day, or `null`), then sets or clears it. |
 
 **Suggested comments**
 
@@ -1076,6 +1080,8 @@ export async function setSubjectArchived(
 | `createSubject(name, userId)` | Inserts a subject and returns it. |
 | `updateSubjectName(name, subjectId, userId)` | Renames a subject the user owns. |
 | `updateSubjectArchived(isArchived, subjectId, userId)` | Sets the archived flag on a subject the user owns. |
+| `updateSubjectExamDate(examDate, subjectId, userId)` | Sets or clears the exam date on a subject the user owns. |
+| `importSubjects(subjects, userId)` | Restores and updates the courses the user already has, and inserts the rest, in one statement. |
 
 **Suggested comments**
 
