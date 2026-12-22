@@ -16,6 +16,8 @@ import {
   SHEET,
 } from "../components/ui/classes";
 
+const MAX_SUBJECTS = 30; // the most the server takes in one import
+
 type ReviewCourse = Form5Course & { note: string | null };
 
 // the server's rule: any active match (ignoring case) is kept as is; only archived ones get restored
@@ -44,6 +46,14 @@ export default function ImportForm5() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const focusInputNext = useRef(false); // set by "Choose another file", whose button goes away
+  const mounted = useRef(false); // false once the user has left, so a late save doesn't pull them back
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (courses) headingRef.current?.focus();
@@ -87,6 +97,12 @@ export default function ImportForm5() {
   }
 
   const chosen = courses?.filter((c) => !unticked.has(c.code)) ?? [];
+  const blocked =
+    chosen.length === 0
+      ? "Tick at least one course to add."
+      : chosen.length > MAX_SUBJECTS
+        ? `You can add up to ${MAX_SUBJECTS} at a time. Untick ${chosen.length - MAX_SUBJECTS}.`
+        : "";
   // shown next to whatever was just pressed: the file input, or the buttons under the list
   const alert = error && (
     <p role="alert" className={`mt-4 ${ALERT}`}>
@@ -96,7 +112,7 @@ export default function ImportForm5() {
 
   async function handleImport(e: React.FormEvent) {
     e.preventDefault();
-    if (saving || chosen.length === 0) return;
+    if (saving || blocked) return;
     setError("");
     setSaving(true);
     let imported: ImportSubjectsResponse;
@@ -117,7 +133,7 @@ export default function ImportForm5() {
     } catch {
       // the import went through; the dots just fall back to first-seen order
     }
-    navigate("/subjects", { replace: true, state: { imported } });
+    if (mounted.current) navigate("/subjects", { replace: true, state: { imported } });
   }
 
   return (
@@ -192,16 +208,23 @@ export default function ImportForm5() {
               ))}
             </ul>
             {alert}
+            {/* always mounted so screen readers hear the change */}
+            <p id="pick-hint" role="status" className="mt-3 text-sm font-semibold text-ink-2">
+              {blocked}
+            </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {/* aria-disabled, not disabled: the button keeps focus while the import is on its way */}
               <button
                 type="submit"
-                aria-disabled={saving || chosen.length === 0}
+                aria-disabled={saving || blocked !== ""}
+                aria-describedby="pick-hint"
                 className={`${BTN_PRIMARY} aria-disabled:cursor-not-allowed aria-disabled:opacity-60`}
               >
                 {saving
                   ? "Adding…"
-                  : `Add ${chosen.length} ${chosen.length === 1 ? "subject" : "subjects"}`}
+                  : chosen.length === 0
+                    ? "Add subjects"
+                    : `Add ${chosen.length} ${chosen.length === 1 ? "subject" : "subjects"}`}
               </button>
               <button
                 type="button"
