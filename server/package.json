@@ -10,7 +10,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "seed": "tsx src/scripts/seed.ts",
-    "streak": "tsx src/scripts/streak.ts"
+    "streak": "tsx src/scripts/streak.ts",
+    "migrate": "tsx src/scripts/migrate.ts"
   },
   "keywords": [],
   "author": "Geoffrey Tomagan",
