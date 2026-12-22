@@ -260,11 +260,11 @@ The client and the server each have their own test suite. Run both from the repo
 npm test --prefix client
 ```
 
-**Server.** 260 tests: 241 API tests and 19 validation unit tests. The API tests run against the real Supabase database with the test accounts in `server/.env`. They remove the friendship between test users 1 and 2, so run the seed again afterwards.
+**Server.** `npm test` runs the unit tests only and needs no setup. The API (integration) tests need `server/.env.test`, which must point at a separate Supabase project and never the production one; they refuse to run otherwise. See "Test database" in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ```bash
-npm test --prefix server
-npm run seed --prefix server
+npm test --prefix server               # same as test:unit
+npm run test:integration --prefix server
 ```
 
 All client tests passed on 2026-12-14. The last recorded full server run, on 2026-12-06, also passed.

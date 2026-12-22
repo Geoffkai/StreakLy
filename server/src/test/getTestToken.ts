@@ -12,7 +12,7 @@ export async function getTestToken(user: 1 | 2 = 1): Promise<{
 
   //Stop the test run right away if the keys are missing
   if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Missing SUPABASE_URL or SUPABASE_ANON_KEY in server/.env");
+    throw new Error("Missing SUPABASE_URL or SUPABASE_ANON_KEY in server/.env.test");
   }
 
   const client = createClient(supabaseUrl, supabaseAnonKey);
@@ -23,7 +23,7 @@ export async function getTestToken(user: 1 | 2 = 1): Promise<{
 
   if (!testEmail || !testPassword) {
     throw new Error(
-      `Missing ${prefix}_EMAIL or ${prefix}_PASSWORD in server/.env`,
+      `Missing ${prefix}_EMAIL or ${prefix}_PASSWORD in server/.env.test`,
     );
   }
 

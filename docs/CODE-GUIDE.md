@@ -242,7 +242,7 @@ Copy `client/.env.example` and `server/.env.example` to `.env` in the same folde
 | server | `CLIENT_ORIGIN` | `app.ts` | Which site may call the API (CORS). Defaults to `http://localhost:5173`. |
 | server | `PORT` | `index.ts` | Port to listen on. Defaults to 3000. |
 | server | `SUPABASE_SERVICE_ROLE_KEY` | `lib/storage.ts`, `scripts/seed.ts`, `sessions/proof.test.ts` | Proof photo storage and the Auth admin API. Server only. |
-| server | `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` (and `TEST_USER2_*`, `TEST_USER3_*`) | `test/getTestToken.ts`, `scripts/seed.ts`, `scripts/streak.ts` | Demo accounts for `npm test`, `npm run seed` and `npm run streak` (the streak script reads only `TEST_USER3_EMAIL` and the other two emails, to refuse a clash) |
+| server | `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` (and `TEST_USER2_*`, `TEST_USER3_*`) | `test/getTestToken.ts`, `scripts/seed.ts`, `scripts/streak.ts` | Demo accounts for `npm run test:integration` (read from `server/.env.test`), `npm run seed` and `npm run streak` (the streak script reads only `TEST_USER3_EMAIL` and the other two emails, to refuse a clash) |
 
 ---
 
