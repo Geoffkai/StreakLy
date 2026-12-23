@@ -103,6 +103,12 @@ export default function StreakSheet({ streak, dialogRef }: { streak: Streak; dia
           ))}
         </div>
 
+        <h3 className="mt-4 text-[15px] font-bold text-ink">Spare day</h3>
+        <p className="mt-1 text-[14px] font-medium text-ink-2">
+          Miss one day and your streak continues if you study the next day. This works once in any 7 days. A second
+          missed day within 7 days starts the count after the first one.
+        </p>
+
         <h3 id="streak-sheet-milestones" className="mt-4 text-[15px] font-bold text-ink">
           Milestones
         </h3>

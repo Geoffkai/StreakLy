@@ -6,11 +6,11 @@ import { addDays, fromLocalDate, type CalendarDay, type Streak } from "./shared"
 
 type Props = { today: string; days: CalendarDay[]; streak: Streak; className?: string };
 
-function caption(streak: Streak) {
+function caption(streak: Streak, yesterdaySpare: boolean) {
   const n = streak.current;
-  const inARow = `${n} ${n === 1 ? "day" : "days"} in a row.`;
-  if (n > 0 && streak.studied_today) return [inARow, "Today already counts."];
-  if (n > 0) return [inARow, "Still time today to keep it going."];
+  if (n > 0 && streak.studied_today) return [`${n}-day streak.`, "Today already counts."];
+  if (n > 0 && yesterdaySpare) return [`Your ${n}-day streak is still going.`, "Study today to continue it."];
+  if (n > 0) return [`${n}-day streak.`, "Still time today to keep it going."];
   if (streak.longest > 0) return ["Streak paused.", "Start again today."];
   return ["No days yet.", "One session today starts your streak."];
 }
@@ -38,6 +38,7 @@ function Legend() {
 }
 
 export default function WeekStrip({ today, days, streak, className = "" }: Props) {
+  const spareDays = streak.spare_days ?? []; // an older API doesn't send them
   // the last 7 days, oldest first, ending today
   const week = [6, 5, 4, 3, 2, 1, 0].map((back) => {
     const date = addDays(today, -back);
@@ -49,10 +50,11 @@ export default function WeekStrip({ today, days, streak, className = "" }: Props
       label: fromLocalDate(date).toLocaleDateString(undefined, { weekday: "short" }),
       seconds,
       lit: seconds > 0,
+      spare: seconds === 0 && spareDays.includes(date),
     };
   });
   const litCount = week.filter((d) => d.lit).length;
-  const [lead, rest] = caption(streak);
+  const [lead, rest] = caption(streak, spareDays.includes(addDays(today, -1)));
 
   return (
     <section className={`${SHEET} p-4 desk:border-0 desk:bg-transparent desk:shadow-none desk:p-0 ${className}`} aria-label={`Last 7 days: ${litCount} of 7 studied`}>
@@ -68,7 +70,7 @@ export default function WeekStrip({ today, days, streak, className = "" }: Props
               className={`relative block aspect-square w-full max-w-[42px] rounded-[25%] desk:max-w-[76px] ${
                 // only the lightest step gets the ember-deep edge (3:1 on white); dashed = no session
                 day.lit ? `border-[1.5px] ${studyLevel(day.seconds).edge}` : "border-[1.5px] border-dashed border-ink-3"
-              } ${day.isToday ? "outline-2 outline-offset-2 outline-ember-deep" : ""}`}
+              } ${day.spare ? "bg-ember-wash" : ""} ${day.isToday ? "outline-2 outline-offset-2 outline-ember-deep" : ""}`}
             >
               {/* graded by study time on the app's one scale (studyLevel); when today's first session
                   is saved, this fill rises from the bottom */}
@@ -78,6 +80,15 @@ export default function WeekStrip({ today, days, streak, className = "" }: Props
                   day.lit ? "[clip-path:inset(0)]" : "[clip-path:inset(100%_0_0_0)]"
                 }`}
               />
+              {/* inside the square, so a spare day never changes the row's height; the sr-only line says it too */}
+              {day.spare && (
+                <span
+                  aria-hidden
+                  className="absolute inset-0 grid place-items-center text-[10px] font-bold tracking-[-0.03em] text-ember-ink desk:text-sm desk:tracking-normal"
+                >
+                  Spare
+                </span>
+              )}
             </span>
             {/* the sr-only line below already reads the time to screen readers */}
             {day.lit && (
@@ -87,7 +98,7 @@ export default function WeekStrip({ today, days, streak, className = "" }: Props
             )}
             <span className="sr-only">
               {day.isToday ? "today, " : ""}
-              {day.lit ? `studied ${formatDuration(day.seconds)}` : "no session"}
+              {day.lit ? `studied ${formatDuration(day.seconds)}` : day.spare ? "spare day" : "no session"}
             </span>
           </li>
         ))}
