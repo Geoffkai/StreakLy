@@ -204,6 +204,8 @@ export type ProofUpload = { path: string; token: string };
 // one type per 2xx body (204s have none)
 export type SubjectsResponse = { subjects: Subject[] };
 export type SubjectResponse = { subject: Subject };
+// what the user already had under a course's name (ignoring case) when they checked the import list
+export type SubjectMatch = "new" | "active" | "archived";
 export type ImportSubjectsResponse = { created: number; updated: number };
 
 export type TopicsResponse = { topics: Topic[] };

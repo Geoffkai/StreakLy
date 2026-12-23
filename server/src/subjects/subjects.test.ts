@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeAll, afterAll } from "vitest";
+import { describe, test, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import request from "supertest";
 import { app } from "../app";
 import { getTestToken } from "../test/getTestToken";
@@ -11,6 +11,7 @@ let userId: string;
 const RUN = Date.now();
 const EXISTING = `Import Test Existing ${RUN}`;
 const NEW = `Import Test New ${RUN}`;
+const CASED = `Case Test ${RUN}`;
 
 beforeAll(async () => {
   ({ token, userId } = await getTestToken());
@@ -19,8 +20,8 @@ beforeAll(async () => {
 afterAll(async () => {
   // only this run's own names: deleting every subject wiped the demo seed (D26)
   await pool.query(
-    "DELETE FROM subjects WHERE user_id = $1 AND name = ANY($2::text[])",
-    [userId, [EXISTING, NEW]],
+    "DELETE FROM subjects WHERE user_id = $1 AND lower(name) = ANY($2::text[])",
+    [userId, [EXISTING, NEW, CASED].map((n) => n.toLowerCase())],
   );
   await pool.end(); //close DB connections so Vitest can exit
 });
@@ -37,6 +38,13 @@ function setExamDate(bearer: string, id: string, body: object) {
     .patch(`/subjects/${id}/exam-date`)
     .set("Authorization", `Bearer ${bearer}`)
     .send(body);
+}
+
+function create(bearer: string, name: string) {
+  return request(app)
+    .post("/subjects")
+    .set("Authorization", `Bearer ${bearer}`)
+    .send({ name });
 }
 
 async function findByName(bearer: string, name: string) {
@@ -60,6 +68,68 @@ describe("GET /subjects", () => {
 
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.subjects)).toBe(true);
+  });
+});
+
+describe("subject names that differ only in case", () => {
+  beforeEach(async () => {
+    await pool.query("DELETE FROM subjects WHERE user_id = $1 AND lower(name) = lower($2)", [
+      userId,
+      CASED,
+    ]);
+  });
+
+  async function rows() {
+    const { rows } = await pool.query(
+      "SELECT name FROM subjects WHERE user_id = $1 AND lower(name) = lower($2)",
+      [userId, CASED],
+    );
+    return rows;
+  }
+
+  test("can't be created twice", async () => {
+    expect((await create(token, CASED)).status).toBe(201);
+    expect((await create(token, CASED.toUpperCase())).status).toBe(409);
+  });
+
+  test("can't be reached by renaming, but a subject can change its own case", async () => {
+    const { id } = (await create(token, CASED)).body.subject;
+    const other = (await create(token, NEW)).body.subject;
+    const rename = (subjectId: string, name: string) =>
+      request(app)
+        .patch(`/subjects/${subjectId}`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ name });
+
+    expect((await rename(other.id, CASED.toUpperCase())).status).toBe(409);
+    expect((await rename(id, CASED.toUpperCase())).status).toBe(200);
+    await pool.query("DELETE FROM subjects WHERE id = $1", [other.id]);
+  });
+
+  test("end up as one subject when imports and adds overlap", async () => {
+    await Promise.all([
+      importAs(token, [{ name: CASED, units: 3 }]),
+      importAs(token, [{ name: CASED.toUpperCase(), units: 3 }]),
+      create(token, CASED.toLowerCase()),
+    ]);
+
+    expect(await rows()).toHaveLength(1);
+  });
+
+  test("aren't imported when they changed since the user checked them", async () => {
+    const stale = await importAs(token, [{ name: CASED, seen: "active" }]);
+    expect(stale.status).toBe(409);
+    expect(await rows()).toHaveLength(0);
+
+    expect((await importAs(token, [{ name: CASED, seen: "new" }])).status).toBe(200);
+    // the same request again, as after a lost reply
+    expect((await importAs(token, [{ name: CASED, seen: "new" }])).status).toBe(409);
+
+    const { id } = await findByName(token, CASED);
+    await pool.query("UPDATE subjects SET is_archived = true WHERE id = $1", [id]);
+    expect((await importAs(token, [{ name: CASED, seen: "active" }])).status).toBe(409);
+    expect(await findByName(token, CASED)).toMatchObject({ is_archived: true });
+    expect((await importAs(token, [{ name: CASED, seen: "archived" }])).status).toBe(200);
   });
 });
 

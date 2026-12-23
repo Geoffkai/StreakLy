@@ -53,6 +53,9 @@ export async function addSubject(req: Request, res: Response) {
     }
 
     const subject = await createSubject(parsedName, userId);
+    if (subject === "taken") {
+      return res.status(409).json({ message: "Subject already exists" });
+    }
 
     const body: SubjectResponse = { subject };
     return res.status(201).json(body);
@@ -85,6 +88,9 @@ export async function renameSubject(
     }
 
     const subject = await updateSubjectName(parsedName, subjectId, userId);
+    if (subject === "taken") {
+      return res.status(409).json({ message: "Subject already exists" });
+    }
 
     if (!subject) {
       return res.status(404).json({ message: "No match found" });
@@ -146,7 +152,7 @@ export async function setSubjectArchived(
  * POST /subjects/import — adds the courses read off a Form 5.
  *
  * @returns 200 `{ created, updated }`, 422 unless `subjects` is 1-30 valid
- *          items, or 500.
+ *          items, 409 if a course's `seen` is out of date (nothing is saved), or 500.
  */
 export async function importSubjectList(req: Request, res: Response) {
   try {
@@ -157,7 +163,14 @@ export async function importSubjectList(req: Request, res: Response) {
       return res.status(422).json({ message: "Wrong or invalid subjects format" });
     }
 
-    const body: ImportSubjectsResponse = await importSubjects(subjects, userId);
+    const result = await importSubjects(subjects, userId);
+    if (result === "changed") {
+      return res.status(409).json({
+        message: "Your subjects changed since you opened this list, so nothing was added. Check the list, then import again.",
+      });
+    }
+
+    const body: ImportSubjectsResponse = result;
     return res.status(200).json(body);
   } catch (err) {
     console.error(err);

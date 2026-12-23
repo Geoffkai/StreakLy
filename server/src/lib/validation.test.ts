@@ -185,6 +185,15 @@ describe("parseImportSubjects", () => {
     }
   });
 
+  test("keeps what the user was shown for a course, and rejects anything else there", () => {
+    expect(parseImportSubjects([{ name: "Math", seen: "archived" }])).toEqual([
+      { name: "Math", units: null, seen: "archived" },
+    ]);
+    for (const seen of ["gone", 1, null, {}]) {
+      expect(parseImportSubjects([{ name: "Math", seen }])).toBeNull();
+    }
+  });
+
   test("rounds units to one decimal before checking the range", () => {
     expect(one(1.25)).toEqual([{ name: "Math", units: 1.3 }]);
     expect(one(30.04)).toEqual([{ name: "Math", units: 30 }]);

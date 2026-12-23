@@ -981,7 +981,7 @@ export async function requireAuth(
 | `POST /subjects` | `addSubject` | 201 `{ subject }` | 401, 409, 422, 500 |
 | `PATCH /subjects/:id` | `renameSubject` | 200 `{ subject }` | 401, 404, 409, 422, 500 |
 | `PATCH /subjects/:id/archived` | `setSubjectArchived` | 200 `{ subject }` | 401, 404, 422, 500 |
-| `POST /subjects/import` | `importSubjectList` | 200 `{ created, updated }` | 401, 422, 500 |
+| `POST /subjects/import` | `importSubjectList` | 200 `{ created, updated }` | 401, 409, 422, 500 |
 | `PATCH /subjects/:id/exam-date` | `setSubjectExamDate` | 200 `{ subject }` | 401, 404, 422, 500 |
 
 **Suggested comments**
@@ -1077,11 +1077,11 @@ export async function setSubjectArchived(
 | --- | --- |
 | `Subject` | The subject fields returned by the API. |
 | `findSubjectsByUser(userId)` | Selects the user's subjects, newest first. |
-| `createSubject(name, userId)` | Inserts a subject and returns it. |
-| `updateSubjectName(name, subjectId, userId)` | Renames a subject the user owns. |
+| `createSubject(name, userId)` | Inserts a subject and returns it, or `"taken"` if the user has that name (ignoring case). |
+| `updateSubjectName(name, subjectId, userId)` | Renames a subject the user owns, or returns `"taken"` like `createSubject`. |
 | `updateSubjectArchived(isArchived, subjectId, userId)` | Sets the archived flag on a subject the user owns. |
 | `updateSubjectExamDate(examDate, subjectId, userId)` | Sets or clears the exam date on a subject the user owns. |
-| `importSubjects(subjects, userId)` | Restores and updates the courses the user already has, and inserts the rest, in one statement. |
+| `importSubjects(subjects, userId)` | Restores and updates the courses the user already has, and inserts the rest, in one transaction. Returns `"changed"` and saves nothing if a course is no longer as the user saw it (`seen`). |
 
 **Suggested comments**
 
@@ -1097,9 +1097,9 @@ export async function findSubjectsByUser(userId: string): Promise<Subject[]> {
 
 ```ts
 /**
- * Inserts a subject for a user and returns the new row.
+ * Inserts a subject for a user.
  *
- * @throws DatabaseError 23505 if the user already has this name.
+ * @returns The new row, or "taken" if the user already has this name (ignoring case).
  */
 export async function createSubject(
 ```
@@ -1108,8 +1108,9 @@ export async function createSubject(
 /**
  * Renames a subject only if it belongs to the user.
  *
- * @returns The updated subject, or undefined if no row matched.
- * @throws DatabaseError 23505 if the name is taken, or 22P02 if the id isn't a UUID.
+ * @returns The updated subject, "taken" if another one has this name (ignoring case),
+ *          or undefined if no row matched.
+ * @throws DatabaseError 22P02 if the id isn't a UUID.
  */
 export async function updateSubjectName(
 ```
@@ -1353,8 +1354,8 @@ This is the list the activity asks for. The comments in it were added to the cod
 | `renameSubject` | `server/src/subjects/subjects.controller.ts` | PATCH /subjects/:id — renames one of the user's subjects. `@returns` 200 `{ subject }`, 422 if the name is missing or blank, 404 if the id is malformed or not theirs, 409 if the name is taken, or 500. |
 | `setSubjectArchived` | `server/src/subjects/subjects.controller.ts` | PATCH /subjects/:id/archived — archives or restores one of the user's subjects. `@returns` 200 `{ subject }`, 422 unless `is_archived` is a boolean, 404 if the id is malformed or not theirs, or 500. |
 | `findSubjectsByUser` | `server/src/subjects/subjects.model.ts` | Returns all of a user's subjects, including archived ones, newest first. |
-| `createSubject` | `server/src/subjects/subjects.model.ts` | Inserts a subject for a user and returns the new row. `@throws` DatabaseError 23505 if the user already has this name. |
-| `updateSubjectName` | `server/src/subjects/subjects.model.ts` | Renames a subject only if it belongs to the user. `@returns` The updated subject, or undefined if no row matched. `@throws` DatabaseError 23505 if the name is taken, or 22P02 if the id isn't a UUID. |
+| `createSubject` | `server/src/subjects/subjects.model.ts` | Inserts a subject for a user. `@returns` The new row, or "taken" if the user already has this name (ignoring case). |
+| `updateSubjectName` | `server/src/subjects/subjects.model.ts` | Renames a subject only if it belongs to the user. `@returns` The updated subject, "taken" if another one has this name (ignoring case), or undefined if no row matched. `@throws` DatabaseError 22P02 if the id isn't a UUID. |
 | `updateSubjectArchived` | `server/src/subjects/subjects.model.ts` | Sets a subject's archived flag only if it belongs to the user. `@returns` The updated subject, or undefined if no row matched. `@throws` DatabaseError 22P02 if the id isn't a UUID. |
 
 ### Database

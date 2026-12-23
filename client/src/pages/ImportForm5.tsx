@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { CaretLeftIcon } from "@phosphor-icons/react";
 import { apiFetch } from "../lib/api";
-import type { ImportSubjectsResponse, Json, SubjectsResponse } from "../../../server/src/contract/api";
+import type { ImportSubjectsResponse, Json, SubjectMatch, SubjectsResponse } from "../../../server/src/contract/api";
 import { readForm5Pdf } from "../lib/form5/readForm5Pdf";
 import type { Form5Course } from "../lib/form5/parseForm5";
 import { setSubjectOrder } from "../components/ui/subjectColor";
@@ -19,13 +19,22 @@ import {
 
 const MAX_SUBJECTS = 30; // the most the server takes in one import
 
-type ReviewCourse = Form5Course & { note: string | null };
+// seen goes back with the import, so the server can refuse a list that is out of date
+type ReviewCourse = Form5Course & { seen: SubjectMatch };
+
+const NOTES: Record<SubjectMatch, string> = {
+  new: "",
+  active: "Already in StreakLy",
+  archived: "Will be restored",
+};
 
 // the server's rule: any active match (ignoring case) is kept as is; only archived ones get restored
-function matchNote(code: string, subjects: Json<SubjectsResponse>["subjects"]) {
-  const matches = subjects.filter((s) => s.name.toLowerCase() === code.toLowerCase());
-  if (matches.length === 0) return null;
-  return matches.some((s) => !s.is_archived) ? "Already in StreakLy" : "Will be restored";
+function withMatches(courses: Form5Course[], subjects: Json<SubjectsResponse>["subjects"]): ReviewCourse[] {
+  return courses.map((c) => {
+    const matches = subjects.filter((s) => s.name.toLowerCase() === c.code.toLowerCase());
+    if (matches.length === 0) return { ...c, seen: "new" };
+    return { ...c, seen: matches.some((s) => !s.is_archived) ? "active" : "archived" };
+  });
 }
 
 function unitsLabel(units: number | null) {
@@ -58,13 +67,14 @@ export default function ImportForm5() {
     };
   }, []);
 
+  const reviewing = courses !== null;
   useEffect(() => {
-    if (courses) headingRef.current?.focus();
+    if (reviewing) headingRef.current?.focus();
     else if (focusInputNext.current) {
       focusInputNext.current = false;
       inputRef.current?.focus();
     }
-  }, [courses]);
+  }, [reviewing]);
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const input = e.target;
@@ -77,7 +87,7 @@ export default function ImportForm5() {
       const found = await readForm5Pdf(file, readRef.current.signal);
       const data = await apiFetch<Json<SubjectsResponse>>("/subjects");
       setUnticked(new Set());
-      setCourses(found.map((c) => ({ ...c, note: matchNote(c.code, data.subjects) })));
+      setCourses(withMatches(found, data.subjects));
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not read that file");
       input.value = ""; // so picking the same file again is still a change
@@ -123,10 +133,13 @@ export default function ImportForm5() {
     try {
       imported = await apiFetch<ImportSubjectsResponse>("/subjects/import", {
         method: "POST",
-        body: JSON.stringify({ subjects: chosen.map((c) => ({ name: c.code, units: c.units })) }),
+        body: JSON.stringify({ subjects: chosen.map((c) => ({ name: c.code, units: c.units, seen: c.seen })) }),
       });
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not add your subjects");
+      // the subjects may have changed, or been saved with only the reply lost: show how they are now
+      const data = await apiFetch<Json<SubjectsResponse>>("/subjects").catch(() => null);
+      if (data) setCourses((prev) => prev && withMatches(prev, data.subjects));
       setSaving(false);
       return;
     }
@@ -209,7 +222,7 @@ export default function ImportForm5() {
                       <span className="block font-bold break-words">{course.code}</span>
                       <span className="block text-[13px] font-[550] text-ink-3">
                         {unitsLabel(course.units)}
-                        {course.note && ` · ${course.note}`}
+                        {NOTES[course.seen] && ` · ${NOTES[course.seen]}`}
                       </span>
                     </span>
                   </label>
