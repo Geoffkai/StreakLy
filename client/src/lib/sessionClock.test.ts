@@ -26,8 +26,6 @@ describe("sessionClock", () => {
     [1, "25:00"],
     [18 * MIN, "07:00"],
     [25 * MIN - 1, "00:01"],
-    [25 * MIN, "00:00"],
-    [40 * MIN, "00:00"],
     [-5_000, "25:00"],
   ])("counts a focus block down (%d ms)", (elapsed, time) => {
     expect(sessionClock(null, focus, START + elapsed)).toEqual({ time, label: "Limits" });
@@ -36,9 +34,16 @@ describe("sessionClock", () => {
   it.each([
     [0, "05:00"],
     [4 * MIN + 30_000, "00:30"],
-    [6 * MIN, "00:00"],
+    [-5_000, "05:00"],
   ])("counts a break down (%d ms)", (elapsed, time) => {
     expect(sessionClock(null, rest, START + elapsed)).toEqual({ time, label: "Break" });
+  });
+
+  it("moves on by itself when the tab hasn't stored the next phase yet", () => {
+    expect(sessionClock(null, focus, START + 25 * MIN)).toEqual({ time: "05:00", label: "Break" });
+    expect(sessionClock(null, focus, START + 29 * MIN)).toEqual({ time: "01:00", label: "Break" });
+    expect(sessionClock(null, focus, START + 30 * MIN)).toBeNull();
+    expect(sessionClock(null, rest, START + 5 * MIN)).toBeNull();
   });
 
   it("has a name for a session saved without one", () => {

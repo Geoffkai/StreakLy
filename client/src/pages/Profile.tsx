@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch, cachedGet } from "../lib/api";
 import type { Json, ProfileResponse, StreakResponse } from "../../../server/src/contract/api";
 import { localToday } from "../lib/dates";
@@ -39,16 +39,18 @@ export default function Profile() {
   const email = useAuth().session?.user.email ?? "";
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0); // bumping it re-runs the load ("Try again")
+  const edits = useRef(0); // bumped by every save, so a refresh that started before one is dropped
   const [cachedAtStart] = useState(cached !== undefined);
 
   useEffect(() => {
+    const seen = edits.current;
     async function load() {
       try {
         const [me, streakData] = await Promise.all([
           apiFetch<Json<ProfileResponse>>("/me"),
           apiFetch<Json<StreakResponse>>(streakPath()),
         ]);
-        setProfile(me.profile);
+        if (edits.current === seen) setProfile(me.profile);
         setStreak(streakData.streak);
         // the skeleton draws the squares row or the "first session" line from these
         saveCount("streak", streakData.streak.current);
@@ -92,7 +94,10 @@ export default function Profile() {
             name={profile.name}
             email={email}
             createdAt={profile.created_at}
-            onRenamed={(name) => setProfile((current) => current && { ...current, name })}
+            onRenamed={(name) => {
+              edits.current += 1;
+              setProfile((current) => current && { ...current, name });
+            }}
           />
 
           {/* two equal columns that can shrink: 139px each on a 320px phone */}
@@ -133,7 +138,10 @@ export default function Profile() {
           <StudyTime
             // an older API leaves study_time out
             value={profile.study_time ?? null}
-            onSaved={(study_time) => setProfile((current) => current && { ...current, study_time })}
+            onSaved={(study_time) => {
+              edits.current += 1;
+              setProfile((current) => current && { ...current, study_time });
+            }}
           />
         )}
         <InstallRow />

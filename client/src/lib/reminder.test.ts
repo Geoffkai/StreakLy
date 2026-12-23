@@ -52,7 +52,7 @@ describe("icsFile", () => {
       "VERSION:2.0",
       "PRODID:-//StreakLy//Study time//EN",
       "BEGIN:VEVENT",
-      "UID:study-time@streakly",
+      `UID:${NOW.getTime()}@streakly`,
       `DTSTAMP:${NOW.toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
       "DTSTART:20261225T193000",
       "DURATION:PT30M",

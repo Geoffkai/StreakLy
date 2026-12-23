@@ -17,11 +17,14 @@ export function sessionClock(
     return { time: formatClock(seconds), label: timer.topicName ?? "Study session" };
   }
   if (!pomodoro) return null;
-  const length = pomodoro.phase === "focus" ? FOCUS_MS : BREAK_MS;
-  // rounded up like PomodoroTimer, so both show the same second
-  const left = Math.ceil(Math.max(0, length - Math.max(0, now - pomodoro.phaseStart)) / 1000);
+  // the stored phase only moves on while Today is open and awake, so work out the real one
+  const breakStart = pomodoro.phase === "focus" ? pomodoro.phaseStart + FOCUS_MS : pomodoro.phaseStart;
+  const onBreak = pomodoro.phase === "break" || now >= breakStart;
+  const phaseStart = onBreak ? breakStart : pomodoro.phaseStart;
+  const left = (onBreak ? BREAK_MS : FOCUS_MS) - Math.max(0, now - phaseStart);
+  if (left <= 0) return null;
   return {
-    time: formatClock(left),
-    label: pomodoro.phase === "break" ? "Break" : (pomodoro.topicName ?? "Study session"),
+    time: formatClock(Math.ceil(left / 1000)), // rounded up like PomodoroTimer, so both show the same second
+    label: onBreak ? "Break" : (pomodoro.topicName ?? "Study session"),
   };
 }

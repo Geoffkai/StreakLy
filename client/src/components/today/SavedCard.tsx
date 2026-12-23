@@ -15,7 +15,7 @@ export type Saved = {
 
 type Props = {
   cardRef: RefObject<HTMLDivElement | null>;
-  notice: string; // the timer's own message, e.g. "Break over…"
+  notice: string; // e.g. "Break over…" or "Note saved."
   saved: Saved | null;
   topicName: string;
   today: string;
@@ -99,7 +99,7 @@ function SavedActions({ session, takeFocus, closeRef, note, onAdjust, onSaveNote
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [proofError, setProofError] = useState("");
   const [form, setForm] = useState<"adjust" | "note" | null>(null); // one at a time
-  const [noteStatus, setNoteStatus] = useState("");
+  const [noteDraft, setNoteDraft] = useState<string | null>(null); // kept while they look at "Adjust time"
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState("");
   const [error, setError] = useState("");
@@ -120,7 +120,6 @@ function SavedActions({ session, takeFocus, closeRef, note, onAdjust, onSaveNote
 
   function openNote() {
     if (saving) return;
-    setNoteStatus("");
     setForm("note");
     onEditing(true);
   }
@@ -128,6 +127,7 @@ function SavedActions({ session, takeFocus, closeRef, note, onAdjust, onSaveNote
   function closeForm() {
     if (saving) return;
     setForm(null);
+    if (form === "note") setNoteDraft(null);
     (form === "note" ? noteRef : adjustRef).current?.focus(); // the form took focus with it
     onEditing(false);
   }
@@ -137,7 +137,7 @@ function SavedActions({ session, takeFocus, closeRef, note, onAdjust, onSaveNote
     setSaving(true);
     try {
       await onSaveNote(session.topic_id, text);
-      setNoteStatus(text ? "Note saved." : "Note removed.");
+      setNoteDraft(null);
       setForm(null);
       noteRef.current?.focus();
       onEditing(false);
@@ -225,17 +225,22 @@ function SavedActions({ session, takeFocus, closeRef, note, onAdjust, onSaveNote
           {note ? "Edit note" : "Note for next time"}
         </button>
       </div>
-      {/* always there, so screen readers hear it change */}
-      <p role="status" className="text-sm font-semibold text-ink-2">
-        {noteStatus && <span className="mt-2 block">{noteStatus}</span>}
-      </p>
       {proofError && (
         <p role="alert" className={`mt-2 ${ALERT}`}>
           {proofError}
         </p>
       )}
 
-      {form === "note" && <NoteForm note={note} saving={saving} onSave={saveNote} onCancel={closeForm} />}
+      {form === "note" && (
+        <NoteForm
+          note={note}
+          typed={noteDraft ?? note}
+          onType={setNoteDraft}
+          saving={saving}
+          onSave={saveNote}
+          onCancel={closeForm}
+        />
+      )}
 
       {form === "adjust" && (
         <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-2.5 border-t border-line pt-3">

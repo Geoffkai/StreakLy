@@ -116,7 +116,7 @@ export default function Today() {
   const [loading, setLoading] = useState(!cached); // with the last visit's data: no skeleton, a silent refresh
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  const [notice, setNotice] = useState(""); // from the Pomodoro, e.g. "Break over…"
+  const [notice, setNotice] = useState(""); // e.g. "Break over…" or "Note saved."
   const [chosenTopicId, setChosenTopicId] = useState("");
   const [changing, setChanging] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
@@ -325,11 +325,19 @@ export default function Today() {
   // an empty note removes it; the error is left to the card
   async function saveNote(topicId: string, note: string) {
     writes.current += 1;
-    const data = await apiFetch<Json<TopicNoteResponse>>(`/topics/${topicId}/next-note`, {
-      method: "PATCH",
-      body: JSON.stringify({ next_note: note || null }),
-    });
-    setTopics((prev) => prev.map((t) => (t.topic_id === topicId ? { ...t, ...data.note } : t)));
+    setNotice("");
+    try {
+      const data = await apiFetch<Json<TopicNoteResponse>>(`/topics/${topicId}/next-note`, {
+        method: "PATCH",
+        body: JSON.stringify({ next_note: note || null }),
+      });
+      setTopics((prev) => prev.map((t) => (t.topic_id === topicId ? { ...t, ...data.note } : t)));
+      if (editing.current) setNotice(note ? "Note saved." : "Note removed.");
+    } catch (error) {
+      // the card was closed meanwhile, and the form with it
+      if (!editing.current) setNotice(note ? `Your note wasn't saved: ${note}` : "Your note wasn't removed.");
+      throw error;
+    }
   }
 
   function handleEditing(open: boolean) {

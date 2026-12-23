@@ -60,8 +60,8 @@ export function icsFile(reminder: Reminder, now: Date, appUrl: string): string {
     "VERSION:2.0",
     "PRODID:-//StreakLy//Study time//EN",
     "BEGIN:VEVENT",
-    // the same every time, so a calendar that matches on it updates the event instead of adding one
-    "UID:study-time@streakly",
+    // new every time: some calendars refuse an event they have already deleted once
+    `UID:${now.getTime()}@streakly`,
     `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
     `DTSTART:${stamp(firstDate(reminder, now))}`,
     `DURATION:PT${MINUTES}M`,

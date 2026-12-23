@@ -9,6 +9,7 @@ import { ALERT, BTN_PRIMARY, BTN_QUIET, FADE_IN, HEADING, INPUT, SHEET } from ".
 const MAX_LENGTH = 100; // same limit as PATCH /me/study-time
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const NO_DAY = "Pick at least one day.";
+const NO_TIME = "Pick a time.";
 
 type Props = {
   value: string | null;
@@ -20,6 +21,7 @@ export default function StudyTime({ value, onSaved }: Props) {
   // null until typed in, so a silent refresh updates an untouched field and never a typed one
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? value ?? "";
+  const cue = text.replace(/\s+/g, " ").trim(); // pasted text can hold tabs, which the API refuses
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -48,13 +50,13 @@ export default function StudyTime({ value, onSaved }: Props) {
     try {
       const data = await apiFetch<Json<StudyTimeResponse>>("/me/study-time", {
         method: "PATCH",
-        body: JSON.stringify({ study_time: text.trim() || null }),
+        body: JSON.stringify({ study_time: cue || null }),
       });
       const saved = data.profile.study_time;
       onSaved(saved);
       // keep anything typed while it was saving
       setDraft((current) => (current === typed ? null : current));
-      setStatus(saved ? "Saved." : "Removed.");
+      setStatus(saved ? "Saved." : value ? "Removed." : "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your study time.");
     } finally {
@@ -63,7 +65,7 @@ export default function StudyTime({ value, onSaved }: Props) {
   }
 
   function reminder(): Reminder {
-    return { cue: text.trim(), time, days };
+    return { cue, time, days };
   }
 
   const ready = time !== "" && days.length > 0;
@@ -79,7 +81,7 @@ export default function StudyTime({ value, onSaved }: Props) {
       setProblem(NO_DAY);
       daysRef.current?.focus();
     } else {
-      setProblem("Pick a time.");
+      setProblem(NO_TIME);
       timeRef.current?.focus();
     }
   }
@@ -130,7 +132,6 @@ export default function StudyTime({ value, onSaved }: Props) {
                 setDraft(e.target.value);
                 setStatus("");
               }}
-              aria-invalid={error !== ""}
               aria-describedby={`study-time-example${error ? " study-time-error" : ""}`}
               className={INPUT}
             />
@@ -167,6 +168,8 @@ export default function StudyTime({ value, onSaved }: Props) {
             ref={timeRef}
             type="time"
             value={time}
+            aria-invalid={problem === NO_TIME ? true : undefined}
+            aria-describedby={problem === NO_TIME ? "reminder-problem" : undefined}
             onChange={(e) => {
               setTime(e.target.value);
               setProblem("");
@@ -178,7 +181,14 @@ export default function StudyTime({ value, onSaved }: Props) {
             Days
           </p>
           {/* seven 44px buttons don't fit a small phone, so they wrap to 4 + 3 until there is room */}
-          <div ref={daysRef} role="group" aria-labelledby="study-time-days" tabIndex={-1} className="@container mt-1.5">
+          <div
+            ref={daysRef}
+            role="group"
+            aria-labelledby="study-time-days"
+            aria-describedby={problem === NO_DAY ? "reminder-problem" : undefined}
+            tabIndex={-1}
+            className="@container mt-1.5"
+          >
             <div className="grid grid-cols-4 gap-1.5 @min-[22rem]:grid-cols-7">
               {DAYS.map((name, day) => {
                 const on = days.includes(day);
@@ -200,7 +210,7 @@ export default function StudyTime({ value, onSaved }: Props) {
             </div>
           </div>
           {problem && (
-            <p role="alert" className={`mt-3 ${ALERT}`}>
+            <p id="reminder-problem" role="alert" className={`mt-3 ${ALERT}`}>
               {problem}
             </p>
           )}

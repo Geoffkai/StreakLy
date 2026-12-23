@@ -3,21 +3,22 @@ import { ALERT, BTN_PRIMARY, BTN_QUIET, INPUT } from "../ui/classes";
 
 type Props = {
   note: string; // the one saved already, or ""
+  typed: string;
+  onType: (typed: string) => void;
   saving: boolean;
   onSave: (note: string) => Promise<void>;
   onCancel: () => void;
 };
 
 /** "Where will you pick up next time?" on the saved card. Saving it empty removes the note. */
-export default function NoteForm({ note, saving, onSave, onCancel }: Props) {
-  const [typed, setTyped] = useState(note);
+export default function NoteForm({ note, typed, onType, saving, onSave, onCancel }: Props) {
   const [error, setError] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
     setError("");
-    const text = typed.trim();
+    const text = typed.replace(/\s+/g, " ").trim(); // pasted text can hold tabs, which the API refuses
     if (text === note) {
       onCancel();
       return;
@@ -41,12 +42,13 @@ export default function NoteForm({ note, saving, onSave, onCancel }: Props) {
         autoFocus
         maxLength={200}
         value={typed}
-        onChange={(e) => setTyped(e.target.value)}
+        onChange={(e) => onType(e.target.value)}
         aria-describedby="next-note-hint"
         className={INPUT}
       />
       <p id="next-note-hint" className="text-[13px] font-medium text-ink-3">
-        Like: page 40, or exercise 3. Only you see it, until your next session on this topic.
+        Like: page 40, or exercise 3. Only you see it, and it clears after your next session on this topic.
+        {note && " Save it empty to remove it now."}
       </p>
       {error && (
         <p role="alert" className={ALERT}>
