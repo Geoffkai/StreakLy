@@ -104,6 +104,8 @@ describe("POST /subjects/import", () => {
   });
 
   test("keeps the old units when the new ones are missing", async () => {
+    await importAs(token, [{ name: EXISTING, units: 3 }]);
+
     const res = await importAs(token, [{ name: EXISTING }]);
 
     expect(res.body).toEqual({ created: 0, updated: 1 });
@@ -112,6 +114,10 @@ describe("POST /subjects/import", () => {
 });
 
 describe("PATCH /subjects/:id/exam-date", () => {
+  beforeAll(async () => {
+    await importAs(token, [{ name: NEW }]);
+  });
+
   test("sets and clears the date", async () => {
     const { id } = await findByName(token, NEW);
 
