@@ -21,5 +21,7 @@ export default function RequireAuth() {
   if (session === null)
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
-  return <Outlet />;
+  // keyed by account: another one signing in (e.g. from a second tab) starts every page fresh,
+  // so it can't see or submit what the last one had open
+  return <Outlet key={session.user.id} />;
 }
