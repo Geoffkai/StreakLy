@@ -19,6 +19,7 @@ type Props = {
   topicName: string;
   today: string;
   onAdjust: (session: Session, seconds: number) => Promise<void>;
+  onAdjusting: (open: boolean) => void; // the form opened or closed
   onClose: () => void;
 };
 
@@ -26,7 +27,7 @@ type Props = {
  * What was just logged, with the optional "Adjust time" and "Add photo".
  * Always mounted, so screen readers hear "Logged…" and "Break over" even when the timer is minimised.
  */
-export default function SavedCard({ cardRef, notice, saved, topicName, today, onAdjust, onClose }: Props) {
+export default function SavedCard({ cardRef, notice, saved, topicName, today, onAdjust, onAdjusting, onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const session = saved?.session;
 
@@ -65,6 +66,7 @@ export default function SavedCard({ cardRef, notice, saved, topicName, today, on
           takeFocus={saved.takeFocus}
           closeRef={closeRef}
           onAdjust={onAdjust}
+          onAdjusting={onAdjusting}
         />
       )}
     </div>
@@ -76,9 +78,10 @@ type ActionsProps = {
   takeFocus: boolean;
   closeRef: RefObject<HTMLButtonElement | null>;
   onAdjust: Props["onAdjust"];
+  onAdjusting: Props["onAdjusting"];
 };
 
-function SavedActions({ session, takeFocus, closeRef, onAdjust }: ActionsProps) {
+function SavedActions({ session, takeFocus, closeRef, onAdjust, onAdjusting }: ActionsProps) {
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [proofError, setProofError] = useState("");
   const [adjusting, setAdjusting] = useState(false);
@@ -95,12 +98,14 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust }: ActionsProps) 
     setProblem("");
     setError("");
     setAdjusting(true);
+    onAdjusting(true);
   }
 
   function closeAdjust() {
     if (saving) return;
     setAdjusting(false);
     adjustRef.current?.focus(); // the form took focus with it
+    onAdjusting(false);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -124,6 +129,7 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust }: ActionsProps) 
       setAdjusting(false);
       // at 1 minute there is nothing left to shorten, so the Adjust button goes away
       (minutes >= 2 ? adjustRef : closeRef).current?.focus();
+      onAdjusting(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not adjust the time");
     } finally {
@@ -134,7 +140,7 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust }: ActionsProps) 
   return (
     <div className="pb-1.5">
       <div className="flex flex-wrap gap-2">
-        {max >= 2 && (
+        {session.duration_seconds >= 120 && (
           <button
             ref={adjustRef}
             type="button"
@@ -194,7 +200,7 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust }: ActionsProps) 
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 aria-invalid={problem ? true : undefined}
-                aria-describedby={problem ? "adjust-problem" : undefined}
+                aria-describedby={problem ? "adjust-problem adjust-hint" : "adjust-hint"}
                 className={`${INPUT} tabular-nums`}
               />
             </div>
@@ -202,6 +208,9 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust }: ActionsProps) 
               min
             </span>
           </div>
+          <p id="adjust-hint" className="text-[13px] font-medium text-ink-3">
+            You can only make it shorter.
+          </p>
           {problem && (
             <p id="adjust-problem" role="alert" className="text-sm font-semibold text-danger">
               {problem}

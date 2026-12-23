@@ -65,6 +65,14 @@ export default function SessionTimer({ topicId, topicName, estimateSeconds, shar
 
   async function save(end: Date) {
     if (!startedAt || saving) return;
+    // stopped in another tab since: saving again would count the same time twice
+    if (readRunningTimer()?.startedAt !== startedAt) {
+      setStartedAt(null);
+      setReviewing(false);
+      onRunningChange(false);
+      setError("This session was already ended in another tab.");
+      return;
+    }
     setError("");
     setSaving(true);
     try {

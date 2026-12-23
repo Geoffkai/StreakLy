@@ -60,7 +60,14 @@ function hoursProblem(value: number) {
 
 const LINK_PROBLEM = "Enter a full web link, like https://example.com/notes.";
 
-function LinkField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+type LinkFieldProps = {
+  id: string;
+  value: string;
+  errorId?: string; // the form's error, when it is about the link
+  onChange: (value: string) => void;
+};
+
+function LinkField({ id, value, errorId, onChange }: LinkFieldProps) {
   return (
     <div>
       <label htmlFor={id} className="text-sm font-bold">
@@ -76,21 +83,20 @@ function LinkField({ id, value, onChange }: { id: string; value: string; onChang
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-describedby={`${id}-hint`}
+        aria-invalid={errorId ? true : undefined}
+        aria-describedby={errorId ? `${errorId} ${id}-hint` : `${id}-hint`}
         className={`mt-1.5 ${INPUT}`}
       />
       <p id={`${id}-hint`} className="mt-1.5 text-[13px] text-ink-3">
-        An online PDF, course page or playlist. Files saved only on your device can't be linked.
+        An online PDF, course page or playlist. It appears as “Open notes”. Files saved only on your device can't be
+        linked.
       </p>
     </div>
   );
 }
 
-// why a settled request failed, or "" when it didn't
-function failure(result: PromiseSettledResult<unknown>) {
-  if (result.status === "fulfilled") return "";
-  return result.reason instanceof Error ? result.reason.message : "Could not update the topic";
-}
+const reason = (result: PromiseRejectedResult) =>
+  result.reason instanceof Error ? result.reason.message : "Try again.";
 
 // what the last visit left: the subject list (AppLayout always fetches it; after a change emptied the cache,
 // the rail's own list), this subject's topics and everyone's progress
@@ -332,6 +338,7 @@ export default function SubjectTopics() {
     const study_url = toStudyUrl(link);
     if (link.trim() && !study_url) {
       setAddError(LINK_PROBLEM);
+      document.getElementById("new-link")?.focus();
       return;
     }
     setSaving(true);
@@ -385,6 +392,7 @@ export default function SubjectTopics() {
     const study_url = toStudyUrl(editLink);
     if (editLink.trim() && !study_url) {
       setEditError(LINK_PROBLEM);
+      document.getElementById("edit-link")?.focus();
       return;
     }
     const topicId = editingId;
@@ -416,18 +424,16 @@ export default function SubjectTopics() {
     else if (linked.value) patchTopic(topicId, { study_url: linked.value.topic.study_url });
     markPending(topicId, false);
 
-    const detailsError = failure(details);
-    const linkError = failure(linked);
-    if (!detailsError && !linkError) return;
+    const problems: string[] = [];
+    if (details.status === "rejected") problems.push(`Name and time not saved: ${reason(details)}`);
+    if (linked.status === "rejected") problems.push(`Link not saved: ${reason(linked)}`);
+    if (problems.length === 0) return;
     setEditingId(topicId);
     setEditName(draft.name);
     setEditHours(draft.hours);
     setEditMinutes(draft.minutes);
     setEditLink(draft.link);
-    if (!linkChanged || detailsError === linkError) setEditError(detailsError);
-    else if (!linkError) setEditError(`The link was saved, but the name and time were not. ${detailsError}`);
-    else if (!detailsError) setEditError(`The name and time were saved, but the link was not. ${linkError}`);
-    else setEditError(`Nothing was saved. ${detailsError} ${linkError}`);
+    setEditError(problems.join(" "));
   }
 
   // optimistic: the row moves (and "Archived X. Undo" shows) at once; a failure moves it back
@@ -673,9 +679,14 @@ export default function SubjectTopics() {
               onHoursChange={setHours}
               onMinutesChange={setMinutes}
             />
-            <LinkField id="new-link" value={link} onChange={setLink} />
+            <LinkField
+              id="new-link"
+              value={link}
+              errorId={addError === LINK_PROBLEM ? "add-error" : undefined}
+              onChange={setLink}
+            />
             {addError && (
-              <p role="alert" className={ALERT}>
+              <p id="add-error" role="alert" className={ALERT}>
                 {addError}
               </p>
             )}
@@ -921,9 +932,14 @@ export default function SubjectTopics() {
                         onHoursChange={setEditHours}
                         onMinutesChange={setEditMinutes}
                       />
-                      <LinkField id="edit-link" value={editLink} onChange={setEditLink} />
+                      <LinkField
+                        id="edit-link"
+                        value={editLink}
+                        errorId={editError === LINK_PROBLEM ? "edit-error" : undefined}
+                        onChange={setEditLink}
+                      />
                       {editError && (
-                        <p role="alert" className={ALERT}>
+                        <p id="edit-error" role="alert" className={ALERT}>
                           {editError}
                         </p>
                       )}

@@ -123,6 +123,8 @@ export default function Today() {
   const startRef = useRef<HTMLButtonElement>(null);
   const manualButtonRef = useRef<HTMLButtonElement>(null);
   const savedCardRef = useRef<HTMLDivElement>(null);
+  const adjusting = useRef(false); // the saved card's form is open
+  const waiting = useRef<Saved | null>(null); // saved meanwhile: shown once that form closes
   const streakAsks = useRef(0); // so a slow streak reply can't undo a newer one
   const writes = useRef(0); // bumped by every change, so a refresh that started before one is dropped
   // topics with a plan write on its way: the plan list and the priorities can't race on one topic
@@ -257,8 +259,11 @@ export default function Today() {
     setNotice("");
     // a Pomodoro block can save while the last card's controls are in use
     const takeFocus = savedCardRef.current?.contains(document.activeElement) ?? false;
-    setSaved({ session, streakBehind: false, takeFocus });
-    await refreshStreak();
+    const next = { session, streakBehind: false, takeFocus };
+    if (adjusting.current) waiting.current = next;
+    else setSaved(next);
+    // not awaited: the timer clears its stored start once this returns, and a reload before that would bring it back
+    void refreshStreak();
   }
 
   // the streak and week strip are worked out by the server, so ask again after a change
@@ -301,6 +306,19 @@ export default function Today() {
     void refreshStreak();
   }
 
+  function handleAdjusting(open: boolean) {
+    adjusting.current = open;
+    if (open || !waiting.current) return;
+    setSaved({ ...waiting.current, takeFocus: true });
+    waiting.current = null;
+  }
+
+  function clearSaved() {
+    adjusting.current = false;
+    waiting.current = null;
+    setSaved(null);
+  }
+
   async function addSubject(name: string) {
     writes.current += 1;
     try {
@@ -325,6 +343,13 @@ export default function Today() {
     const { topic } = await apiFetch<Json<TopicResponse>>("/topics", {
       method: "POST",
       body: JSON.stringify({ subject_id: subject.id, name, estimated_hours }),
+    }).catch((error) => {
+      // it may be saved with the reply lost: show it then, or every retry says it already exists
+      const seen = writes.current;
+      apiFetch<Json<TopicProgressResponse>>("/progress/topics")
+        .then((list) => writes.current === seen && setTopics(list.topics))
+        .catch(() => {});
+      throw error;
     });
     setTopics((prev) => [
       ...prev,
@@ -402,7 +427,7 @@ export default function Today() {
     }
     saveRunningTimer({ topicId, topicName, startedAt: new Date().toISOString() });
     setNotice("");
-    setSaved(null); // the card belongs to the last session, not the new one
+    clearSaved(); // the card belongs to the last session, not the new one
     setFocusNotice("");
     setFocus({ topicId, mode: "timer" });
     setMinimised(false);
@@ -411,7 +436,7 @@ export default function Today() {
   function openPomodoro() {
     if (!focus) {
       setNotice("");
-      setSaved(null);
+      clearSaved();
       setFocusNotice("");
       setFocus({ topicId: nextTopicId, mode: "pomodoro" });
     }
@@ -467,9 +492,10 @@ export default function Today() {
         topicName={topics.find((t) => t.topic_id === saved?.session.topic_id)?.topic_name ?? "your topic"}
         today={today}
         onAdjust={adjustSession}
+        onAdjusting={handleAdjusting}
         onClose={() => {
           setNotice("");
-          setSaved(null);
+          clearSaved();
           startRef.current?.focus(); // the card took focus with it
         }}
       />

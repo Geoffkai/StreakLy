@@ -36,6 +36,7 @@ export default function QuickStart({ subjects, onAddSubject, onStart }: Props) {
     const estimatedHours = Math.round((Number(hours) + Number(minutes) / 60) * 100) / 100;
     if (estimatedHours <= 0) {
       setError("Estimated time must be more than 0m.");
+      document.getElementById("quick-hours")?.focus();
       return;
     }
     setSaving(true);

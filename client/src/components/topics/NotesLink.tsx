@@ -20,7 +20,7 @@ export default function NotesLink({ url, topicName, className = "" }: Props) {
     >
       <ArrowSquareOutIcon aria-hidden className="size-5 shrink-0" />
       <span>
-        Open notes<span className="sr-only"> for {topicName}</span> (new tab)
+        Open notes (new tab)<span className="sr-only"> for {topicName}</span>
       </span>
     </a>
   );

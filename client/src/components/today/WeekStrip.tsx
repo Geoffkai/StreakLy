@@ -11,7 +11,7 @@ function caption(streak: Streak, yesterdaySpare: boolean) {
   if (n > 0 && streak.studied_today) return [`${n}-day streak.`, "Today already counts."];
   if (n > 0 && yesterdaySpare) return [`Your ${n}-day streak is still going.`, "Study today to continue it."];
   if (n > 0) return [`${n}-day streak.`, "Still time today to keep it going."];
-  if (streak.longest > 0) return ["Streak paused.", "Start again today."];
+  if (streak.longest > 0) return ["Ready for a fresh start?", "Any session today starts a new streak."];
   return ["No days yet.", "One session today starts your streak."];
 }
 
@@ -98,7 +98,7 @@ export default function WeekStrip({ today, days, streak, className = "" }: Props
             )}
             <span className="sr-only">
               {day.isToday ? "today, " : ""}
-              {day.lit ? `studied ${formatDuration(day.seconds)}` : day.spare ? "spare day" : "no session"}
+              {day.lit ? `studied ${formatDuration(day.seconds)}` : day.spare ? "no session, spare day" : "no session"}
             </span>
           </li>
         ))}
