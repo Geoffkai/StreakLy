@@ -7,13 +7,21 @@ const killWorker = vi.fn();
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
   GlobalWorkerOptions: {},
   VerbosityLevel: { ERRORS: 0 },
-  PDFWorker: class {
-    destroy = killWorker;
-  },
+  PDFWorker: { create: () => ({ destroy: vi.fn() }) },
   getDocument: () => getDocument(),
 }));
 vi.mock("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url", () => ({ default: "worker.js" }));
 vi.mock("./parseForm5", () => ({ parseForm5: vi.fn(() => null) }));
+
+let worker: EventTarget;
+class FakeWorker extends EventTarget {
+  terminate = killWorker;
+  constructor() {
+    super();
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    worker = this;
+  }
+}
 
 const file = new File(["%PDF-1.4"], "form.pdf");
 
@@ -29,14 +37,17 @@ function fakePdf(numPages: number, perPage: number) {
   };
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal("Worker", FakeWorker);
+});
+afterEach(() => vi.unstubAllGlobals());
 
 describe("readForm5Pdf offline", () => {
   it("says to check the connection before loading the PDF reader", async () => {
     vi.stubGlobal("navigator", { onLine: false });
     await expect(readForm5Pdf(file)).rejects.toThrow("Check your connection");
     expect(getDocument).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
   });
 });
 
@@ -57,6 +68,15 @@ describe("readForm5Pdf limits", () => {
     expect(killWorker).not.toHaveBeenCalled();
     controller.abort();
     await expect(read).rejects.toThrow();
+    expect(killWorker).toHaveBeenCalled();
+  });
+
+  it("says to check the connection when the reader can't start", async () => {
+    getDocument.mockReturnValue({ promise: new Promise(() => {}) });
+    const read = readForm5Pdf(file);
+    await vi.waitFor(() => expect(getDocument).toHaveBeenCalled());
+    worker.dispatchEvent(new Event("error"));
+    await expect(read).rejects.toThrow("Check your connection");
     expect(killWorker).toHaveBeenCalled();
   });
 

@@ -35,14 +35,15 @@ export async function readForm5Pdf(file: File, signal?: AbortSignal): Promise<Fo
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs").catch(() => {
     throw new Error(offline);
   });
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   // fails if the file was moved, or is in a cloud folder that isn't downloaded
   const data = new Uint8Array(await file.arrayBuffer().catch(unreadable));
   signal?.throwIfAborted();
   // errors only: pdfjs warnings can quote the document
   const verbosity = pdfjs.VerbosityLevel.ERRORS;
-  // our own worker, because task.destroy() waits for a reply that a stuck worker never sends
-  const worker = new pdfjs.PDFWorker({ verbosity });
+  // our own worker, so it can be killed at any point: task.destroy() waits for a reply that a stuck
+  // one never sends, and pdfjs can't stop one that is still starting
+  const thread = new Worker(workerUrl, { type: "module" });
+  const worker = pdfjs.PDFWorker.create({ port: thread, verbosity });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stopped = new Promise<never>((_, reject) => {
     timer = setTimeout(
@@ -50,6 +51,7 @@ export async function readForm5Pdf(file: File, signal?: AbortSignal): Promise<Fo
       MAX_MS,
     );
     signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+    thread.addEventListener("error", () => reject(new Error("the pdf worker failed")), { once: true });
   });
 
   const read = async () => {
@@ -90,6 +92,7 @@ export async function readForm5Pdf(file: File, signal?: AbortSignal): Promise<Fo
   } finally {
     clearTimeout(timer);
     worker.destroy();
+    thread.terminate();
   }
 
   const { hasText, courses } = result;
