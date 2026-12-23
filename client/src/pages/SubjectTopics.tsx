@@ -11,6 +11,7 @@ import type {
 } from "../../../server/src/contract/api";
 import { formatDuration } from "../lib/dates";
 import { lastCount, saveCount } from "../lib/listCount";
+import { toStudyUrl } from "../lib/studyUrl";
 import {
   PlusIcon,
   PencilSimpleIcon,
@@ -19,6 +20,7 @@ import {
   CaretLeftIcon,
 } from "@phosphor-icons/react";
 import EstimateFields from "../components/topics/EstimateFields";
+import NotesLink from "../components/topics/NotesLink";
 import ExamDate from "../components/topics/ExamDate";
 import {
   ProgressBar,
@@ -54,6 +56,40 @@ function hoursProblem(value: number) {
   if (value <= 0) return "Estimated time must be more than 0m.";
   if (value > 999.99) return "Estimated time can be 999h 59m at most.";
   return "";
+}
+
+const LINK_PROBLEM = "Enter a full web link, like https://example.com/notes.";
+
+function LinkField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <div>
+      <label htmlFor={id} className="text-sm font-bold">
+        Web link (optional)
+      </label>
+      {/* not type="url": the browser would refuse "drive.google.com/x", which we accept */}
+      <input
+        type="text"
+        inputMode="url"
+        autoCapitalize="none"
+        autoComplete="off"
+        spellCheck={false}
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-describedby={`${id}-hint`}
+        className={`mt-1.5 ${INPUT}`}
+      />
+      <p id={`${id}-hint`} className="mt-1.5 text-[13px] text-ink-3">
+        An online PDF, course page or playlist. Files saved only on your device can't be linked.
+      </p>
+    </div>
+  );
+}
+
+// why a settled request failed, or "" when it didn't
+function failure(result: PromiseSettledResult<unknown>) {
+  if (result.status === "fulfilled") return "";
+  return result.reason instanceof Error ? result.reason.message : "Could not update the topic";
 }
 
 // what the last visit left: the subject list (AppLayout always fetches it; after a change emptied the cache,
@@ -94,6 +130,7 @@ export default function SubjectTopics() {
   const [name, setName] = useState("");
   const [hours, setHours] = useState("");
   const [minutes, setMinutes] = useState("");
+  const [link, setLink] = useState("");
   const [addError, setAddError] = useState("");
   const [saving, setSaving] = useState(false); // an add on its way: Save reads "Adding…"
   const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -102,6 +139,7 @@ export default function SubjectTopics() {
   const [editName, setEditName] = useState("");
   const [editHours, setEditHours] = useState("");
   const [editMinutes, setEditMinutes] = useState("");
+  const [editLink, setEditLink] = useState("");
   const [editError, setEditError] = useState("");
 
   const [focusId, setFocusId] = useState<string | null>(null); // row whose edit button takes focus when it (re)appears
@@ -130,6 +168,7 @@ export default function SubjectTopics() {
     setName("");
     setHours("");
     setMinutes("");
+    setLink("");
     setAddError("");
     setEditingId(null);
     setEditError("");
@@ -247,6 +286,10 @@ export default function SubjectTopics() {
     setTopics((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
   }
 
+  function patchTopic(topicId: string, fields: Partial<Topic>) {
+    setTopics((prev) => prev.map((t) => (t.id === topicId ? { ...t, ...fields } : t)));
+  }
+
   function markSavingExam(subjectId: string, busy: boolean) {
     setSavingExams((prev) => {
       const next = new Set(prev);
@@ -270,6 +313,7 @@ export default function SubjectTopics() {
     setName("");
     setHours("");
     setMinutes("");
+    setLink("");
     setAddError("");
     addButtonRef.current?.focus();
   }
@@ -285,12 +329,17 @@ export default function SubjectTopics() {
       setAddError(problem);
       return;
     }
+    const study_url = toStudyUrl(link);
+    if (link.trim() && !study_url) {
+      setAddError(LINK_PROBLEM);
+      return;
+    }
     setSaving(true);
     writes.current += 1;
     try {
       const data = await apiFetch<Json<TopicResponse>>("/topics", {
         method: "POST",
-        body: JSON.stringify({ subject_id: id, name, estimated_hours }),
+        body: JSON.stringify({ subject_id: id, name, estimated_hours, study_url }),
       });
       // newest first, same as the server's ORDER BY created_at DESC
       setTopics((prev) => [data.topic, ...prev]);
@@ -312,6 +361,7 @@ export default function SubjectTopics() {
     setEditName(topic.name);
     setEditHours(String(Math.floor(totalMinutes / 60)));
     setEditMinutes(String(totalMinutes % 60));
+    setEditLink(topic.study_url ?? "");
     setEditError("");
   }
 
@@ -321,8 +371,8 @@ export default function SubjectTopics() {
     setEditError("");
   }
 
-  // optimistic: the form closes on the new name and estimate; a failure puts the old ones back and reopens
-  // the form with the draft
+  // optimistic: the form closes on the new values. The link has its own route, so either half can fail alone:
+  // that half goes back to its old value and the form reopens with the whole draft
   async function handleEdit(e: React.FormEvent) {
     e.preventDefault();
     setEditError("");
@@ -332,38 +382,52 @@ export default function SubjectTopics() {
       setEditError(problem);
       return;
     }
+    const study_url = toStudyUrl(editLink);
+    if (editLink.trim() && !study_url) {
+      setEditError(LINK_PROBLEM);
+      return;
+    }
     const topicId = editingId;
     const before = topics.find((t) => t.id === topicId);
     if (!topicId || !before) return;
-    const draft = { name: editName, hours: editHours, minutes: editMinutes };
+    const draft = { name: editName, hours: editHours, minutes: editMinutes, link: editLink };
+    const linkBefore = before.study_url ?? null; // missing while the api is older
+    const linkChanged = study_url !== linkBefore;
     writes.current += 1;
     markPending(topicId, true);
-    replaceTopic({ ...before, name: draft.name.trim(), estimated_hours });
+    replaceTopic({ ...before, name: draft.name.trim(), estimated_hours, study_url });
     closeEdit();
-    try {
-      const data = await apiFetch<Json<TopicResponse>>(`/topics/${topicId}`, {
+    const [details, linked] = await Promise.allSettled([
+      apiFetch<Json<TopicResponse>>(`/topics/${topicId}`, {
         method: "PATCH",
         body: JSON.stringify({ name: draft.name, estimated_hours }),
-      });
-      replaceTopic(data.topic);
-    } catch (error) {
-      setTopics((prev) =>
-        prev.map((t) =>
-          t.id === topicId
-            ? { ...t, name: before.name, estimated_hours: before.estimated_hours }
-            : t,
-        ),
-      );
-      setEditingId(topicId);
-      setEditName(draft.name);
-      setEditHours(draft.hours);
-      setEditMinutes(draft.minutes);
-      setEditError(
-        error instanceof Error ? error.message : "Could not update the topic",
-      );
-    } finally {
-      markPending(topicId, false);
-    }
+      }),
+      linkChanged
+        ? apiFetch<Json<TopicResponse>>(`/topics/${topicId}/study-url`, {
+            method: "PATCH",
+            body: JSON.stringify({ study_url }),
+          })
+        : null,
+    ]);
+    // each reply only updates what it saved: its copy of the other half may be from before
+    const saved = details.status === "fulfilled" ? details.value.topic : before;
+    patchTopic(topicId, { name: saved.name, estimated_hours: saved.estimated_hours });
+    if (linked.status === "rejected") patchTopic(topicId, { study_url: linkBefore });
+    else if (linked.value) patchTopic(topicId, { study_url: linked.value.topic.study_url });
+    markPending(topicId, false);
+
+    const detailsError = failure(details);
+    const linkError = failure(linked);
+    if (!detailsError && !linkError) return;
+    setEditingId(topicId);
+    setEditName(draft.name);
+    setEditHours(draft.hours);
+    setEditMinutes(draft.minutes);
+    setEditLink(draft.link);
+    if (!linkChanged || detailsError === linkError) setEditError(detailsError);
+    else if (!linkError) setEditError(`The link was saved, but the name and time were not. ${detailsError}`);
+    else if (!detailsError) setEditError(`The name and time were saved, but the link was not. ${linkError}`);
+    else setEditError(`Nothing was saved. ${detailsError} ${linkError}`);
   }
 
   // optimistic: the row moves (and "Archived X. Undo" shows) at once; a failure moves it back
@@ -609,6 +673,7 @@ export default function SubjectTopics() {
               onHoursChange={setHours}
               onMinutesChange={setMinutes}
             />
+            <LinkField id="new-link" value={link} onChange={setLink} />
             {addError && (
               <p role="alert" className={ALERT}>
                 {addError}
@@ -856,6 +921,7 @@ export default function SubjectTopics() {
                         onHoursChange={setEditHours}
                         onMinutesChange={setEditMinutes}
                       />
+                      <LinkField id="edit-link" value={editLink} onChange={setEditLink} />
                       {editError && (
                         <p role="alert" className={ALERT}>
                           {editError}
@@ -927,6 +993,11 @@ export default function SubjectTopics() {
                         actualSeconds={actual}
                       />
                     </div>
+                    <NotesLink
+                      url={topic.study_url}
+                      topicName={topic.name}
+                      className="mt-1 -mb-2 text-ember-ink desk:justify-self-start"
+                    />
                   </li>
                 );
               })}

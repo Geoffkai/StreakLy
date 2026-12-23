@@ -17,6 +17,7 @@ import {
 
 type Props = {
   topicId: string;
+  topicName: string | undefined; // undefined if the topic was archived mid-session
   estimateSeconds: number;
   shared: boolean;
   onSave: (session: NewSession) => Promise<void>;
@@ -31,7 +32,7 @@ function suggestedEnd(startedAt: string) {
 }
 
 /** Stopwatch for one study session. The start time lives in localStorage, so a refresh keeps it running. */
-export default function SessionTimer({ topicId, estimateSeconds, shared, onSave, onRunningChange, onDone, children }: Props) {
+export default function SessionTimer({ topicId, topicName, estimateSeconds, shared, onSave, onRunningChange, onDone, children }: Props) {
   // a timer started before a refresh picks up where it was
   const [startedAt, setStartedAt] = useState<string | null>(
     () => readRunningTimer()?.startedAt ?? null,
@@ -56,7 +57,7 @@ export default function SessionTimer({ topicId, estimateSeconds, shared, onSave,
 
   function handleStart() {
     const start = new Date();
-    saveRunningTimer({ topicId, startedAt: start.toISOString() });
+    saveRunningTimer({ topicId, topicName, startedAt: start.toISOString() });
     setStartedAt(start.toISOString());
     setNow(start.getTime());
     onRunningChange(true);

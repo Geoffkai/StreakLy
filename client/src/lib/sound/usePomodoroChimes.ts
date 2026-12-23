@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { isSessionRunning, readPomodoro, subscribeSession } from "../../components/today/shared";
 import { claimChime, dueEnd, inBreak, nextEnd, type ChimeEnd } from "./chimeSchedule";
+import { showChimeTitle } from "../useSessionTitle";
 import { isFocusScreenOpen, playEffect, setAmbientOn, setBreak, shutdown } from "./engine";
 
 const LOCK_NAME = "streakly-chime";
@@ -14,14 +15,6 @@ export function usePomodoroChimes(): void {
     // the pomodoro as last seen, so a break end still rings when the timer clears the key a moment before we look
     let prev = readPomodoro();
     let stoppedFor = ""; // the final end that already stopped the focus sounds
-    // the title we replaced and the one we set
-    let title: { before: string; ours: string } | null = null;
-
-    function restoreTitle() {
-      // a page may have set its own title since; leave that alone
-      if (title && document.title === title.ours) document.title = title.before;
-      title = null;
-    }
 
     function ring(end: ChimeEnd) {
       const body = () => {
@@ -31,9 +24,7 @@ export function usePomodoroChimes(): void {
           playEffect(end.kind);
         }
         // a visible tab hears the bell and sees the page; only a hidden one needs the title
-        if (!document.hidden) return;
-        title = { before: title?.before ?? document.title, ours: TITLES[end.kind] };
-        document.title = title.ours;
+        showChimeTitle(TITLES[end.kind]);
       };
       // locks make the claim one tab at a time; without them the key check alone is best effort
       if (navigator.locks) navigator.locks.request(LOCK_NAME, async () => body()).catch(() => {});
@@ -73,7 +64,6 @@ export function usePomodoroChimes(): void {
 
     function onVisible() {
       if (document.visibilityState !== "visible") return;
-      restoreTitle();
       recompute();
     }
 

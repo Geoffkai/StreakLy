@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { useLocation, Navigate, Outlet } from "react-router";
 import { useAuth } from "./useAuth";
 import { useAppLoading } from "../lib/loaderGate";
+import { wakeApi } from "../lib/wakeApi";
 
 /**
  * Route guard for logged-out pages (/, /login, /signup).
@@ -13,6 +15,11 @@ export default function RedirectIfAuthed() {
   const location = useLocation();
   const path = location.state?.from ?? "/today";
   useAppLoading(session === undefined);
+
+  // the API sleeps when idle: start it now, so it is up by the time they log in
+  useEffect(() => {
+    if (session === null) wakeApi();
+  }, [session]);
 
   if (session === undefined) return null; //Supabase hasn't answered yet
 

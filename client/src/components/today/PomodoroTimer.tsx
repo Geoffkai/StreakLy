@@ -21,7 +21,7 @@ type Phase = "idle" | "focus" | "break";
 
 type Props = {
   topicId: string;
-  topicName: string;
+  topicName: string | undefined; // undefined if the topic was archived mid-session
   shared: boolean;
   onSave: (session: NewSession) => Promise<void>;
   onRunningChange: (running: boolean) => void;
@@ -64,13 +64,13 @@ export default function PomodoroTimer({ topicId, topicName, shared, onSave, onRu
           is_shared: shared,
         };
         onSave(block)
-          .then(() => setMessage(`Logged: ${formatDuration(FOCUS_MS / 1000)} on ${topicName}. Break time.`))
+          .then(() => setMessage(`Logged: ${formatDuration(FOCUS_MS / 1000)} on ${topicName ?? "this topic"}. Break time.`))
           .catch((error) => {
             setError(error instanceof Error ? error.message : "Could not save the focus block");
             setUnsaved(block);
           });
         const breakStart = phaseStart + FOCUS_MS;
-        savePomodoro({ topicId, phase: "break", phaseStart: breakStart });
+        savePomodoro({ topicId, topicName, phase: "break", phaseStart: breakStart });
         setPhase("break");
         setPhaseStart(breakStart);
       } else {
@@ -86,7 +86,7 @@ export default function PomodoroTimer({ topicId, topicName, shared, onSave, onRu
 
   function startFocus() {
     const t = Date.now();
-    savePomodoro({ topicId, phase: "focus", phaseStart: t });
+    savePomodoro({ topicId, topicName, phase: "focus", phaseStart: t });
     setPhase("focus");
     setPhaseStart(t);
     setNow(t);
@@ -134,7 +134,7 @@ export default function PomodoroTimer({ topicId, topicName, shared, onSave, onRu
       await onSave(unsaved);
       setUnsaved(null);
       setError("");
-      setMessage(`Logged: ${formatDuration(FOCUS_MS / 1000)} on ${topicName}.`);
+      setMessage(`Logged: ${formatDuration(FOCUS_MS / 1000)} on ${topicName ?? "this topic"}.`);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not save the focus block");
     } finally {

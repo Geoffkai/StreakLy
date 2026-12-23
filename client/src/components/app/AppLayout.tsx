@@ -11,6 +11,7 @@ import {
 import { isSessionRunning, subscribeSession } from "../today/shared";
 import { getSnapshot, setAmbientOn, subscribe } from "../../lib/sound/engine";
 import { usePomodoroChimes } from "../../lib/sound/usePomodoroChimes";
+import { useSessionTitle } from "../../lib/useSessionTitle";
 import { apiFetch } from "../../lib/api";
 import type { Json, SubjectsResponse } from "../../../../server/src/contract/api";
 import { setSubjectOrder } from "../ui/subjectColor";
@@ -30,6 +31,8 @@ export default function AppLayout() {
   const navigate = useNavigate();
   // a stopwatch or pomodoro in localStorage keeps counting on every tab, so say so above the tabs
   const sessionRunning = useSyncExternalStore(subscribeSession, isSessionRunning);
+  // before the chimes: one that is due on arrival needs the title ready
+  useSessionTitle();
   // pomodoro bells ring from here so they sound on every page; focus sounds can be stopped from the bars below
   usePomodoroChimes();
   // selectors, so a slider tick (which only changes prefs) doesn't re-render the layout

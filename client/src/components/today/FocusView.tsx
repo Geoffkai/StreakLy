@@ -4,6 +4,7 @@ import SessionTimer from "./SessionTimer";
 import PomodoroTimer from "./PomodoroTimer";
 import FocusAudio from "./FocusAudio";
 import ToggleRow from "./ToggleRow";
+import NotesLink from "../topics/NotesLink";
 import { setAmbientOn, setFocusScreenOpen } from "../../lib/sound/engine";
 import { subjectDot } from "../ui/subjectColor";
 import { isSessionRunning, type NewSession, type Topic } from "./shared";
@@ -154,11 +155,15 @@ export default function FocusView({
           <p className="mt-1 font-display text-[clamp(26px,8vw,32px)] leading-tight font-[750] tracking-[-0.02em] break-words text-moon">
             {topic?.topic_name ?? "Study session"}
           </p>
+          {topic && (
+            <NotesLink url={topic.study_url} topicName={topic.topic_name} className="mt-1 text-ember-night" />
+          )}
         </div>
 
         {mode === "timer" ? (
           <SessionTimer
             topicId={topicId}
+            topicName={topic?.topic_name}
             estimateSeconds={(topic?.estimated_hours ?? 0) * 3600}
             shared={shared}
             onSave={onSave}
@@ -170,7 +175,7 @@ export default function FocusView({
         ) : (
           <PomodoroTimer
             topicId={topicId}
-            topicName={topic?.topic_name ?? "this topic"}
+            topicName={topic?.topic_name}
             shared={shared}
             onSave={onSave}
             onRunningChange={setRunning}
