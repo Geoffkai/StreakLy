@@ -55,7 +55,8 @@ export function parseForm5(items: TextItem[]): Form5Course[] | null {
       .sort((a, b) => Math.abs(a.x - units.x) - Math.abs(b.x - units.x));
     // every course row fills its UNITS cell, with a number or dashes
     if (!cell) continue;
-    const value = UNITS.test(cell.text) ? Number(cell.text.replace(/[()]/g, "")) : null;
+    // rounded like the server does, so the list shows what will be saved
+    const value = UNITS.test(cell.text) ? Math.round(Number(cell.text.replace(/[()]/g, "")) * 10) / 10 : null;
     // the server takes units above 0 and up to 30
     const found = value !== null && value > 0 && value <= 30 ? value : null;
 

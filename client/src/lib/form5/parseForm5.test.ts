@@ -70,6 +70,13 @@ describe("parseForm5", () => {
     ]);
   });
 
+  it("rounds units to one decimal like the server, dropping what rounds to 0", () => {
+    expect(parse(row(444, "BIO 101", "A", "1.25"), row(434, "KAS 1", "E", "0.04"))).toEqual([
+      { code: "BIO 101", units: 1.3 },
+      { code: "KAS 1", units: null },
+    ]);
+  });
+
   it("reads units written in parentheses (PE, NSTP)", () => {
     expect(parse(row(444, "PE 2", "GAx", "(2.0)"))).toEqual([{ code: "PE 2", units: 2 }]);
   });

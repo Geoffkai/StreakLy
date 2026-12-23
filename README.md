@@ -256,7 +256,7 @@ The server does not start without `DATABASE_URL` and the three `SUPABASE_` value
 
 The client and the server each have their own test suite. Run both from the repository root.
 
-**Client.** 123 unit tests for the focus audio, streak milestone, API reply cache, page reload, Form 5 reading and study priority logic. They do not use the database.
+**Client.** 127 unit tests for the focus audio, streak milestone, API reply cache, page reload, Form 5 reading and study priority logic. They do not use the database.
 
 ```bash
 npm test --prefix client
