@@ -43,6 +43,7 @@ describe("POST /topics", () => {
     expect(res.status).toBe(201);
     expect(res.body.topic.name).toBe("Limits");
     expect(res.body.topic.estimated_hours).toBe(2.5);
+    expect(res.body.topic.study_url).toBeNull();
 
     topicId = res.body.topic.id;
   });
@@ -54,6 +55,22 @@ describe("POST /topics", () => {
       .send({ subject_id: subjectId, name: "Limits", estimated_hours: 1 });
 
     expect(res.status).toBe(409);
+  });
+
+  test("saves an optional link, and rejects a bad one", async () => {
+    const add = (study_url: unknown) =>
+      request(app)
+        .post("/topics")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ subject_id: subjectId, name: "Series", estimated_hours: 1, study_url });
+
+    expect((await add("javascript:alert(1)")).status).toBe(422);
+
+    const res = await add("https://example.com/series");
+    expect(res.status).toBe(201);
+    expect(res.body.topic.study_url).toBe("https://example.com/series");
+
+    await pool.query("DELETE FROM topics WHERE id = $1", [res.body.topic.id]);
   });
 
   test("rejects hours of zero", async () => {
@@ -70,6 +87,55 @@ describe("POST /topics", () => {
       .post("/topics")
       .set("Authorization", `Bearer ${token}`)
       .send({ subject_id: NIL_ID, name: "Derivatives", estimated_hours: 1 });
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("PATCH /topics/:id/study-url", () => {
+  function setStudyUrl(id: string, body: object) {
+    return request(app)
+      .patch(`/topics/${id}/study-url`)
+      .set("Authorization", `Bearer ${token}`)
+      .send(body);
+  }
+
+  test("sets and clears the link", async () => {
+    const set = await setStudyUrl(topicId, { study_url: " https://example.com/notes " });
+    expect(set.status).toBe(200);
+    expect(set.body.topic.study_url).toBe("https://example.com/notes");
+
+    const cleared = await setStudyUrl(topicId, { study_url: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.topic.study_url).toBeNull();
+  });
+
+  test("rejects a missing or unsafe link and keeps the saved one", async () => {
+    await setStudyUrl(topicId, { study_url: "https://example.com/notes" });
+
+    for (const body of [{}, { study_url: "" }, { study_url: "javascript:alert(1)" }]) {
+      expect((await setStudyUrl(topicId, body)).status).toBe(422);
+    }
+
+    const res = await request(app)
+      .get(`/topics?subjectId=${subjectId}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(res.body.topics[0].study_url).toBe("https://example.com/notes");
+  });
+
+  test("returns 404 for an id that isn't a topic", async () => {
+    for (const id of [NIL_ID, "not-a-uuid"]) {
+      expect((await setStudyUrl(id, { study_url: null })).status).toBe(404);
+    }
+  });
+
+  // needs TEST_USER2_EMAIL / TEST_USER2_PASSWORD in server/.env
+  test.skipIf(!process.env.TEST_USER2_EMAIL)("returns 404 for another user's topic", async () => {
+    const other = await getTestToken(2);
+    const res = await request(app)
+      .patch(`/topics/${topicId}/study-url`)
+      .set("Authorization", `Bearer ${other.token}`)
+      .send({ study_url: null });
 
     expect(res.status).toBe(404);
   });

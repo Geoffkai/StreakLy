@@ -6,6 +6,7 @@ import {
   parseTimeStamp,
   isCurrentDay,
   parseImportSubjects,
+  parseStudyUrl,
 } from "./validation";
 
 describe("parseName", () => {
@@ -198,5 +199,53 @@ describe("parseImportSubjects", () => {
     expect(one(1.25)).toEqual([{ name: "Math", units: 1.3 }]);
     expect(one(30.04)).toEqual([{ name: "Math", units: 30 }]);
     expect(one(0.04)).toBeNull();
+  });
+});
+
+describe("parseStudyUrl", () => {
+  test("trims a link and returns its full address", () => {
+    expect(parseStudyUrl(" https://example.com/notes?id=1#p2 ")).toBe("https://example.com/notes?id=1#p2");
+    expect(parseStudyUrl("HTTP://Example.com")).toBe("http://example.com/");
+  });
+
+  test("rejects anything that isn't an http or https link", () => {
+    for (const url of [
+      "javascript:alert(1)",
+      "data:text/html,hi",
+      "file:///C:/notes.pdf",
+      "ftp://example.com/notes",
+      "example.com/notes",
+      "https://",
+      "   ",
+      "",
+    ]) {
+      expect(parseStudyUrl(url)).toBeNull();
+    }
+  });
+
+  test("rejects a value that isn't a string", () => {
+    for (const value of [undefined, null, 42, {}, ["https://example.com"]]) {
+      expect(parseStudyUrl(value)).toBeNull();
+    }
+  });
+
+  test("rejects a username or password in the link", () => {
+    expect(parseStudyUrl("https://user:secret@example.com")).toBeNull();
+    expect(parseStudyUrl("https://user@example.com")).toBeNull();
+  });
+
+  // new URL would silently drop a tab or newline
+  test("rejects control characters", () => {
+    for (const url of ["https://exam\tple.com", "https://example.com/a\nb", "java\nscript:alert(1)", "https://example.com/\u0000"]) {
+      expect(parseStudyUrl(url)).toBeNull();
+    }
+  });
+
+  test("accepts 2048 characters but not 2049, counted after encoding", () => {
+    const base = "https://example.com/";
+    expect(parseStudyUrl(base + "a".repeat(2048 - base.length))).toHaveLength(2048);
+    expect(parseStudyUrl(base + "a".repeat(2049 - base.length))).toBeNull();
+    // each one becomes "%C3%A9"
+    expect(parseStudyUrl(base + "\u00e9".repeat(400))).toBeNull();
   });
 });

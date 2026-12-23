@@ -8,6 +8,7 @@ import {
   createSession,
   findSessions,
   updateSessionShared,
+  shortenSession,
   deleteSession,
   findSessionProof,
   updateSessionProof,
@@ -149,6 +150,59 @@ export async function setSessionShared(
     const session = await updateSessionShared(isShared, sessionId, userId);
 
     if (!session) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    const [withUrl] = await withProofUrls([session]);
+    const body: SessionResponse = { session: withUrl };
+    return res.status(200).json(body);
+  } catch (error) {
+    if (isInvalidId(error)) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    console.error(error);
+    return res
+      .status(500)
+      .json({ ok: false, message: "Internal Server Error" });
+  }
+}
+
+/**
+ * PATCH /sessions/:id/duration — shortens a session, keeping its start.
+ *
+ * @returns 200 `{ session }`, 422 unless `duration_seconds` is a whole number from 60
+ *          to the session's current length, 404 if the id is malformed or not theirs, or 500.
+ */
+export async function setSessionDuration(
+  req: Request<{ id: string }>,
+  res: Response,
+) {
+  try {
+    const sessionId = req.params.id;
+    const userId = res.locals.userId;
+    const seconds: unknown = req.body?.duration_seconds;
+
+    // a day is the longest a session can be, and stays inside the integer column
+    if (
+      typeof seconds !== "number" ||
+      !Number.isInteger(seconds) ||
+      seconds < 60 ||
+      seconds > 86_400
+    ) {
+      return res.status(422).json({
+        message: "duration_seconds must be a whole number from 60 to 86400",
+      });
+    }
+
+    const session = await shortenSession(seconds, sessionId, userId);
+
+    if (!session) {
+      if (await findSessionProof(sessionId, userId)) {
+        return res
+          .status(422)
+          .json({ message: "A session can only be made shorter" });
+      }
       return res.status(404).json({ message: "No match found" });
     }
 

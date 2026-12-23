@@ -6,6 +6,7 @@ import {
   addTopic,
   editTopic,
   setTopicArchived,
+  setTopicStudyUrl,
 } from "./topics.controller";
 
 const router = Router();
@@ -16,5 +17,6 @@ router.get("/", listTopics);
 router.post("/", addTopic);
 router.patch("/:id", editTopic);
 router.patch("/:id/archived", setTopicArchived);
+router.patch("/:id/study-url", setTopicStudyUrl);
 
 export default router;

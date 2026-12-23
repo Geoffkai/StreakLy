@@ -296,6 +296,71 @@ describe("PATCH /sessions/:id/shared", () => {
   });
 });
 
+// the early session is 3600 seconds long when these start
+describe("PATCH /sessions/:id/duration", () => {
+  function setDuration(id: string, duration_seconds: unknown, bearer = token) {
+    return request(app)
+      .patch(`/sessions/${id}/duration`)
+      .set("Authorization", `Bearer ${bearer}`)
+      .send({ duration_seconds });
+  }
+
+  test("rejects anything but a whole number from 60 seconds to a day", async () => {
+    for (const value of [undefined, null, "1800", 59, 0, -60, 90.5, 86_401, 1e12]) {
+      expect((await setDuration(earlySessionId, value)).status).toBe(422);
+    }
+  });
+
+  test("rejects a longer duration", async () => {
+    expect((await setDuration(earlySessionId, 3601)).status).toBe(422);
+  });
+
+  test("shortens a session by moving its end, not its start or day", async () => {
+    const res = await setDuration(earlySessionId, 1800);
+
+    expect(res.status).toBe(200);
+    expect(res.body.session).toMatchObject({
+      id: earlySessionId,
+      duration_seconds: 1800,
+      started_at: early.started_at,
+      ended_at: "2021-01-05T09:30:00.000Z",
+      local_date: early.local_date,
+    });
+    expect(res.body.session).toHaveProperty("proof_url", null);
+  });
+
+  test("accepts the same duration twice, but never a longer one again", async () => {
+    expect((await setDuration(earlySessionId, 1800)).status).toBe(200);
+    expect((await setDuration(earlySessionId, 3600)).status).toBe(422);
+  });
+
+  test("keeps the exact end when a rounded-up duration is sent back unchanged", async () => {
+    const created = await postSession({
+      topic_id: topicId,
+      ...early,
+      ended_at: "2021-01-05T09:01:29.600Z",
+    });
+    expect(created.body.session.duration_seconds).toBe(90);
+
+    const res = await setDuration(created.body.session.id, 90);
+    expect(res.status).toBe(200);
+    expect(res.body.session.ended_at).toBe("2021-01-05T09:01:29.600Z");
+  });
+
+  test("returns 404 for an id that isn't a session", async () => {
+    for (const id of [NIL_ID, "not-a-uuid"]) {
+      expect((await setDuration(id, 60)).status).toBe(404);
+    }
+  });
+
+  // needs TEST_USER2_EMAIL / TEST_USER2_PASSWORD in server/.env
+  test.skipIf(!process.env.TEST_USER2_EMAIL)("returns 404 for another user's session", async () => {
+    const other = await getTestToken(2);
+
+    expect((await setDuration(earlySessionId, 60, other.token)).status).toBe(404);
+  });
+});
+
 describe("DELETE /sessions/:id", () => {
   test("deletes a session, then 404s when it's deleted again", async () => {
     const first = await request(app)

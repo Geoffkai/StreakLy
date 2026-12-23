@@ -5,6 +5,7 @@ import {
   addSession,
   listSessions,
   setSessionShared,
+  setSessionDuration,
   removeSession,
   startProofUpload,
   setSessionProof,
@@ -18,6 +19,7 @@ router.use(writeLimiter);
 router.post("/", addSession);
 router.get("/", listSessions);
 router.patch("/:id/shared", setSessionShared);
+router.patch("/:id/duration", setSessionDuration);
 router.delete("/:id", removeSession);
 router.post("/:id/proof-upload", startProofUpload);
 router.put("/:id/proof", setSessionProof);

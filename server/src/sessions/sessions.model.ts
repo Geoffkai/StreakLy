@@ -89,6 +89,27 @@ export async function updateSessionShared(
   return result.rows[0];
 }
 
+// shortens only, from the same start. The check is in the WHERE, so two requests at once
+// can't lengthen it. undefined when it's already shorter or isn't this user's
+export async function shortenSession(
+  durationSeconds: number,
+  sessionId: string,
+  userId: string,
+): Promise<Session | undefined> {
+  // the saved duration was rounded, so an unchanged one could move the end later without least()
+  const result = await pool.query<Session>(
+    `
+    UPDATE study_sessions ss
+    SET duration_seconds = $1::int,
+        ended_at = least(ss.ended_at, ss.started_at + $1::int * interval '1 second')
+    WHERE ss.id = $2 AND ss.user_id = $3 AND ss.duration_seconds >= $1::int
+    RETURNING ${COLUMNS}`,
+    [durationSeconds, sessionId, userId],
+  );
+
+  return result.rows[0];
+}
+
 // undefined when it doesn't exist or isn't this user's
 export async function deleteSession(
   sessionId: string,

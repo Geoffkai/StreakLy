@@ -98,6 +98,7 @@ describe("GET /progress/streak", () => {
       current: 3,
       longest: 3,
       studied_today: true,
+      spare_days: [],
     });
   });
 
@@ -109,17 +110,31 @@ describe("GET /progress/streak", () => {
       current: 3,
       longest: 3,
       studied_today: false,
+      spare_days: [],
     });
   });
 
-  test("breaks the streak two days after the run ends", async () => {
+  test("carries yesterday as the spare day while today is open", async () => {
     const res = await get("/progress/streak?today=2020-03-14");
+
+    expect(res.status).toBe(200);
+    expect(res.body.streak).toEqual({
+      current: 3,
+      longest: 3,
+      studied_today: false,
+      spare_days: ["2020-03-13"],
+    });
+  });
+
+  test("breaks the streak after two missed days in a row", async () => {
+    const res = await get("/progress/streak?today=2020-03-15");
 
     expect(res.status).toBe(200);
     expect(res.body.streak).toEqual({
       current: 0,
       longest: 3,
       studied_today: false,
+      spare_days: [],
     });
   });
 
@@ -131,6 +146,7 @@ describe("GET /progress/streak", () => {
       current: 1,
       longest: 3,
       studied_today: true,
+      spare_days: [],
     });
   });
 
@@ -142,6 +158,7 @@ describe("GET /progress/streak", () => {
       current: 2,
       longest: 2,
       studied_today: true,
+      spare_days: [],
     });
   });
 
@@ -153,6 +170,7 @@ describe("GET /progress/streak", () => {
       current: 1,
       longest: 1,
       studied_today: true,
+      spare_days: [],
     });
   });
 
@@ -164,6 +182,7 @@ describe("GET /progress/streak", () => {
       current: 0,
       longest: 0,
       studied_today: false,
+      spare_days: [],
     });
   });
 
@@ -201,13 +220,13 @@ describe("findCurrentStreaks", () => {
     expect(streaks.get(userId)).toBe(2);
   });
 
-  test("keeps the run alive the day after, then leaves the user out", async () => {
-    const nextDay = await findCurrentStreaks([userId], "2020-03-13");
-    const twoDaysLater = await findCurrentStreaks([userId], "2020-03-14");
+  test("keeps the run alive through one missed day, then leaves the user out", async () => {
+    const oneMissed = await findCurrentStreaks([userId], "2020-03-14");
+    const twoMissed = await findCurrentStreaks([userId], "2020-03-15");
 
-    expect(nextDay.get(userId)).toBe(3);
+    expect(oneMissed.get(userId)).toBe(3);
     //no entry means 0: the controllers fall back with ?? 0
-    expect(twoDaysLater.has(userId)).toBe(false);
+    expect(twoMissed.has(userId)).toBe(false);
   });
 
   test("returns only the ids asked for", async () => {
@@ -357,6 +376,12 @@ describe("GET /progress/topics", () => {
   });
 
   test("sums each topic's sessions, 0 for an unstudied one, ordered by subject then topic", async () => {
+    const link = await request(app)
+      .patch(`/topics/${algebraId}/study-url`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ study_url: "https://example.com/algebra" });
+    expect(link.status).toBe(200);
+
     const res = await get("/progress/topics");
 
     expect(res.status).toBe(200);
@@ -371,6 +396,7 @@ describe("GET /progress/topics", () => {
         units: null,
         exam_date: null,
         last_studied: "2020-03-20",
+        study_url: "https://example.com/algebra",
       },
       {
         topic_id: calculusId,
@@ -382,6 +408,7 @@ describe("GET /progress/topics", () => {
         units: null,
         exam_date: null,
         last_studied: "2020-03-12",
+        study_url: null,
       },
       {
         topic_id: statisticsId,
@@ -393,6 +420,7 @@ describe("GET /progress/topics", () => {
         units: null,
         exam_date: null,
         last_studied: null,
+        study_url: null,
       },
     ]);
   });

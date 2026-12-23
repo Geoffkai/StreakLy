@@ -8,8 +8,9 @@ import {
   createTopic,
   updateTopic,
   updateTopicArchived,
+  updateTopicStudyUrl,
 } from "./topics.model";
-import { parseName, parseHours } from "../lib/validation";
+import { parseName, parseHours, parseStudyUrl } from "../lib/validation";
 import { isDuplicate, isInvalidId } from "../lib/dbErrors";
 
 export async function listTopics(req: Request, res: Response) {
@@ -40,6 +41,8 @@ export async function addTopic(req: Request, res: Response) {
     const subjectId = req.body?.subject_id;
     const name = parseName(req.body?.name);
     const hours = parseHours(req.body?.estimated_hours);
+    const rawUrl = req.body?.study_url ?? null; // optional
+    const studyUrl = parseStudyUrl(rawUrl);
 
     if (typeof subjectId !== "string") {
       return res.status(422).json({ message: "Wrong or invalid topic format" });
@@ -49,7 +52,11 @@ export async function addTopic(req: Request, res: Response) {
       return res.status(422).json({ message: "Bad Request" });
     }
 
-    const topic = await createTopic(subjectId, name, hours, userId);
+    if (rawUrl !== null && studyUrl === null) {
+      return res.status(422).json({ message: "Enter a full web link, like https://example.com/notes." });
+    }
+
+    const topic = await createTopic(subjectId, name, hours, studyUrl, userId);
 
     if (!topic) {
       return res.status(404).json({ message: "No match found" });
@@ -123,6 +130,49 @@ export async function setTopicArchived(
     }
 
     const topic = await updateTopicArchived(topicId, isArchived, userId);
+
+    if (!topic) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    const body: TopicResponse = { topic };
+    return res.status(200).json(body);
+  } catch (err) {
+    if (isInvalidId(err)) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    console.error(err);
+    return res
+      .status(500)
+      .json({ ok: false, message: "Internal Server Error" });
+  }
+}
+
+/**
+ * PATCH /topics/:id/study-url — sets or clears one topic's web link.
+ *
+ * @returns 200 `{ topic }`, 422 unless `study_url` is an http(s) link or null,
+ *          404 if the id is malformed or not theirs, or 500.
+ */
+export async function setTopicStudyUrl(
+  req: Request<{ id: string }>,
+  res: Response,
+) {
+  try {
+    const raw = req.body?.study_url;
+    const studyUrl = parseStudyUrl(raw);
+
+    // null clears the link; anything else that didn't parse (or is missing) is bad input
+    if (raw !== null && studyUrl === null) {
+      return res.status(422).json({ message: "Enter a full web link, like https://example.com/notes." });
+    }
+
+    const topic = await updateTopicStudyUrl(
+      req.params.id,
+      studyUrl,
+      res.locals.userId,
+    );
 
     if (!topic) {
       return res.status(404).json({ message: "No match found" });

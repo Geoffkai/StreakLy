@@ -31,6 +31,7 @@ export type Topic = {
   name: string;
   estimated_hours: number;
   is_archived: boolean;
+  study_url: string | null; // the student's web link to their notes, http(s) only
 };
 
 // sessions
@@ -66,6 +67,7 @@ export type Streak = {
   current: number;
   longest: number;
   studied_today: boolean;
+  spare_days: string[]; // missed days the current streak carries over, YYYY-MM-DD, oldest first
 };
 
 export type CalendarDay = {
@@ -83,6 +85,7 @@ export type TopicProgress = {
   units: number | null; // the subject's
   exam_date: string | null; // the subject's, YYYY-MM-DD
   last_studied: string | null; // latest session's local_date
+  study_url: string | null; // the topic's
 };
 
 // reports
