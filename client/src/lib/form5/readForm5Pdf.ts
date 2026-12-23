@@ -5,6 +5,10 @@ const MAX_BYTES = 10 * 1024 * 1024;
 // a Form 5 is a page or two; these stop a crafted PDF from freezing the tab
 const MAX_PAGES = 10;
 const MAX_ITEMS = 5000; // per page
+const MAX_MS = 20_000;
+
+// messages we wrote ourselves, so the catch below can tell them from pdfjs errors
+class ReadError extends Error {}
 
 /**
  * Reads the courses off a Form 5 PDF, entirely in this browser: the file and its
@@ -16,6 +20,13 @@ const MAX_ITEMS = 5000; // per page
  */
 export async function readForm5Pdf(file: File, signal?: AbortSignal): Promise<Form5Course[]> {
   if (file.size > MAX_BYTES) throw new Error("That file is over 10 MB. Choose your Form 5 PDF.");
+  const unreadable = () => {
+    throw new Error("Couldn't read that file. Try again.");
+  };
+  // the name and type can lie, so check how the file starts: a renamed program or script stops here
+  if ((await file.slice(0, 5).text().catch(unreadable)) !== "%PDF-") {
+    throw new Error("That file isn't a PDF. Choose your Form 5 PDF.");
+  }
 
   // loaded only once a file is picked: pdfjs is large.
   // offline, don't even try: a failed chunk load reloads the page, and there is no page to reload to
@@ -26,20 +37,31 @@ export async function readForm5Pdf(file: File, signal?: AbortSignal): Promise<Fo
   });
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   // fails if the file was moved, or is in a cloud folder that isn't downloaded
-  const data = new Uint8Array(
-    await file.arrayBuffer().catch(() => {
-      throw new Error("Couldn't read that file. Try again.");
-    }),
-  );
+  const data = new Uint8Array(await file.arrayBuffer().catch(unreadable));
   signal?.throwIfAborted();
   // errors only: pdfjs warnings can quote the document
-  const task = pdfjs.getDocument({ data, verbosity: pdfjs.VerbosityLevel.ERRORS });
-  signal?.addEventListener("abort", () => void task.destroy(), { once: true });
+  const verbosity = pdfjs.VerbosityLevel.ERRORS;
+  // our own worker, because task.destroy() waits for a reply that a stuck worker never sends
+  const worker = new pdfjs.PDFWorker({ verbosity });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopped = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new ReadError("That PDF took too long to read. Download your Form 5 again and retry.")),
+      MAX_MS,
+    );
+    signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
 
-  let hasText = false;
-  let courses: Form5Course[] | null = null;
-  try {
-    const pdf = await task.promise;
+  const read = async () => {
+    let hasText = false;
+    let courses: Form5Course[] | null = null;
+    const pdf = await pdfjs.getDocument({ data, worker, verbosity }).promise;
+    // pdfjs never runs these, but a real Form 5 has neither
+    if ((await pdf.hasJSActions()) || (await pdf.getAttachments())) {
+      throw new ReadError(
+        "That PDF has scripts or attached files in it, so StreakLy won't open it. Download your Form 5 again and retry.",
+      );
+    }
     for (let n = 1; n <= Math.min(pdf.numPages, MAX_PAGES) && !courses; n++) {
       const content = await (await pdf.getPage(n)).getTextContent();
       const items = content.items.flatMap((i) =>
@@ -48,7 +70,13 @@ export async function readForm5Pdf(file: File, signal?: AbortSignal): Promise<Fo
       hasText ||= items.length > 0;
       courses = parseForm5(items.slice(0, MAX_ITEMS));
     }
+    return { hasText, courses };
+  };
+  let result: Awaited<ReturnType<typeof read>>;
+  try {
+    result = await Promise.race([read(), stopped]);
   } catch (error) {
+    if (error instanceof ReadError) throw error;
     const name = error instanceof Error ? error.name : "";
     throw new Error(
       name === "PasswordException"
@@ -60,9 +88,11 @@ export async function readForm5Pdf(file: File, signal?: AbortSignal): Promise<Fo
       { cause: error },
     );
   } finally {
-    await task.destroy();
+    clearTimeout(timer);
+    worker.destroy();
   }
 
+  const { hasText, courses } = result;
   if (!hasText) {
     throw new Error("That PDF has no text in it. StreakLy needs the original PDF, not a photo or scan.");
   }
