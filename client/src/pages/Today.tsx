@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { PlayIcon, PlusIcon, TimerIcon } from "@phosphor-icons/react";
 import { apiFetch, cachedGet } from "../lib/api";
 import type {
@@ -7,11 +7,13 @@ import type {
   Json,
   PlanItemResponse,
   PlanResponse,
+  ProfileResponse,
   SessionResponse,
   SessionsResponse,
   StreakResponse,
   SubjectResponse,
   SubjectsResponse,
+  TopicNoteResponse,
   TopicProgressResponse,
   TopicResponse,
 } from "../../../server/src/contract/api";
@@ -87,6 +89,10 @@ function runningFocus(): { topicId: string; mode: FocusMode } | null {
 const activeSubjects = (data: Json<SubjectsResponse> | null | undefined) =>
   data?.subjects.filter((s) => !s.is_archived) ?? [];
 
+// an older API sends no study time
+const studyTimeOf = (data: Json<ProfileResponse> | null | undefined) =>
+  data ? (data.profile.study_time ?? null) : undefined;
+
 export default function Today() {
   const today = localToday();
   const location = useLocation();
@@ -99,6 +105,10 @@ export default function Today() {
   const [plan, setPlan] = useState<PlanItem[]>(cached?.plan ?? []);
   const [topics, setTopics] = useState<Topic[]>(cached?.topics ?? []);
   const [todaySessions, setTodaySessions] = useState<Session[]>(cached?.sessions ?? []);
+  // undefined while unknown: a failed /me just shows no study time
+  const [studyTime, setStudyTime] = useState<string | null | undefined>(() =>
+    studyTimeOf(cachedGet<Json<ProfileResponse>>("/me")),
+  );
   // only used with no topics, to offer a subject for the first one
   const [subjects, setSubjects] = useState<Subject[]>(() =>
     activeSubjects(cachedGet<Json<SubjectsResponse>>("/subjects")),
@@ -123,7 +133,7 @@ export default function Today() {
   const startRef = useRef<HTMLButtonElement>(null);
   const manualButtonRef = useRef<HTMLButtonElement>(null);
   const savedCardRef = useRef<HTMLDivElement>(null);
-  const adjusting = useRef(false); // the saved card's form is open
+  const editing = useRef(false); // one of the saved card's forms is open
   const waiting = useRef<Saved | null>(null); // saved meanwhile: shown once that form closes
   const streakAsks = useRef(0); // so a slow streak reply can't undo a newer one
   const writes = useRef(0); // bumped by every change, so a refresh that started before one is dropped
@@ -142,12 +152,13 @@ export default function Today() {
     const seen = writes.current;
     async function load() {
       try {
-        const [streakData, calendarData, planData, topicData, sessionData] = await Promise.all([
+        const [streakData, calendarData, planData, topicData, sessionData, profileData] = await Promise.all([
           apiFetch<Json<StreakResponse>>(streakPath(today)),
           apiFetch<Json<CalendarResponse>>(weekPath(today)),
           apiFetch<Json<PlanResponse>>(planPath(today)),
           apiFetch<Json<TopicProgressResponse>>("/progress/topics"),
           apiFetch<Json<SessionsResponse>>(sessionsPath(today)),
+          apiFetch<Json<ProfileResponse>>("/me").catch(() => null),
         ]);
         // asked for, not read from the cache: any write empties it. a failure just offers no subjects
         const noTopics = topicData.topics.length === 0;
@@ -160,6 +171,7 @@ export default function Today() {
         setPlan(planData.plan.items);
         setTopics(topicData.topics);
         setTodaySessions(sessionData.sessions);
+        setStudyTime(studyTimeOf(profileData));
         saveCount(`plan:${today}`, planData.plan.items.length);
       } catch (error) {
         // the last visit's data stays on screen when only the silent refresh fails
@@ -252,6 +264,10 @@ export default function Today() {
               actual_seconds: t.actual_seconds + session.duration_seconds,
               last_studied:
                 t.last_studied != null && t.last_studied > session.local_date ? t.last_studied : session.local_date,
+              // a note is for one session: the first that starts after it was written (the server hides it too)
+              ...(t.next_note_at && Date.parse(session.started_at) > Date.parse(t.next_note_at)
+                ? { next_note: null, next_note_at: null }
+                : {}),
             }
           : t,
       ),
@@ -260,7 +276,7 @@ export default function Today() {
     // a Pomodoro block can save while the last card's controls are in use
     const takeFocus = savedCardRef.current?.contains(document.activeElement) ?? false;
     const next = { session, streakBehind: false, takeFocus };
-    if (adjusting.current) waiting.current = next;
+    if (editing.current) waiting.current = next;
     else setSaved(next);
     // not awaited: the timer clears its stored start once this returns, and a reload before that would bring it back
     void refreshStreak();
@@ -306,15 +322,25 @@ export default function Today() {
     void refreshStreak();
   }
 
-  function handleAdjusting(open: boolean) {
-    adjusting.current = open;
+  // an empty note removes it; the error is left to the card
+  async function saveNote(topicId: string, note: string) {
+    writes.current += 1;
+    const data = await apiFetch<Json<TopicNoteResponse>>(`/topics/${topicId}/next-note`, {
+      method: "PATCH",
+      body: JSON.stringify({ next_note: note || null }),
+    });
+    setTopics((prev) => prev.map((t) => (t.topic_id === topicId ? { ...t, ...data.note } : t)));
+  }
+
+  function handleEditing(open: boolean) {
+    editing.current = open;
     if (open || !waiting.current) return;
     setSaved({ ...waiting.current, takeFocus: true });
     waiting.current = null;
   }
 
   function clearSaved() {
-    adjusting.current = false;
+    editing.current = false;
     waiting.current = null;
     setSaved(null);
   }
@@ -364,6 +390,8 @@ export default function Today() {
         exam_date: subject.exam_date,
         last_studied: null,
         study_url: null,
+        next_note: null,
+        next_note_at: null,
       },
     ]);
     startTimer(topic.id, topic.name);
@@ -491,8 +519,10 @@ export default function Today() {
         saved={saved}
         topicName={topics.find((t) => t.topic_id === saved?.session.topic_id)?.topic_name ?? "your topic"}
         today={today}
+        note={topics.find((t) => t.topic_id === saved?.session.topic_id)?.next_note ?? ""}
         onAdjust={adjustSession}
-        onAdjusting={handleAdjusting}
+        onSaveNote={saveNote}
+        onEditing={handleEditing}
         onClose={() => {
           setNotice("");
           clearSaved();
@@ -586,6 +616,24 @@ export default function Today() {
                       className="-my-2 self-start text-ember-ink"
                     />
                   )}
+                  {/* one message at a time: the comeback words above, else the note, else the study time */}
+                  {!paused &&
+                    (nextTopic?.next_note ? (
+                      <p className="text-[15px] font-medium break-words text-ink">
+                        <span className="font-bold">Your note:</span> {nextTopic.next_note}
+                      </p>
+                    ) : studyTime && !streak.studied_today ? (
+                      <p className="text-[15px] font-medium break-words text-ink-2">
+                        <span className="font-bold">Your study time:</span> {studyTime}
+                      </p>
+                    ) : studyTime === null && streak.studied_today ? (
+                      <Link
+                        to="/profile#study-time"
+                        className="-my-2 inline-flex min-h-11 items-center self-start text-sm font-bold text-ember-ink hover:underline"
+                      >
+                        Pick a study time
+                      </Link>
+                    ) : null)}
                   <div id="next-topic-picker">
                     {changing && (
                       <TopicSelect
