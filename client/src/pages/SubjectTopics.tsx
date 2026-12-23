@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { apiFetch, cachedGet } from "../lib/api";
 import type {
   Json,
+  SubjectResponse,
   SubjectsResponse,
   TopicProgressResponse,
   TopicResponse,
@@ -18,6 +19,7 @@ import {
   CaretLeftIcon,
 } from "@phosphor-icons/react";
 import EstimateFields from "../components/topics/EstimateFields";
+import ExamDate from "../components/topics/ExamDate";
 import {
   ProgressBar,
   BarLegend,
@@ -106,6 +108,8 @@ export default function SubjectTopics() {
   const [lastArchived, setLastArchived] = useState<Topic | null>(null); // for "Archived X. Undo"
   const [editing, setEditing] = useState(false); // edit + archive buttons show only while editing
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set()); // topics with an edit or archive change on its way
+  const [savingExams, setSavingExams] = useState<ReadonlySet<string>>(new Set()); // subjects with a date on its way
+  const switches = useRef(0); // rail switches so far, so a late failure knows its form is gone
   const editToggleRef = useRef<HTMLButtonElement>(null);
   const focusToggleNext = useRef(false); // set when the toggle should take focus after the next render
   const writes = useRef(0); // bumped by every change, so a refresh that started before one is dropped
@@ -141,6 +145,10 @@ export default function SubjectTopics() {
       editToggleRef.current?.focus();
     }
   });
+
+  useEffect(() => {
+    switches.current += 1;
+  }, [id]);
 
   // a failed refresh behind content already on screen stays silent
   const failLoad = useEffectEvent((message: string) => {
@@ -193,6 +201,38 @@ export default function SubjectTopics() {
     setAttempt(attempt + 1);
   }
 
+  // both copies of the date: the header's subject (only if still shown) and the rail's list
+  function applyExamDate(subjectId: string, exam_date: string | null) {
+    setSubject((prev) => (prev?.id === subjectId ? { ...prev, exam_date } : prev));
+    setSubjects((prev) => prev.map((s) => (s.id === subjectId ? { ...s, exam_date } : s)));
+  }
+
+  // optimistic, like the topic edits; the error is rethrown for ExamDate's alert
+  async function saveExamDate(target: Subject, exam_date: string | null) {
+    const startedAt = switches.current;
+    setError("");
+    markSavingExam(target.id, true);
+    writes.current += 1;
+    applyExamDate(target.id, exam_date);
+    try {
+      const data = await apiFetch<Json<SubjectResponse>>(`/subjects/${target.id}/exam-date`, {
+        method: "PATCH",
+        body: JSON.stringify({ exam_date }),
+      });
+      applyExamDate(target.id, data.subject.exam_date);
+    } catch (error) {
+      applyExamDate(target.id, target.exam_date);
+      // the form that sent it went with the subject switch, so the page has to say it
+      if (switches.current !== startedAt) {
+        const reason = error instanceof Error ? error.message : "Try again.";
+        setError(`Could not save the exam date for ${target.name}: ${reason}`);
+      }
+      throw error;
+    } finally {
+      markSavingExam(target.id, false);
+    }
+  }
+
   function actualSeconds(topicId: string) {
     return progress.find((p) => p.topic_id === topicId)?.actual_seconds ?? 0;
   }
@@ -205,6 +245,15 @@ export default function SubjectTopics() {
 
   function replaceTopic(updated: Topic) {
     setTopics((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+  }
+
+  function markSavingExam(subjectId: string, busy: boolean) {
+    setSavingExams((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(subjectId);
+      else next.delete(subjectId);
+      return next;
+    });
   }
 
   function markPending(topicId: string, busy: boolean) {
@@ -521,6 +570,16 @@ export default function SubjectTopics() {
           </SkeletonRegion>
         )}
 
+        {!loading && subject && (
+          <ExamDate
+            key={subject.id}
+            value={subject.exam_date}
+            busy={savingExams.has(subject.id)}
+            onSave={(examDate) => saveExamDate(subject, examDate)}
+            className={`mt-5 ${topicsFade ? FADE_IN : ""}`}
+          />
+        )}
+
         {/* Add */}
         {adding && (
           <form
@@ -606,6 +665,11 @@ export default function SubjectTopics() {
 
         {loading && (
           <>
+            {/* the exam date card's box */}
+            <SkeletonRegion>
+              <Skeleton className="mt-5 h-27 rounded-[20px]" />
+            </SkeletonRegion>
+
             <SkeletonRegion className={`mt-5 p-4 ${SHEET} desk:p-6`}>
               <div className="mb-3.5 grid grid-cols-2 gap-4">
                 <div className="min-w-0">

@@ -5,6 +5,7 @@ import {
   parseLocalDate,
   parseTimeStamp,
   isCurrentDay,
+  parseImportSubjects,
 } from "./validation";
 
 describe("parseName", () => {
@@ -23,6 +24,12 @@ describe("parseName", () => {
 
   test("rejects a name that isn't a string", () => {
     expect(parseName(42)).toBeNull();
+  });
+
+  // Postgres refuses a NUL, so it must be a 422 here and not a 500 there
+  test("rejects control characters inside a name", () => {
+    for (const name of ["Ma\u0000th", "Ma\tth", "Ma\nth"]) expect(parseName(name)).toBeNull();
+    expect(parseName("\tMath\n")).toBe("Math");
   });
 });
 
@@ -111,5 +118,85 @@ describe("isCurrentDay", () => {
     expect(isCurrentDay("2026-12-01")).toBe(false);
     expect(isCurrentDay("2026-12-05")).toBe(false);
     expect(isCurrentDay("2021-04-11")).toBe(false);
+  });
+});
+
+describe("parseImportSubjects", () => {
+  const one = (units: unknown) => parseImportSubjects([{ name: "Math", units }]);
+
+  test("trims names and keeps units, with null for missing units", () => {
+    expect(
+      parseImportSubjects([
+        { name: " CMSC 128 ", units: 3 },
+        { name: "PE 2", units: null },
+        { name: "NSTP 1" },
+      ]),
+    ).toEqual([
+      { name: "CMSC 128", units: 3 },
+      { name: "PE 2", units: null },
+      { name: "NSTP 1", units: null },
+    ]);
+  });
+
+  // a Form 5 lists the lecture row, then the lab row, of the same course
+  test("keeps only the first of two names that differ in case", () => {
+    expect(
+      parseImportSubjects([
+        { name: "CMSC 128", units: 3 },
+        { name: "cmsc 128", units: null },
+      ]),
+    ).toEqual([{ name: "CMSC 128", units: 3 }]);
+  });
+
+  test("accepts 1 to 30 items", () => {
+    const items = Array.from({ length: 30 }, (_, i) => ({ name: `Course ${i}` }));
+    expect(parseImportSubjects(items)).toHaveLength(30);
+    expect(parseImportSubjects([...items, { name: "One more" }])).toBeNull();
+    expect(parseImportSubjects([])).toBeNull();
+  });
+
+  test("rejects anything that isn't an array", () => {
+    expect(parseImportSubjects(undefined)).toBeNull();
+    expect(parseImportSubjects({ name: "Math" })).toBeNull();
+    expect(parseImportSubjects("Math")).toBeNull();
+  });
+
+  test("rejects the whole list when one item is bad", () => {
+    const good = { name: "Math" };
+    for (const bad of [null, "Math", 3, {}, { name: "  " }, { name: 42 }]) {
+      expect(parseImportSubjects([good, bad])).toBeNull();
+    }
+  });
+
+  test("rejects a bad item even when its name is a duplicate", () => {
+    expect(
+      parseImportSubjects([{ name: "Math" }, { name: "math", units: -1 }]),
+    ).toBeNull();
+  });
+
+  test("accepts a name of 100 characters but not 101", () => {
+    expect(parseImportSubjects([{ name: "a".repeat(100) }])).not.toBeNull();
+    expect(parseImportSubjects([{ name: "a".repeat(101) }])).toBeNull();
+  });
+
+  test("rejects units that aren't a number above 0 and at most 30", () => {
+    for (const units of [0, -3, 31, "3", true, NaN, Infinity]) {
+      expect(one(units)).toBeNull();
+    }
+  });
+
+  test("keeps what the user was shown for a course, and rejects anything else there", () => {
+    expect(parseImportSubjects([{ name: "Math", seen: "archived" }])).toEqual([
+      { name: "Math", units: null, seen: "archived" },
+    ]);
+    for (const seen of ["gone", 1, null, {}]) {
+      expect(parseImportSubjects([{ name: "Math", seen }])).toBeNull();
+    }
+  });
+
+  test("rounds units to one decimal before checking the range", () => {
+    expect(one(1.25)).toEqual([{ name: "Math", units: 1.3 }]);
+    expect(one(30.04)).toEqual([{ name: "Math", units: 30 }]);
+    expect(one(0.04)).toBeNull();
   });
 });

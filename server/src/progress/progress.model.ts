@@ -82,7 +82,10 @@ export async function findTopicProgress(
   const result = await pool.query<TopicProgress>(
     `SELECT t.id AS topic_id, t.name AS topic_name, s.id AS subject_id, s.name AS subject_name,
       t.estimated_hours::float AS estimated_hours,
-      coalesce(sum(ss.duration_seconds), 0)::int AS actual_seconds
+      coalesce(sum(ss.duration_seconds), 0)::int AS actual_seconds,
+      s.units::float AS units,
+      s.exam_date::text AS exam_date,
+      max(ss.local_date)::text AS last_studied
     FROM topics t
     JOIN subjects s ON s.id = t.subject_id
     LEFT JOIN study_sessions ss ON ss.topic_id = t.id AND ss.user_id = $1

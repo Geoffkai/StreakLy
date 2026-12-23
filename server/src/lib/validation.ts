@@ -1,7 +1,10 @@
-/** Trims a name. Non-strings and blank names both become null, so one check rejects both. */
+import type { SubjectMatch } from "../contract/api";
+
+/** Trims a name. Non-strings, blank names and names with control characters become null, so one check rejects all. */
 export function parseName(value: unknown): string | null {
   const parsedNamed = typeof value === "string" ? value.trim() : null;
-  const returnedNamed = parsedNamed === "" ? null : parsedNamed;
+  // Postgres refuses a NUL, which would surface as a 500
+  const returnedNamed = parsedNamed === "" || /\p{Cc}/u.test(parsedNamed ?? "") ? null : parsedNamed;
 
   return returnedNamed;
 }
@@ -52,4 +55,40 @@ export function isCurrentDay(date: string): boolean {
   const serverToday = new Date().toISOString().slice(0, 10);
   const diff = Date.parse(`${date}T00:00:00Z`) - Date.parse(`${serverToday}T00:00:00Z`);
   return Math.abs(diff) <= 24 * 60 * 60 * 1000;
+}
+
+// seen is left out by clients from before it existed
+export type ImportSubject = { name: string; units: number | null; seen?: SubjectMatch };
+
+function isSubjectMatch(value: unknown): value is SubjectMatch {
+  return value === "new" || value === "active" || value === "archived";
+}
+
+// subjects read off a Form 5: 1-30 items, any bad one rejects the whole list
+export function parseImportSubjects(value: unknown): ImportSubject[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 30) return null;
+
+  // keyed by lowercased name: a lecture row and its lab row are one course, the first wins
+  const subjects = new Map<string, ImportSubject>();
+  for (const item of value) {
+    const name = parseName(item?.name);
+    if (!name || name.length > 100) return null;
+
+    let units: number | null = null;
+    if (item.units !== null && item.units !== undefined) {
+      if (typeof item.units !== "number") return null;
+      // round like numeric(3,1) will, before the range check (see parseHours)
+      units = Math.round(item.units * 10) / 10;
+      // written this way so NaN fails too
+      if (!(units > 0 && units <= 30)) return null;
+    }
+
+    const seen = item.seen;
+    if (seen !== undefined && !isSubjectMatch(seen)) return null;
+
+    const key = name.toLowerCase();
+    if (!subjects.has(key)) subjects.set(key, { name, units, seen });
+  }
+
+  return [...subjects.values()];
 }

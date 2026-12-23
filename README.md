@@ -78,6 +78,8 @@ The first three groups follow the [requirements](docs/requirements.md), with a f
 
 - **Accounts.** Sign up, log in, stay logged in between visits, and log out. Reset a forgotten password from an email link. Change your password (other devices are signed out) or delete your account from Profile.
 - **Subjects and topics.** Group topics by course and give each topic an estimate in hours. Subjects and topics are archived, not deleted, so past sessions and weekly reports stay correct.
+- **Form 5 import.** Pick your UP Form 5 PDF, check the courses read from it, and add them as subjects. The file is read in your browser; only course codes and units are saved.
+- **Exam dates and study priorities.** Set a subject's exam date, and Today ranks what to study next from how near the exam is, the hours left, the units and how long since you studied it. Only subjects with topics are ranked.
 - **Daily plan.** Pick the topics for today and see the total planned time next to what you have done so far.
 - **Session timer.** Time a topic with a stopwatch or a Pomodoro (25 minutes of focus, 5 of break), or log a past session by its start and end time. A running session survives a refresh and shows on every page of the app.
 - **Focus audio.** Play brown noise, pink noise, rain, wind or ocean, all generated in the browser. Start from one of three presets or set each level in the mixer.
@@ -186,7 +188,7 @@ You need [Node.js](https://nodejs.org/) 22.13 or a later LTS version, and a [Sup
    cd ..
    ```
 
-2. In the Supabase SQL editor, run the files in `db/` in order (001 to 004). To test sign-up and password reset locally, also add `http://localhost:5173/today` and `http://localhost:5173/reset-password` to the Redirect URLs (Authentication → URL Configuration).
+2. In the Supabase SQL editor, run the files in `db/` in order (001 to 007). To test sign-up and password reset locally, also add `http://localhost:5173/today` and `http://localhost:5173/reset-password` to the Redirect URLs (Authentication → URL Configuration).
 
 3. Copy the example env files and fill them in (see [Environment variables](#environment-variables)).
 
@@ -254,7 +256,7 @@ The server does not start without `DATABASE_URL` and the three `SUPABASE_` value
 
 The client and the server each have their own test suite. Run both from the repository root.
 
-**Client.** 56 unit tests for the focus audio and streak milestone logic. They do not use the database.
+**Client.** 128 unit tests for the focus audio, streak milestone, API reply cache, page reload, Form 5 reading and study priority logic. They do not use the database.
 
 ```bash
 npm test --prefix client
@@ -267,9 +269,9 @@ npm test --prefix server               # same as test:unit
 npm run test:integration --prefix server
 ```
 
-All client tests passed on 2026-12-14. The last recorded full server run, on 2026-12-06, also passed.
+All client tests passed on 2026-12-23. The last recorded full server run, on 2026-12-06, also passed.
 
-The [test specification](docs/submission/TEST-SPECIFICATION.md) describes 274 cases, automated and manual, with the status of each. It was written before the 56 client tests and two of the server tests were added, so its count differs from the totals above.
+The [test specification](docs/submission/TEST-SPECIFICATION.md) describes 274 cases, automated and manual, with the status of each. It was written before the client tests and some of the server tests were added, so its count differs from the totals above.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -279,7 +281,7 @@ The [test specification](docs/submission/TEST-SPECIFICATION.md) describes 274 ca
 StreakLy/
 ├── client/                  React app (Vercel)
 ├── server/                  Express API (Render), one folder per feature
-├── db/                      SQL migrations 001 to 004
+├── db/                      SQL migrations 001 to 007
 ├── docs/                    requirements, guides and submission docs
 ├── .husky/                  commit-msg hook (commitlint)
 └── LICENSE
