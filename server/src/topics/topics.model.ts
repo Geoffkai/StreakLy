@@ -1,5 +1,5 @@
 import { pool } from "../config/db";
-import type { Topic } from "../contract/api";
+import type { Topic, TopicNote } from "../contract/api";
 
 //pg returns `numeric` as a string ("2.50"), so cast it to a JS number
 const COLUMNS =
@@ -86,6 +86,26 @@ export async function updateTopicStudyUrl(
     WHERE t.id = $2 AND s.id = t.subject_id AND s.user_id = $3
     RETURNING ${COLUMNS}`,
     [studyUrl, topicId, userId],
+  );
+
+  return result.rows[0];
+}
+
+// null clears the note. A device clock may run ahead of the server, so the note is never
+// dated before the topic's latest session, which would hide it at once (greatest skips nulls)
+export async function updateTopicNextNote(
+  topicId: string,
+  note: string | null,
+  userId: string,
+): Promise<TopicNote | undefined> {
+  const result = await pool.query<TopicNote>(
+    `UPDATE topics t SET next_note = $1::text,
+      next_note_at = CASE WHEN $1::text IS NOT NULL THEN
+        greatest(now(), (SELECT max(started_at) FROM study_sessions WHERE topic_id = t.id)) END
+    FROM subjects s
+    WHERE t.id = $2 AND s.id = t.subject_id AND s.user_id = $3
+    RETURNING t.next_note, t.next_note_at`,
+    [note, topicId, userId],
   );
 
   return result.rows[0];

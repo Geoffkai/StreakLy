@@ -7,6 +7,7 @@ import {
   isCurrentDay,
   parseImportSubjects,
   parseStudyUrl,
+  parseShortText,
 } from "./validation";
 
 describe("parseName", () => {
@@ -247,5 +248,33 @@ describe("parseStudyUrl", () => {
     expect(parseStudyUrl(base + "a".repeat(2049 - base.length))).toBeNull();
     // each one becomes "%C3%A9"
     expect(parseStudyUrl(base + "\u00e9".repeat(400))).toBeNull();
+  });
+});
+
+describe("parseShortText", () => {
+  test("trims the text", () => {
+    expect(parseShortText("  After dinner  ", 100)).toBe("After dinner");
+  });
+
+  test("reads null or blank as clearing it", () => {
+    for (const value of [null, "", "   ", "\n"]) expect(parseShortText(value, 100)).toBeNull();
+  });
+
+  // undefined, so a missing key is never mistaken for clearing
+  test("rejects a value that isn't a string", () => {
+    for (const value of [undefined, 42, true, {}, ["hi"]]) {
+      expect(parseShortText(value, 100)).toBeUndefined();
+    }
+  });
+
+  test("accepts exactly max characters, counted after trimming", () => {
+    expect(parseShortText(` ${"a".repeat(100)} `, 100)).toBe("a".repeat(100));
+    expect(parseShortText("a".repeat(101), 100)).toBeUndefined();
+  });
+
+  test("rejects control characters inside the text", () => {
+    for (const text of ["a\u0000b", "a\tb", "a\nb", "\u0000"]) {
+      expect(parseShortText(text, 100)).toBeUndefined();
+    }
   });
 });

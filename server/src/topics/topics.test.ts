@@ -141,6 +141,63 @@ describe("PATCH /topics/:id/study-url", () => {
   });
 });
 
+describe("PATCH /topics/:id/next-note", () => {
+  function setNote(id: string, body: object, as = token) {
+    return request(app)
+      .patch(`/topics/${id}/next-note`)
+      .set("Authorization", `Bearer ${as}`)
+      .send(body);
+  }
+
+  async function savedNote() {
+    const { rows } = await pool.query(
+      "SELECT next_note, next_note_at FROM topics WHERE id = $1",
+      [topicId],
+    );
+    return rows[0];
+  }
+
+  test("sets and clears the note", async () => {
+    const set = await setNote(topicId, { next_note: "  Start at exercise 4  " });
+    expect(set.status).toBe(200);
+    expect(set.body.note.next_note).toBe("Start at exercise 4");
+    expect(Number.isNaN(Date.parse(set.body.note.next_note_at))).toBe(false);
+
+    for (const next_note of [null, "   "]) {
+      const cleared = await setNote(topicId, { next_note });
+      expect(cleared.status).toBe(200);
+      expect(cleared.body).toEqual({ note: { next_note: null, next_note_at: null } });
+    }
+  });
+
+  test("rejects a missing or too long note and keeps the saved one", async () => {
+    expect((await setNote(topicId, { next_note: "a".repeat(200) })).status).toBe(200);
+
+    for (const body of [{}, { next_note: "a".repeat(201) }, { next_note: 4 }]) {
+      expect((await setNote(topicId, body)).status).toBe(422);
+    }
+
+    expect((await savedNote()).next_note).toBe("a".repeat(200));
+  });
+
+  test("returns 404 for an id that isn't a topic", async () => {
+    for (const id of [NIL_ID, "not-a-uuid"]) {
+      expect((await setNote(id, { next_note: "Anything" })).status).toBe(404);
+    }
+  });
+
+  // needs TEST_USER2_EMAIL / TEST_USER2_PASSWORD in server/.env
+  test.skipIf(!process.env.TEST_USER2_EMAIL)("returns 404 for another user's topic", async () => {
+    const before = await savedNote();
+    const other = await getTestToken(2);
+
+    const res = await setNote(topicId, { next_note: "Not yours" }, other.token);
+
+    expect(res.status).toBe(404);
+    expect(await savedNote()).toEqual(before);
+  });
+});
+
 describe("GET /topics", () => {
   test("rejects a request without a token", async () => {
     const res = await request(app).get(`/topics?subjectId=${subjectId}`);
