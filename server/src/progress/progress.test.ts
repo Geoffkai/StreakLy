@@ -368,6 +368,9 @@ describe("GET /progress/topics", () => {
         subject_name: "Progress Test Subject",
         estimated_hours: 4,
         actual_seconds: 6600,
+        units: null,
+        exam_date: null,
+        last_studied: "2020-03-20",
       },
       {
         topic_id: calculusId,
@@ -376,6 +379,9 @@ describe("GET /progress/topics", () => {
         subject_name: "Progress Test Subject",
         estimated_hours: 2.5,
         actual_seconds: 4200,
+        units: null,
+        exam_date: null,
+        last_studied: "2020-03-12",
       },
       {
         topic_id: statisticsId,
@@ -384,6 +390,9 @@ describe("GET /progress/topics", () => {
         subject_name: "Progress Test Subject",
         estimated_hours: 1,
         actual_seconds: 0,
+        units: null,
+        exam_date: null,
+        last_studied: null,
       },
     ]);
   });

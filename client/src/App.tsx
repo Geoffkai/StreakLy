@@ -16,6 +16,7 @@ const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Subjects = lazy(() => import("./pages/Subjects"));
 const SubjectTopics = lazy(() => import("./pages/SubjectTopics"));
+const ImportForm5 = lazy(() => import("./pages/ImportForm5"));
 const Insights = lazy(() => import("./pages/Insights"));
 const Socials = lazy(() => import("./pages/Socials"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -48,6 +49,7 @@ function App() {
             <Route element={<AppLayout />}>
               <Route path="/today" element={<Today />} />
               <Route path="/subjects" element={<Subjects />} />
+              <Route path="/subjects/import" element={<ImportForm5 />} />
               <Route path="/subjects/:id" element={<SubjectTopics />} />
               <Route path="/insights" element={<Insights />} />
               <Route path="/socials" element={<Socials />} />

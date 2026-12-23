@@ -5,7 +5,7 @@ Every route except `/health` and `/health/db` needs an `Authorization: Bearer <S
 | Prefix | Purpose |
 |---|---|
 | `/me` | Read the profile and all-time stats, rename, delete the account |
-| `/subjects` | List, add, rename and archive subjects |
+| `/subjects` | List, add, rename and archive subjects; import a course list (`POST /import`); set or clear an exam date (`PATCH /:id/exam-date`) |
 | `/topics` | List, add, edit and archive topics with estimated hours |
 | `/sessions` | Log, list, filter and delete sessions; toggle sharing; upload, attach and remove proof photos |
 | `/progress` | Current and longest streak, study calendar, estimate vs actual per topic |
