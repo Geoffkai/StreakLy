@@ -11,6 +11,9 @@ let repliesUser: string | undefined;
 // goes up on every clear, so a GET that started before a write or a logout can't refill the cache
 // with what it read before that change
 let generation = 0;
+// writes on their way, and how long a read waits for them: a stuck one must not block every page
+const writing = new Set<Promise<unknown>>();
+const MAX_WAIT_MS = 5000;
 
 // pass the exact path string the page fetches, query included
 export function cachedGet<T>(path: string): T | undefined {
@@ -33,17 +36,36 @@ export function setCacheUser(userId: string | undefined) {
 /**
  * Calls the StreakLy API with the user's token.
  *
+ * A read waits for writes already on their way, so a page opened right after a save
+ * doesn't load what was there before it.
+ *
  * @returns The JSON body, or null for a 204 reply.
  * @throws An Error whose message is safe to show the user.
  */
 //RequestInit = the options object fetch() takes (method, body, header...)
 // T is the response type from the server contract (Json<XResponse>); null for a 204
 export async function apiFetch<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
+  const isRead = (options.method ?? "GET").toUpperCase() === "GET";
+  if (isRead) {
+    if (writing.size) {
+      await Promise.race([Promise.allSettled(writing), new Promise((r) => setTimeout(r, MAX_WAIT_MS))]);
+    }
+    return send<T>(path, options, isRead);
+  }
+  const write = send<T>(path, options, isRead);
+  writing.add(write);
+  try {
+    return await write;
+  } finally {
+    writing.delete(write);
+  }
+}
+
+async function send<T>(path: string, options: RequestInit, isRead: boolean): Promise<T> {
   //Ask Supabase for the session on each call: it refreshes expired tokens
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   setCacheUser(data.session?.user.id);
-  const isRead = (options.method ?? "GET").toUpperCase() === "GET";
   if (!isRead) clearApiCache(); // a GET that lands while this write is out must not be kept either
   const gen = generation;
 

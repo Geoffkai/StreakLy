@@ -55,6 +55,7 @@ export default function ExamDate({ value, onSave, busy, className = "" }: Props)
           aria-invalid={!!error}
           aria-describedby={error ? "exam-date-error" : undefined}
           value={shown}
+          readOnly={busy} // the reply replaces the draft, so a date typed meanwhile would be lost
           onChange={(e) => {
             setDraft(e.target.value);
             setError("");
