@@ -1,9 +1,10 @@
 import React, { useRef, useState, type RefObject } from "react";
-import { CameraIcon, CheckCircleIcon, XIcon } from "@phosphor-icons/react";
+import { CameraIcon, CheckCircleIcon, NotePencilIcon, XIcon } from "@phosphor-icons/react";
 import { minutesProblem, prefillMinutes } from "../../lib/adjust";
 import { formatDuration } from "../../lib/dates";
 import { ALERT, BTN_PRIMARY, BTN_QUIET, ICON_BTN, INPUT, SHEET } from "../ui/classes";
 import ProofButton from "../proof/ProofButton";
+import NoteForm from "./NoteForm";
 import type { Session } from "./shared";
 
 export type Saved = {
@@ -14,20 +15,33 @@ export type Saved = {
 
 type Props = {
   cardRef: RefObject<HTMLDivElement | null>;
-  notice: string; // the timer's own message, e.g. "Break over…"
+  notice: string; // e.g. "Break over…" or "Note saved."
   saved: Saved | null;
   topicName: string;
   today: string;
+  note: string; // the topic's note for next time, or ""
   onAdjust: (session: Session, seconds: number) => Promise<void>;
-  onAdjusting: (open: boolean) => void; // the form opened or closed
+  onSaveNote: (topicId: string, note: string) => Promise<void>;
+  onEditing: (open: boolean) => void; // one of the forms opened or closed
   onClose: () => void;
 };
 
 /**
- * What was just logged, with the optional "Adjust time" and "Add photo".
+ * What was just logged, with the optional "Adjust time", "Add photo" and "Note for next time".
  * Always mounted, so screen readers hear "Logged…" and "Break over" even when the timer is minimised.
  */
-export default function SavedCard({ cardRef, notice, saved, topicName, today, onAdjust, onAdjusting, onClose }: Props) {
+export default function SavedCard({
+  cardRef,
+  notice,
+  saved,
+  topicName,
+  today,
+  note,
+  onAdjust,
+  onSaveNote,
+  onEditing,
+  onClose,
+}: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const session = saved?.session;
 
@@ -65,47 +79,71 @@ export default function SavedCard({ cardRef, notice, saved, topicName, today, on
           session={session}
           takeFocus={saved.takeFocus}
           closeRef={closeRef}
+          note={note}
           onAdjust={onAdjust}
-          onAdjusting={onAdjusting}
+          onSaveNote={onSaveNote}
+          onEditing={onEditing}
         />
       )}
     </div>
   );
 }
 
-type ActionsProps = {
+type ActionsProps = Pick<Props, "note" | "onAdjust" | "onSaveNote" | "onEditing"> & {
   session: Session;
   takeFocus: boolean;
   closeRef: RefObject<HTMLButtonElement | null>;
-  onAdjust: Props["onAdjust"];
-  onAdjusting: Props["onAdjusting"];
 };
 
-function SavedActions({ session, takeFocus, closeRef, onAdjust, onAdjusting }: ActionsProps) {
+function SavedActions({ session, takeFocus, closeRef, note, onAdjust, onSaveNote, onEditing }: ActionsProps) {
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [proofError, setProofError] = useState("");
-  const [adjusting, setAdjusting] = useState(false);
+  const [form, setForm] = useState<"adjust" | "note" | null>(null); // one at a time
+  const [noteDraft, setNoteDraft] = useState<string | null>(null); // kept while they look at "Adjust time"
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const adjustRef = useRef<HTMLButtonElement>(null);
+  const noteRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const max = prefillMinutes(session.duration_seconds);
 
   function openAdjust() {
+    if (saving) return;
     setTyped(String(max));
     setProblem("");
     setError("");
-    setAdjusting(true);
-    onAdjusting(true);
+    setForm("adjust");
+    onEditing(true);
   }
 
-  function closeAdjust() {
+  function openNote() {
     if (saving) return;
-    setAdjusting(false);
-    adjustRef.current?.focus(); // the form took focus with it
-    onAdjusting(false);
+    setForm("note");
+    onEditing(true);
+  }
+
+  function closeForm() {
+    if (saving) return;
+    setForm(null);
+    if (form === "note") setNoteDraft(null);
+    (form === "note" ? noteRef : adjustRef).current?.focus(); // the form took focus with it
+    onEditing(false);
+  }
+
+  // an error is left to the form, which keeps the typed note
+  async function saveNote(text: string) {
+    setSaving(true);
+    try {
+      await onSaveNote(session.topic_id, text);
+      setNoteDraft(null);
+      setForm(null);
+      noteRef.current?.focus();
+      onEditing(false);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -120,16 +158,16 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust, onAdjusting }: A
     }
     const minutes = Number(typed);
     if (minutes === max) {
-      closeAdjust();
+      closeForm();
       return;
     }
     setSaving(true);
     try {
       await onAdjust(session, minutes * 60);
-      setAdjusting(false);
+      setForm(null);
       // at 1 minute there is nothing left to shorten, so the Adjust button goes away
       (minutes >= 2 ? adjustRef : closeRef).current?.focus();
-      onAdjusting(false);
+      onEditing(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not adjust the time");
     } finally {
@@ -145,8 +183,8 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust, onAdjusting }: A
             ref={adjustRef}
             type="button"
             autoFocus={takeFocus}
-            aria-expanded={adjusting}
-            onClick={adjusting ? closeAdjust : openAdjust}
+            aria-expanded={form === "adjust"}
+            onClick={form === "adjust" ? closeForm : openAdjust}
             className={`text-sm ${BTN_QUIET}`}
           >
             Adjust time
@@ -175,6 +213,17 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust, onAdjusting }: A
           )}
           {proofUrl ? "Replace photo" : "Add photo"}
         </ProofButton>
+        <button
+          ref={noteRef}
+          type="button"
+          autoFocus={takeFocus && session.duration_seconds < 120}
+          aria-expanded={form === "note"}
+          onClick={form === "note" ? closeForm : openNote}
+          className={`text-sm ${BTN_QUIET}`}
+        >
+          <NotePencilIcon aria-hidden className="size-5 shrink-0 text-ink-2" />
+          {note ? "Edit note" : "Note for next time"}
+        </button>
       </div>
       {proofError && (
         <p role="alert" className={`mt-2 ${ALERT}`}>
@@ -182,7 +231,18 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust, onAdjusting }: A
         </p>
       )}
 
-      {adjusting && (
+      {form === "note" && (
+        <NoteForm
+          note={note}
+          typed={noteDraft ?? note}
+          onType={setNoteDraft}
+          saving={saving}
+          onSave={saveNote}
+          onCancel={closeForm}
+        />
+      )}
+
+      {form === "adjust" && (
         <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-2.5 border-t border-line pt-3">
           <label htmlFor="adjust-minutes" className="text-sm font-bold">
             How much of this was study time?<span className="sr-only"> In minutes</span>
@@ -225,7 +285,7 @@ function SavedActions({ session, takeFocus, closeRef, onAdjust, onAdjusting }: A
             <button type="submit" aria-disabled={saving} className={`${BTN_PRIMARY} px-3 aria-disabled:opacity-60`}>
               {saving ? "Saving…" : "Save time"}
             </button>
-            <button type="button" onClick={closeAdjust} className={BTN_QUIET}>
+            <button type="button" onClick={closeForm} className={BTN_QUIET}>
               Cancel
             </button>
           </div>

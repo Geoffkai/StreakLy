@@ -75,7 +75,10 @@ export async function findTopicProgress(
       s.units::float AS units,
       s.exam_date::text AS exam_date,
       max(ss.local_date)::text AS last_studied,
-      t.study_url
+      t.study_url,
+      -- a session started since the note was written means it has been read
+      CASE WHEN max(ss.started_at) > t.next_note_at THEN NULL ELSE t.next_note END AS next_note,
+      CASE WHEN max(ss.started_at) > t.next_note_at THEN NULL ELSE t.next_note_at END AS next_note_at
     FROM topics t
     JOIN subjects s ON s.id = t.subject_id
     LEFT JOIN study_sessions ss ON ss.topic_id = t.id AND ss.user_id = $1

@@ -64,6 +64,16 @@ export function parseStudyUrl(value: unknown): string | null {
   return url.href.length <= 2048 ? url.href : null;
 }
 
+/** Trims optional free text. null or blank returns null (clear it); anything unusable returns undefined. */
+export function parseShortText(value: unknown, max: number): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+
+  const text = value.trim();
+  if (text === "") return null;
+  return text.length > max || /\p{Cc}/u.test(text) ? undefined : text;
+}
+
 // time zones span utc-12 to utc+14, so a client's real today is at most one day off the server's utc date
 export function isCurrentDay(date: string): boolean {
   const serverToday = new Date().toISOString().slice(0, 10);

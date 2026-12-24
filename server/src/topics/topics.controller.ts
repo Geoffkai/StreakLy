@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import type {
+  TopicNoteResponse,
   TopicResponse,
   TopicsResponse,
 } from "../contract/api";
@@ -9,8 +10,9 @@ import {
   updateTopic,
   updateTopicArchived,
   updateTopicStudyUrl,
+  updateTopicNextNote,
 } from "./topics.model";
-import { parseName, parseHours, parseStudyUrl } from "../lib/validation";
+import { parseName, parseHours, parseStudyUrl, parseShortText } from "../lib/validation";
 import { isDuplicate, isInvalidId } from "../lib/dbErrors";
 
 export async function listTopics(req: Request, res: Response) {
@@ -179,6 +181,47 @@ export async function setTopicStudyUrl(
     }
 
     const body: TopicResponse = { topic };
+    return res.status(200).json(body);
+  } catch (err) {
+    if (isInvalidId(err)) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    console.error(err);
+    return res
+      .status(500)
+      .json({ ok: false, message: "Internal Server Error" });
+  }
+}
+
+/**
+ * PATCH /topics/:id/next-note — sets or clears one topic's note for next time.
+ *
+ * @returns 200 `{ note }`, 422 unless `next_note` is up to 200 characters of plain text or null,
+ *          404 if the id is malformed or not theirs, or 500.
+ */
+export async function setTopicNextNote(
+  req: Request<{ id: string }>,
+  res: Response,
+) {
+  try {
+    const nextNote = parseShortText(req.body?.next_note, 200);
+
+    if (nextNote === undefined) {
+      return res.status(422).json({ message: "Keep the note to one line of up to 200 characters." });
+    }
+
+    const note = await updateTopicNextNote(
+      req.params.id,
+      nextNote,
+      res.locals.userId,
+    );
+
+    if (!note) {
+      return res.status(404).json({ message: "No match found" });
+    }
+
+    const body: TopicNoteResponse = { note };
     return res.status(200).json(body);
   } catch (err) {
     if (isInvalidId(err)) {

@@ -8,7 +8,7 @@ export async function findProfile(
   // userId comes from the verified token, never from the request body.
   // ::int because pg sends count() and sum() back as strings
   const result = await pool.query<Profile>(
-    `SELECT p.name, p.created_at,
+    `SELECT p.name, p.created_at, p.study_time,
       (SELECT coalesce(sum(duration_seconds), 0)::int FROM study_sessions WHERE user_id = p.id) AS total_seconds,
       (SELECT count(*)::int FROM study_sessions WHERE user_id = p.id) AS session_count,
       (SELECT count(*)::int FROM subjects WHERE user_id = p.id AND NOT is_archived) AS subject_count,
@@ -29,6 +29,19 @@ export async function updateProfileName(
   const result = await pool.query<{ name: string }>(
     "UPDATE profiles SET name = $1 WHERE id = $2 RETURNING name",
     [name, userId],
+  );
+
+  return result.rows[0];
+}
+
+// null clears it
+export async function updateProfileStudyTime(
+  studyTime: string | null,
+  userId: string,
+): Promise<{ study_time: string | null } | undefined> {
+  const result = await pool.query<{ study_time: string | null }>(
+    "UPDATE profiles SET study_time = $1 WHERE id = $2 RETURNING study_time",
+    [studyTime, userId],
   );
 
   return result.rows[0];

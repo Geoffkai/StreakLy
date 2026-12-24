@@ -397,6 +397,8 @@ describe("GET /progress/topics", () => {
         exam_date: null,
         last_studied: "2020-03-20",
         study_url: "https://example.com/algebra",
+        next_note: null,
+        next_note_at: null,
       },
       {
         topic_id: calculusId,
@@ -409,6 +411,8 @@ describe("GET /progress/topics", () => {
         exam_date: null,
         last_studied: "2020-03-12",
         study_url: null,
+        next_note: null,
+        next_note_at: null,
       },
       {
         topic_id: statisticsId,
@@ -421,6 +425,8 @@ describe("GET /progress/topics", () => {
         exam_date: null,
         last_studied: null,
         study_url: null,
+        next_note: null,
+        next_note_at: null,
       },
     ]);
   });
@@ -456,5 +462,89 @@ describe("GET /progress/topics", () => {
       algebraId,
       statisticsId,
     ]);
+  });
+});
+
+// these sessions are dated now (the note is too), far from the reserved 2020-03 days
+describe("GET /progress/topics next note", () => {
+  const HOUR = 60 * 60 * 1000;
+  let topicId: string;
+
+  beforeAll(async () => {
+    topicId = (await postTopic(subjectId, "Notes", 1)).body.topic.id;
+  });
+
+  async function setNote() {
+    const res = await request(app)
+      .patch(`/topics/${topicId}/next-note`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ next_note: "Redo number 3" });
+    expect(res.status).toBe(200);
+    return res.body.note;
+  }
+
+  async function shownNote() {
+    const res = await get("/progress/topics");
+    const topic = res.body.topics.find((t: { topic_id: string }) => t.topic_id === topicId);
+    return { next_note: topic.next_note, next_note_at: topic.next_note_at };
+  }
+
+  // a ten minute session that started this long ago
+  async function studied(msAgo: number) {
+    const start = new Date(Date.now() - msAgo);
+    const res = await request(app)
+      .post("/sessions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        topic_id: topicId,
+        started_at: start.toISOString(),
+        ended_at: new Date(start.getTime() + 10 * 60 * 1000).toISOString(),
+        local_date: start.toISOString().slice(0, 10),
+      });
+    expect(res.status).toBe(201);
+    return res.body.session.id as string;
+  }
+
+  // backdates the note, so a session can start after it without being in the future
+  async function noteWrittenAnHourAgo() {
+    await setNote();
+    await pool.query("UPDATE topics SET next_note_at = $2 WHERE id = $1", [
+      topicId,
+      new Date(Date.now() - HOUR),
+    ]);
+  }
+
+  test("stays when a session logged afterwards had started before it", async () => {
+    await noteWrittenAnHourAgo();
+    await studied(2 * HOUR);
+
+    expect((await shownNote()).next_note).toBe("Redo number 3");
+  });
+
+  test("hides after a later session, and comes back when that session is deleted", async () => {
+    await noteWrittenAnHourAgo();
+    const later = await studied(HOUR / 2);
+
+    expect(await shownNote()).toEqual({ next_note: null, next_note_at: null });
+
+    const removed = await request(app)
+      .delete(`/sessions/${later}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(removed.status).toBe(204);
+    expect((await shownNote()).next_note).toBe("Redo number 3");
+  });
+
+  // what a device clock running ahead of the server leaves behind
+  test("shows a new note even when a session is dated after the server's now", async () => {
+    const id = await studied(HOUR);
+    // both ends move: the table requires ended_at > started_at
+    await pool.query(
+      "UPDATE study_sessions SET started_at = $2, ended_at = $3 WHERE id = $1",
+      [id, new Date(Date.now() + HOUR), new Date(Date.now() + 2 * HOUR)],
+    );
+
+    const note = await setNote();
+
+    expect(await shownNote()).toEqual(note);
   });
 });

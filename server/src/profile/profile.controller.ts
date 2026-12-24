@@ -2,13 +2,15 @@ import type { Request, Response } from "express";
 import type {
   ProfileResponse,
   RenameProfileResponse,
+  StudyTimeResponse,
 } from "../contract/api";
 import {
   findProfile,
   updateProfileName,
+  updateProfileStudyTime,
   findProofPaths,
 } from "./profile.model";
-import { parseName } from "../lib/validation";
+import { parseName, parseShortText } from "../lib/validation";
 import { listUserProofs, removeProofs, supabaseAdmin } from "../lib/storage";
 
 // control chars, zero-width and bidi overrides let a name look like someone else's; zwj (u+200d) stays for emoji
@@ -55,6 +57,32 @@ export async function renameProfile(req: Request, res: Response) {
     }
 
     const body: RenameProfileResponse = { profile };
+    return res.status(200).json(body);
+  } catch (err) {
+    console.error(err);
+    return res
+      .status(500)
+      .json({ ok: false, message: "Internal Server Error" });
+  }
+}
+
+export async function setStudyTime(req: Request, res: Response) {
+  try {
+    const studyTime = parseShortText(req.body?.study_time, 100);
+
+    if (studyTime === undefined) {
+      return res
+        .status(422)
+        .json({ message: "Keep your study time to one line of up to 100 characters." });
+    }
+
+    const profile = await updateProfileStudyTime(studyTime, res.locals.userId);
+
+    if (!profile) {
+      return res.status(404).json({ message: "Profile not found" });
+    }
+
+    const body: StudyTimeResponse = { profile };
     return res.status(200).json(body);
   } catch (err) {
     console.error(err);

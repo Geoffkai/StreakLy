@@ -17,6 +17,8 @@ function topic(name: string, subject: string, over: Partial<Topic> = {}): Topic 
     exam_date: null,
     last_studied: null,
     study_url: null,
+    next_note: null,
+    next_note_at: null,
     ...over,
   };
 }

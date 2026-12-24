@@ -86,7 +86,12 @@ export type TopicProgress = {
   exam_date: string | null; // the subject's, YYYY-MM-DD
   last_studied: string | null; // latest session's local_date
   study_url: string | null; // the topic's
+  // the note for next time and when it was written; both null once a later session has started
+  next_note: string | null;
+  next_note_at: Date | null;
 };
+
+export type TopicNote = Pick<TopicProgress, "next_note" | "next_note_at">;
 
 // reports
 export type SubjectTotal = {
@@ -199,6 +204,7 @@ export type Profile = {
   session_count: number;
   subject_count: number;
   friend_count: number;
+  study_time: string | null; // in their own words, e.g. "After dinner, at my desk"
 };
 
 // storage slot for a proof photo: the browser PUTs to it directly
@@ -213,6 +219,7 @@ export type ImportSubjectsResponse = { created: number; updated: number };
 
 export type TopicsResponse = { topics: Topic[] };
 export type TopicResponse = { topic: Topic };
+export type TopicNoteResponse = { note: TopicNote };
 
 export type SessionsResponse = { sessions: SessionWithNamesView[] };
 export type SessionResponse = { session: SessionView };
@@ -242,3 +249,4 @@ export type ReactionResponse = { reaction: Reaction };
 
 export type ProfileResponse = { profile: Profile };
 export type RenameProfileResponse = { profile: { name: string } };
+export type StudyTimeResponse = { profile: { study_time: string | null } };
