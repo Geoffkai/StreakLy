@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "StreakLy Focus",
+  "version": "1.0.0",
+  "description": "Pauses the sites you pick while a StreakLy study session is running.",
+  "minimum_chrome_version": "121",
+  "icons": { "16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": { "default_title": "StreakLy Focus settings" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["https://streakly-ashen-two.vercel.app/*", "http://localhost:5173/*"],
+  "optional_host_permissions": ["*://*/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://streakly-ashen-two.vercel.app/*", "http://localhost:5173/*"],
+      "js": ["streakly.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

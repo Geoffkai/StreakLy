@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StreakLy Focus</title>
+    <link rel="icon" href="icons/icon-48.png" />
+    <link rel="stylesheet" href="options.css" />
+    <script type="module" src="options.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icons/icon-48.png" alt="" width="48" height="48" />
+        <h1>StreakLy Focus</h1>
+      </header>
+      <p id="session"></p>
+      <p id="load-error" class="error" role="alert"></p>
+
+      <section aria-labelledby="sites-title">
+        <h2 id="sites-title">Sites that distract you</h2>
+        <p class="hint">During a StreakLy session, opening one of these sites shows a pause. You can always continue. Your browser will ask for access to each site you add.</p>
+        <div id="quick" role="group" aria-labelledby="quick-title">
+          <p id="quick-title" class="label">Quick add</p>
+          <button type="button" data-site="youtube.com" aria-label="Add YouTube">YouTube</button>
+          <button type="button" data-site="facebook.com" aria-label="Add Facebook">Facebook</button>
+          <button type="button" data-site="instagram.com" aria-label="Add Instagram">Instagram</button>
+          <button type="button" data-site="tiktok.com" aria-label="Add TikTok">TikTok</button>
+          <button type="button" data-site="x.com" aria-label="Add X">X</button>
+          <button type="button" data-site="reddit.com" aria-label="Add Reddit">Reddit</button>
+        </div>
+        <form id="add-form" novalidate>
+          <label for="site" class="label">Add another site</label>
+          <div class="row">
+            <input id="site" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="site-error" />
+            <button type="submit" class="primary">Add</button>
+          </div>
+          <p id="site-error" class="error" role="alert"></p>
+        </form>
+        <p id="empty" class="hint" hidden>No sites yet.</p>
+        <ul id="sites" aria-labelledby="sites-title"></ul>
+      </section>
+
+      <section aria-labelledby="limit-title">
+        <h2 id="limit-title">Daily limit</h2>
+        <form id="limit-form" novalidate>
+          <label for="limit" class="label">Minutes a day</label>
+          <p id="limit-hint" class="hint">For all listed sites together, outside study sessions. Leave empty for no limit.</p>
+          <div class="row">
+            <input id="limit" type="number" min="1" max="1440" step="1" inputmode="numeric" aria-describedby="limit-hint limit-error" />
+            <button type="submit" class="primary">Save</button>
+          </div>
+          <p id="limit-error" class="error" role="alert"></p>
+        </form>
+        <p id="used"></p>
+      </section>
+
+      <p class="hint">Your site list, limit, today's minutes and current session stay in this browser. No browsing history is kept and nothing is sent anywhere.</p>
+      <p id="result" role="status"></p>
+    </main>
+  </body>
+</html>
