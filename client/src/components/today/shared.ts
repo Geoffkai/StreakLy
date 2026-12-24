@@ -29,8 +29,14 @@ const POMODORO_KEY = "streakly.pomodoro";
 // same-tab writes don't fire "storage", so the running-session bar listens for this instead
 const SESSION_EVENT = "streakly:session";
 
-export type RunningTimer = { topicId: string; startedAt: string };
-export type RunningPomodoro = { topicId: string; phase: "focus" | "break"; phaseStart: number };
+// topicName is for the tab title on every page; timers saved before it existed have none
+export type RunningTimer = { topicId: string; topicName?: string; startedAt: string };
+export type RunningPomodoro = {
+  topicId: string;
+  topicName?: string;
+  phase: "focus" | "break";
+  phaseStart: number;
+};
 export const FOCUS_MS = 25 * 60 * 1000;
 export const BREAK_MS = 5 * 60 * 1000;
 

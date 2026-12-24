@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { CheckCircleIcon, PlayIcon, PlusIcon, TimerIcon } from "@phosphor-icons/react";
+import { PlayIcon, PlusIcon, TimerIcon } from "@phosphor-icons/react";
 import { apiFetch, cachedGet } from "../lib/api";
 import type {
   CalendarResponse,
   Json,
   PlanItemResponse,
   PlanResponse,
+  ProfileResponse,
   SessionResponse,
   SessionsResponse,
   StreakResponse,
+  SubjectResponse,
   SubjectsResponse,
+  TopicNoteResponse,
   TopicProgressResponse,
+  TopicResponse,
 } from "../../../server/src/contract/api";
 import { formatDuration, localToday } from "../lib/dates";
 import { rankTopics } from "../lib/priority";
@@ -22,7 +26,7 @@ import { saveSoundFor, type SaveSource } from "../lib/sound/saveSound";
 import { ALERT, BTN_PRIMARY, BTN_QUIET, FADE_IN, HEADING, PAGE_TITLE, SHEET } from "../components/ui/classes";
 import { Skeleton, SkeletonLine, SkeletonRegion } from "../components/ui/Skeleton";
 import { subjectDot } from "../components/ui/subjectColor";
-import EmptyState from "../components/ui/EmptyState";
+import NotesLink from "../components/topics/NotesLink";
 import StreakBadge from "../components/today/StreakBadge";
 import WeekStrip, { WeekStripSkeleton } from "../components/today/WeekStrip";
 import PlanList, { PlanListSkeleton } from "../components/today/PlanList";
@@ -30,7 +34,8 @@ import StudyNext from "../components/today/StudyNext";
 import TopicSelect from "../components/today/TopicSelect";
 import ManualEntry from "../components/today/ManualEntry";
 import FocusView, { type FocusMode } from "../components/today/FocusView";
-import ProofStep from "../components/today/ProofStep";
+import QuickStart, { type Subject } from "../components/today/QuickStart";
+import SavedCard, { type Saved } from "../components/today/SavedCard";
 import InstallCard from "../components/install/InstallCard";
 import {
   addDays,
@@ -73,35 +78,51 @@ function cachedToday(today: string) {
   };
 }
 
+// a stopwatch or pomodoro already running, from before a refresh or in another tab
+function runningFocus(): { topicId: string; mode: FocusMode } | null {
+  const timer = readRunningTimer();
+  if (timer) return { topicId: timer.topicId, mode: "timer" };
+  const pomodoro = readPomodoro();
+  return pomodoro ? { topicId: pomodoro.topicId, mode: "pomodoro" } : null;
+}
+
+const activeSubjects = (data: Json<SubjectsResponse> | null | undefined) =>
+  data?.subjects.filter((s) => !s.is_archived) ?? [];
+
+// an older API sends no study time
+const studyTimeOf = (data: Json<ProfileResponse> | null | undefined) =>
+  data ? (data.profile.study_time ?? null) : undefined;
+
 export default function Today() {
   const today = localToday();
   const location = useLocation();
   const openTimerAsked = (location.state as { openTimer?: boolean } | null)?.openTimer === true;
   const [cached] = useState(() => cachedToday(today));
-  const [streak, setStreak] = useState<Streak>(cached?.streak ?? { current: 0, longest: 0, studied_today: false });
+  const [streak, setStreak] = useState<Streak>(
+    cached?.streak ?? { current: 0, longest: 0, studied_today: false, spare_days: [] },
+  );
   const [days, setDays] = useState<CalendarDay[]>(cached?.days ?? []);
   const [plan, setPlan] = useState<PlanItem[]>(cached?.plan ?? []);
   const [topics, setTopics] = useState<Topic[]>(cached?.topics ?? []);
   const [todaySessions, setTodaySessions] = useState<Session[]>(cached?.sessions ?? []);
-  // only matters with no topics: with some subjects, "add a subject" would send them in a circle
-  const [hasSubjects, setHasSubjects] = useState(
-    () => cachedGet<Json<SubjectsResponse>>("/subjects")?.subjects.some((s) => !s.is_archived) ?? false,
+  // undefined while unknown: a failed /me just shows no study time
+  const [studyTime, setStudyTime] = useState<string | null | undefined>(() =>
+    studyTimeOf(cachedGet<Json<ProfileResponse>>("/me")),
+  );
+  // only used with no topics, to offer a subject for the first one
+  const [subjects, setSubjects] = useState<Subject[]>(() =>
+    activeSubjects(cachedGet<Json<SubjectsResponse>>("/subjects")),
   );
   const [loading, setLoading] = useState(!cached); // with the last visit's data: no skeleton, a silent refresh
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  const [toast, setToast] = useState("");
+  const [notice, setNotice] = useState(""); // e.g. "Break over…" or "Note saved."
   const [chosenTopicId, setChosenTopicId] = useState("");
   const [changing, setChanging] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
-  const [savedSession, setSavedSession] = useState<Session | null>(null); // offered a proof photo
+  const [saved, setSaved] = useState<Saved | null>(null); // the last session, for the saved card
   // a stopwatch or pomodoro left running (refresh, other tab) comes back with the page
-  const [focus, setFocus] = useState<{ topicId: string; mode: FocusMode } | null>(() => {
-    const timer = readRunningTimer();
-    if (timer) return { topicId: timer.topicId, mode: "timer" };
-    const pomodoro = readPomodoro();
-    return pomodoro ? { topicId: pomodoro.topicId, mode: "pomodoro" } : null;
-  });
+  const [focus, setFocus] = useState(runningFocus);
   // it stays minimised (the running-session bar opens it) unless the bar asked, or it ran overnight
   const [minimised, setMinimised] = useState(() => {
     const timer = readRunningTimer();
@@ -111,6 +132,10 @@ export default function Today() {
   const [seenLocationKey, setSeenLocationKey] = useState(location.key);
   const startRef = useRef<HTMLButtonElement>(null);
   const manualButtonRef = useRef<HTMLButtonElement>(null);
+  const savedCardRef = useRef<HTMLDivElement>(null);
+  const editing = useRef(false); // one of the saved card's forms is open
+  const waiting = useRef<Saved | null>(null); // saved meanwhile: shown once that form closes
+  const streakAsks = useRef(0); // so a slow streak reply can't undo a newer one
   const writes = useRef(0); // bumped by every change, so a refresh that started before one is dropped
   // topics with a plan write on its way: the plan list and the priorities can't race on one topic
   const planPending = useRef(new Set<string>());
@@ -127,24 +152,26 @@ export default function Today() {
     const seen = writes.current;
     async function load() {
       try {
-        const [streakData, calendarData, planData, topicData, sessionData] = await Promise.all([
+        const [streakData, calendarData, planData, topicData, sessionData, profileData] = await Promise.all([
           apiFetch<Json<StreakResponse>>(streakPath(today)),
           apiFetch<Json<CalendarResponse>>(weekPath(today)),
           apiFetch<Json<PlanResponse>>(planPath(today)),
           apiFetch<Json<TopicProgressResponse>>("/progress/topics"),
           apiFetch<Json<SessionsResponse>>(sessionsPath(today)),
+          apiFetch<Json<ProfileResponse>>("/me").catch(() => null),
         ]);
-        // asked for, not read from the cache: any write empties it. a failure just leaves the no-subjects text
+        // asked for, not read from the cache: any write empties it. a failure just offers no subjects
         const noTopics = topicData.topics.length === 0;
         const subjectData = noTopics ? await apiFetch<Json<SubjectsResponse>>("/subjects").catch(() => null) : null;
         // a change made meanwhile is newer than these replies
         if (writes.current !== seen) return;
-        if (noTopics) setHasSubjects(subjectData?.subjects.some((s) => !s.is_archived) ?? false);
+        if (noTopics) setSubjects(activeSubjects(subjectData));
         setStreak(streakData.streak);
         setDays(calendarData.days);
         setPlan(planData.plan.items);
         setTopics(topicData.topics);
         setTodaySessions(sessionData.sessions);
+        setStudyTime(studyTimeOf(profileData));
         saveCount(`plan:${today}`, planData.plan.items.length);
       } catch (error) {
         // the last visit's data stays on screen when only the silent refresh fails
@@ -220,7 +247,12 @@ export default function Today() {
       setStreak((prev) =>
         prev.studied_today
           ? prev
-          : { current: prev.current + 1, longest: Math.max(prev.longest, prev.current + 1), studied_today: true },
+          : {
+              ...prev,
+              current: prev.current + 1,
+              longest: Math.max(prev.longest, prev.current + 1),
+              studied_today: true,
+            },
       );
     }
     // any day's session counts towards the ranking
@@ -232,26 +264,145 @@ export default function Today() {
               actual_seconds: t.actual_seconds + session.duration_seconds,
               last_studied:
                 t.last_studied != null && t.last_studied > session.local_date ? t.last_studied : session.local_date,
+              // a note is for one session: the first that starts after it was written (the server hides it too)
+              ...(t.next_note_at && Date.parse(session.started_at) > Date.parse(t.next_note_at)
+                ? { next_note: null, next_note_at: null }
+                : {}),
             }
           : t,
       ),
     );
-    const name = topics.find((t) => t.topic_id === session.topic_id)?.topic_name ?? "your topic";
-    const logged = `Logged: ${formatDuration(session.duration_seconds)} on ${name}.${session.local_date === today ? " Today counts." : ""}`;
-    setToast(logged);
-    setSavedSession(session);
-    // the streak and week strip are worked out by the server, so ask again
+    setNotice("");
+    // a Pomodoro block can save while the last card's controls are in use
+    const takeFocus = savedCardRef.current?.contains(document.activeElement) ?? false;
+    const next = { session, streakBehind: false, takeFocus };
+    if (editing.current) waiting.current = next;
+    else setSaved(next);
+    // not awaited: the timer clears its stored start once this returns, and a reload before that would bring it back
+    void refreshStreak();
+  }
+
+  // the streak and week strip are worked out by the server, so ask again after a change
+  async function refreshStreak() {
+    const ask = ++streakAsks.current;
+    let streakBehind = false;
     try {
       const [streakData, calendarData] = await Promise.all([
         apiFetch<Json<StreakResponse>>(streakPath(today)),
         apiFetch<Json<CalendarResponse>>(weekPath(today)),
       ]);
+      if (ask !== streakAsks.current) return;
       setStreak(streakData.streak);
       setDays(calendarData.days);
     } catch {
-      // the session is saved; only the streak display is behind
-      setToast(`${logged} Your streak updates when you reload.`);
+      if (ask !== streakAsks.current) return;
+      streakBehind = true; // the session is saved; only the streak display is behind
     }
+    setSaved((prev) => prev && { ...prev, streakBehind });
+  }
+
+  // shortens a saved session; the error is left to the card, which keeps the typed minutes
+  async function adjustSession(session: Session, seconds: number) {
+    writes.current += 1;
+    const data = await apiFetch<Json<SessionResponse>>(`/sessions/${session.id}/duration`, {
+      method: "PATCH",
+      body: JSON.stringify({ duration_seconds: seconds }),
+    });
+    const adjusted: Session = data.session;
+    const cut = session.duration_seconds - adjusted.duration_seconds;
+    setTodaySessions((prev) => prev.map((s) => (s.id === adjusted.id ? adjusted : s)));
+    setDays((prev) =>
+      prev.map((d) => (d.date === adjusted.local_date ? { ...d, total_seconds: d.total_seconds - cut } : d)),
+    );
+    setTopics((prev) =>
+      prev.map((t) => (t.topic_id === adjusted.topic_id ? { ...t, actual_seconds: t.actual_seconds - cut } : t)),
+    );
+    setSaved((prev) => (prev?.session.id === adjusted.id ? { ...prev, session: adjusted } : prev));
+    // replaces a reply still on its way from the save, which has the longer time
+    void refreshStreak();
+  }
+
+  // an empty note removes it; the error is left to the card
+  async function saveNote(topicId: string, note: string) {
+    writes.current += 1;
+    setNotice("");
+    try {
+      const data = await apiFetch<Json<TopicNoteResponse>>(`/topics/${topicId}/next-note`, {
+        method: "PATCH",
+        body: JSON.stringify({ next_note: note || null }),
+      });
+      setTopics((prev) => prev.map((t) => (t.topic_id === topicId ? { ...t, ...data.note } : t)));
+      if (editing.current) setNotice(note ? "Note saved." : "Note removed.");
+    } catch (error) {
+      // the card was closed meanwhile, and the form with it
+      if (!editing.current) setNotice(note ? `Your note wasn't saved: ${note}` : "Your note wasn't removed.");
+      throw error;
+    }
+  }
+
+  function handleEditing(open: boolean) {
+    editing.current = open;
+    if (open || !waiting.current) return;
+    setSaved({ ...waiting.current, takeFocus: true });
+    waiting.current = null;
+  }
+
+  function clearSaved() {
+    editing.current = false;
+    waiting.current = null;
+    setSaved(null);
+  }
+
+  async function addSubject(name: string) {
+    writes.current += 1;
+    try {
+      const data = await apiFetch<Json<SubjectResponse>>("/subjects", {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      });
+      setSubjects((prev) => [data.subject, ...prev]);
+      return data.subject;
+    } catch (error) {
+      // it may exist already (another tab, or a reply that got lost): ask again so it can be picked
+      const seen = writes.current;
+      apiFetch<Json<SubjectsResponse>>("/subjects")
+        .then((list) => writes.current === seen && setSubjects(activeSubjects(list)))
+        .catch(() => {});
+      throw error;
+    }
+  }
+
+  async function startFirstTopic(subject: Subject, name: string, estimated_hours: number) {
+    writes.current += 1;
+    const { topic } = await apiFetch<Json<TopicResponse>>("/topics", {
+      method: "POST",
+      body: JSON.stringify({ subject_id: subject.id, name, estimated_hours }),
+    }).catch((error) => {
+      // it may be saved with the reply lost: show it then, or every retry says it already exists
+      const seen = writes.current;
+      apiFetch<Json<TopicProgressResponse>>("/progress/topics")
+        .then((list) => writes.current === seen && setTopics(list.topics))
+        .catch(() => {});
+      throw error;
+    });
+    setTopics((prev) => [
+      ...prev,
+      {
+        topic_id: topic.id,
+        topic_name: topic.name,
+        subject_id: subject.id,
+        subject_name: subject.name,
+        estimated_hours: topic.estimated_hours,
+        actual_seconds: 0,
+        units: subject.units,
+        exam_date: subject.exam_date,
+        last_studied: null,
+        study_url: null,
+        next_note: null,
+        next_note_at: null,
+      },
+    ]);
+    startTimer(topic.id, topic.name);
   }
 
   // optimistic: the row is built from the topic and shows at once, then the server's item replaces it.
@@ -298,18 +449,21 @@ export default function Today() {
   }
 
   // one tap from Today starts the clock; only one session runs at a time
-  function startTimer(topicId: string) {
-    if (focus) {
-      if (topicId !== focus.topicId) {
-        const running = topics.find((t) => t.topic_id === focus.topicId)?.topic_name ?? "the running session";
+  function startTimer(topicId: string, topicName = topics.find((t) => t.topic_id === topicId)?.topic_name) {
+    // another tab may have started one since this page opened; starting here would overwrite it
+    const current = focus ?? runningFocus();
+    if (current) {
+      setFocus(current);
+      if (topicId !== current.topicId) {
+        const running = topics.find((t) => t.topic_id === current.topicId)?.topic_name ?? "the running session";
         setFocusNotice(`Stop or discard ${running} first.`);
       }
       setMinimised(false);
       return;
     }
-    saveRunningTimer({ topicId, startedAt: new Date().toISOString() });
-    setToast("");
-    setSavedSession(null); // the proof step belongs to the last session, not the new one
+    saveRunningTimer({ topicId, topicName, startedAt: new Date().toISOString() });
+    setNotice("");
+    clearSaved(); // the card belongs to the last session, not the new one
     setFocusNotice("");
     setFocus({ topicId, mode: "timer" });
     setMinimised(false);
@@ -317,8 +471,8 @@ export default function Today() {
 
   function openPomodoro() {
     if (!focus) {
-      setToast("");
-      setSavedSession(null);
+      setNotice("");
+      clearSaved();
       setFocusNotice("");
       setFocus({ topicId: nextTopicId, mode: "pomodoro" });
     }
@@ -367,27 +521,22 @@ export default function Today() {
         )}
       </header>
 
-      {/* always mounted, so screen readers hear "Logged…" and "Break over" even when the timer is minimised */}
-      <div role="status">
-        {toast && (
-          <p className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-sheet px-3.5 py-3 text-sm font-semibold">
-            <CheckCircleIcon aria-hidden className="size-5 shrink-0 text-sage" />
-            <span className="min-w-0 break-words">{toast}</span>
-          </p>
-        )}
-      </div>
-
-      {savedSession && (
-        <ProofStep
-          key={savedSession.id}
-          sessionId={savedSession.id}
-          topicName={topics.find((t) => t.topic_id === savedSession.topic_id)?.topic_name ?? "your topic"}
-          onClose={() => {
-            setSavedSession(null);
-            startRef.current?.focus(); // the step took focus with it
-          }}
-        />
-      )}
+      <SavedCard
+        cardRef={savedCardRef}
+        notice={notice}
+        saved={saved}
+        topicName={topics.find((t) => t.topic_id === saved?.session.topic_id)?.topic_name ?? "your topic"}
+        today={today}
+        note={topics.find((t) => t.topic_id === saved?.session.topic_id)?.next_note ?? ""}
+        onAdjust={adjustSession}
+        onSaveNote={saveNote}
+        onEditing={handleEditing}
+        onClose={() => {
+          setNotice("");
+          clearSaved();
+          startRef.current?.focus(); // the card took focus with it
+        }}
+      />
 
       {loading ? (
         <SkeletonRegion
@@ -422,25 +571,7 @@ export default function Today() {
 
           {topics.length === 0 ? (
             <div className={`mt-7 desk:col-span-5 desk:col-start-8 desk:row-start-1 desk:mt-0 ${fadeIn}`}>
-              <EmptyState
-                title="No topics yet"
-                action={
-                  <div className="flex flex-col gap-2">
-                    <Link to="/subjects" className={BTN_PRIMARY}>
-                      Go to Subjects
-                    </Link>
-                    {!hasSubjects && (
-                      <Link to="/subjects/import" className={BTN_QUIET}>
-                        Import from Form 5
-                      </Link>
-                    )}
-                  </div>
-                }
-              >
-                {hasSubjects
-                  ? "Open a subject and add its topics with time estimates. Then StreakLy can suggest what to study first."
-                  : "Add a subject and its topics first, then plan and time your study here."}
-              </EmptyState>
+              <QuickStart subjects={subjects} onAddSubject={addSubject} onStart={startFirstTopic} />
             </div>
           ) : (
             <>
@@ -451,11 +582,10 @@ export default function Today() {
                   {paused ? (
                     <>
                       <h2 id="next-heading" className={`${HEADING} text-[18px] leading-tight`}>
-                        Streak paused
+                        Welcome back
                       </h2>
                       <p className="-mt-1 text-[15px] text-ink-2">
-                        Your past days still count, and they stay lit on your calendar. One session
-                        today, even 20 minutes, starts a new streak.
+                        Your past days are still on your calendar. Any session today starts a new streak.
                       </p>
                     </>
                   ) : (
@@ -487,6 +617,31 @@ export default function Today() {
                       {changing ? "Done" : "Change topic"}
                     </button>
                   </div>
+                  {nextTopic && (
+                    <NotesLink
+                      url={nextTopic.study_url}
+                      topicName={nextTopic.topic_name}
+                      className="-my-2 self-start text-ember-ink"
+                    />
+                  )}
+                  {/* one message at a time: the comeback words above, else the note, else the study time */}
+                  {!paused &&
+                    (nextTopic?.next_note ? (
+                      <p className="text-[15px] font-medium break-words text-ink">
+                        <span className="font-bold">Your note:</span> {nextTopic.next_note}
+                      </p>
+                    ) : studyTime && !streak.studied_today ? (
+                      <p className="text-[15px] font-medium break-words text-ink-2">
+                        <span className="font-bold">Your study time:</span> {studyTime}
+                      </p>
+                    ) : studyTime === null && streak.studied_today ? (
+                      <Link
+                        to="/profile#study-time"
+                        className="-my-2 inline-flex min-h-11 items-center self-start text-sm font-bold text-ember-ink hover:underline"
+                      >
+                        Pick a study time
+                      </Link>
+                    ) : null)}
                   <div id="next-topic-picker">
                     {changing && (
                       <TopicSelect
@@ -585,7 +740,7 @@ export default function Today() {
               notice={focusNotice}
               fallbackFocus={startRef}
               onSave={saveSession}
-              onNotice={setToast}
+              onNotice={setNotice}
               onMinimise={minimiseFocus}
               onClose={closeFocus}
             />

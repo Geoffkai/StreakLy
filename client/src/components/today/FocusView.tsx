@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
-import { CaretDownIcon, ShareNetworkIcon } from "@phosphor-icons/react";
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { CaretDownIcon, PictureInPictureIcon, ShareNetworkIcon } from "@phosphor-icons/react";
 import SessionTimer from "./SessionTimer";
 import PomodoroTimer from "./PomodoroTimer";
 import FocusAudio from "./FocusAudio";
 import ToggleRow from "./ToggleRow";
+import NotesLink from "../topics/NotesLink";
 import { setAmbientOn, setFocusScreenOpen } from "../../lib/sound/engine";
 import { subjectDot } from "../ui/subjectColor";
-import { isSessionRunning, type NewSession, type Topic } from "./shared";
+import { NIGHT_QUIET, isSessionRunning, subscribeSession, type NewSession, type Topic } from "./shared";
+import { closeMiniTimer, getWindow, miniTimerSupported, openMiniTimer, subscribe } from "../../lib/miniTimer";
 import { useThemeColor } from "../../lib/useThemeColor";
 
 export type FocusMode = "timer" | "pomodoro";
@@ -41,6 +43,9 @@ export default function FocusView({
   const [running, setRunning] = useState(isSessionRunning);
   const [shared, setShared] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // not `running`: an unsaved Pomodoro block counts there, but has no clock to float
+  const ticking = useSyncExternalStore(subscribeSession, isSessionRunning);
+  const floating = useSyncExternalStore(subscribe, getWindow) !== null;
   // night status bar while the full-screen timer is showing
   useThemeColor("#16142a", !hidden);
 
@@ -81,18 +86,30 @@ export default function FocusView({
   }
 
   const options = (
-    <div className="divide-y divide-night-3 rounded-[20px] bg-night-2">
-      <ToggleRow
-        id="focus-share"
-        icon={<ShareNetworkIcon />}
-        label="Share to friends' feed"
-        hint="Only friends see the sessions you share."
-        checked={shared}
-        onChange={setShared}
-        night
-      />
-      <FocusAudio />
-    </div>
+    <>
+      {ticking && miniTimerSupported() && (
+        <button
+          type="button"
+          onClick={floating ? closeMiniTimer : openMiniTimer}
+          className={`mb-4 w-full ${NIGHT_QUIET}`}
+        >
+          <PictureInPictureIcon aria-hidden className="size-5" />
+          {floating ? "Close floating timer" : "Float timer"}
+        </button>
+      )}
+      <div className="divide-y divide-night-3 rounded-[20px] bg-night-2">
+        <ToggleRow
+          id="focus-share"
+          icon={<ShareNetworkIcon />}
+          label="Share to friends' feed"
+          hint="Only friends see the sessions you share."
+          checked={shared}
+          onChange={setShared}
+          night
+        />
+        <FocusAudio />
+      </div>
+    </>
   );
 
   return (
@@ -154,11 +171,20 @@ export default function FocusView({
           <p className="mt-1 font-display text-[clamp(26px,8vw,32px)] leading-tight font-[750] tracking-[-0.02em] break-words text-moon">
             {topic?.topic_name ?? "Study session"}
           </p>
+          {topic && (
+            <NotesLink url={topic.study_url} topicName={topic.topic_name} className="mt-1 text-ember-night" />
+          )}
+          {topic?.next_note && (
+            <p className="mt-2 text-[15px] font-medium break-words text-moon">
+              <span className="font-bold">Your note:</span> {topic.next_note}
+            </p>
+          )}
         </div>
 
         {mode === "timer" ? (
           <SessionTimer
             topicId={topicId}
+            topicName={topic?.topic_name}
             estimateSeconds={(topic?.estimated_hours ?? 0) * 3600}
             shared={shared}
             onSave={onSave}
@@ -170,7 +196,7 @@ export default function FocusView({
         ) : (
           <PomodoroTimer
             topicId={topicId}
-            topicName={topic?.topic_name ?? "this topic"}
+            topicName={topic?.topic_name}
             shared={shared}
             onSave={onSave}
             onRunningChange={setRunning}

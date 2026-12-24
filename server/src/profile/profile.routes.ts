@@ -4,6 +4,7 @@ import { writeLimiter } from "../middleware/rateLimit";
 import {
   getProfile,
   renameProfile,
+  setStudyTime,
   deleteAccount,
 } from "./profile.controller";
 
@@ -13,6 +14,7 @@ router.use(requireAuth);
 router.use(writeLimiter);
 router.get("/", getProfile);
 router.patch("/", renameProfile);
+router.patch("/study-time", setStudyTime);
 router.delete("/", deleteAccount);
 
 export default router;

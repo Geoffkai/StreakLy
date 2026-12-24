@@ -18,6 +18,7 @@ const PROFILE_KEYS = [
   "friend_count",
   "name",
   "session_count",
+  "study_time",
   "subject_count",
   "total_seconds",
 ];
@@ -25,6 +26,7 @@ const PROFILE_KEYS = [
 let token: string;
 let userId: string;
 let originalName: string | undefined; //TEST_USER's name before this file renamed it
+let originalStudyTime: string | null | undefined;
 let throwawayId: string | undefined; //the only account DELETE /me is ever sent for
 
 function getMe(as: string) {
@@ -64,6 +66,7 @@ beforeAll(async () => {
   const res = await getMe(token);
   expect(res.status).toBe(200);
   originalName = res.body.profile.name;
+  originalStudyTime = res.body.profile.study_time;
 });
 
 afterAll(async () => {
@@ -72,6 +75,13 @@ afterAll(async () => {
     if (originalName !== undefined) {
       await pool.query("UPDATE profiles SET name = $1 WHERE id = $2", [
         originalName,
+        userId,
+      ]);
+    }
+
+    if (originalStudyTime !== undefined) {
+      await pool.query("UPDATE profiles SET study_time = $1 WHERE id = $2", [
+        originalStudyTime,
         userId,
       ]);
     }
@@ -103,7 +113,7 @@ describe("GET /me", () => {
     expect(res.status).toBe(200);
     expect(Object.keys(res.body.profile).sort()).toEqual(PROFILE_KEYS);
 
-    const { name, created_at, ...totals } = res.body.profile;
+    const { name, created_at, study_time, ...totals } = res.body.profile;
     expect(typeof name).toBe("string");
     expect(Number.isNaN(Date.parse(created_at))).toBe(false);
     for (const value of Object.values(totals)) {
@@ -203,6 +213,42 @@ describe("PATCH /me", () => {
   });
 });
 
+describe("PATCH /me/study-time", () => {
+  function setStudyTime(body: object) {
+    return request(app)
+      .patch("/me/study-time")
+      .set("Authorization", `Bearer ${token}`)
+      .send(body);
+  }
+
+  test("rejects a request without a token", async () => {
+    const res = await request(app).patch("/me/study-time").send({ study_time: "Noon" });
+
+    expect(res.status).toBe(401);
+  });
+
+  test("sets and clears the study time", async () => {
+    const set = await setStudyTime({ study_time: "  After dinner, at my desk  " });
+    expect(set.status).toBe(200);
+    expect(set.body).toEqual({ profile: { study_time: "After dinner, at my desk" } });
+    expect((await getMe(token)).body.profile.study_time).toBe("After dinner, at my desk");
+
+    const cleared = await setStudyTime({ study_time: null });
+    expect(cleared.status).toBe(200);
+    expect((await getMe(token)).body.profile.study_time).toBeNull();
+  });
+
+  test("rejects a missing or invalid study time and keeps the saved one", async () => {
+    expect((await setStudyTime({ study_time: "a".repeat(100) })).status).toBe(200);
+
+    for (const body of [{}, { study_time: "a".repeat(101) }, { study_time: 7 }, { study_time: "a\nb" }]) {
+      expect((await setStudyTime(body)).status).toBe(422);
+    }
+
+    expect((await getMe(token)).body.profile.study_time).toBe("a".repeat(100));
+  });
+});
+
 describe("DELETE /me", () => {
   test("rejects a request without a token", async () => {
     const res = await request(app).delete("/me");
@@ -283,6 +329,7 @@ describe("DELETE /me with a throwaway account", () => {
     expect(res.status).toBe(200);
     expect(res.body.profile).toMatchObject({
       name: "Delete Test",
+      study_time: null,
       total_seconds: 0,
       session_count: 0,
       subject_count: 0,

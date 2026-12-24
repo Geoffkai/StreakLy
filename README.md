@@ -77,15 +77,16 @@ The first three groups follow the [requirements](docs/requirements.md), with a f
 ### Core tracking
 
 - **Accounts.** Sign up, log in, stay logged in between visits, and log out. Reset a forgotten password from an email link. Change your password (other devices are signed out) or delete your account from Profile.
-- **Subjects and topics.** Group topics by course and give each topic an estimate in hours. Subjects and topics are archived, not deleted, so past sessions and weekly reports stay correct.
+- **Subjects and topics.** Group topics by course and give each topic an estimate in hours. Subjects and topics are archived, not deleted, so past sessions and weekly reports stay correct. A topic can hold a link to its online notes, and "Open notes" opens it in a new tab while the timer keeps running. After a session, leave yourself a note on where to pick up; it shows on Today until your next session on that topic.
 - **Form 5 import.** Pick your UP Form 5 PDF, check the courses read from it, and add them as subjects. The file is read in your browser; only course codes and units are saved.
 - **Exam dates and study priorities.** Set a subject's exam date, and Today ranks what to study next from how near the exam is, the hours left, the units and how long since you studied it. Only subjects with topics are ranked.
-- **Daily plan.** Pick the topics for today and see the total planned time next to what you have done so far.
-- **Session timer.** Time a topic with a stopwatch or a Pomodoro (25 minutes of focus, 5 of break), or log a past session by its start and end time. A running session survives a refresh and shows on every page of the app.
+- **Daily plan.** Pick the topics for today and see the total planned time next to what you have done so far. With no topics yet, name one on Today and start studying right away.
+- **Session timer.** Time a topic with a stopwatch or a Pomodoro (25 minutes of focus, 5 of break), or log a past session by its start and end time. A running session survives a refresh, shows on every page of the app and puts its time in the browser tab's title. If you left the timer on too long, use "Adjust time" after saving to shorten the session. In desktop browsers that support it, such as Chrome and Edge, "Float timer" keeps a small clock on top of your other windows.
+- **Study time.** Write when and where you plan to study, and add a repeating reminder to Google Calendar or any calendar app that opens .ics files. Your calendar sends the reminder; StreakLy sends no notifications.
 - **Focus audio.** Play brown noise, pink noise, rain, wind or ocean, all generated in the browser. Start from one of three presets or set each level in the mixer.
 - **Sound effects.** Bells mark the end of each Pomodoro focus block and break, and a short tone confirms other saved sessions. One switch turns them off.
 - **Spotify.** Pick one of three playlists or paste a playlist, album or track link, then play it in Spotify's embedded player or open it in Spotify.
-- **Streaks and calendar.** See your current and longest streak. Any session counts the day. Milestones at 1, 3, 7, 14, 30, 100, 200 and 365 days light up more squares on your streak badge. Tap the badge on Today to see them all. A study calendar on Profile marks the days you studied.
+- **Streaks and calendar.** See your current and longest streak. Any session counts the day. One missed day in any 7 is covered by a spare day, so it doesn't end the streak, but it doesn't add to the count either. Milestones at 1, 3, 7, 14, 30, 100, 200 and 365 days light up more squares on your streak badge. Tap the badge on Today to see them all. A study calendar on Profile marks the days you studied.
 - **Analytics.** See this week's time, days studied and subject balance, plus estimated against actual hours for each active subject. Open a subject to compare its topics.
 
 ### Peer accountability
@@ -188,7 +189,7 @@ You need [Node.js](https://nodejs.org/) 22.13 or a later LTS version, and a [Sup
    cd ..
    ```
 
-2. In the Supabase SQL editor, run the files in `db/` in order (001 to 007). To test sign-up and password reset locally, also add `http://localhost:5173/today` and `http://localhost:5173/reset-password` to the Redirect URLs (Authentication → URL Configuration).
+2. In the Supabase SQL editor, run the files in `db/` in order (001 to 009). To test sign-up and password reset locally, also add `http://localhost:5173/today` and `http://localhost:5173/reset-password` to the Redirect URLs (Authentication → URL Configuration).
 
 3. Copy the example env files and fill them in (see [Environment variables](#environment-variables)).
 
@@ -256,7 +257,7 @@ The server does not start without `DATABASE_URL` and the three `SUPABASE_` value
 
 The client and the server each have their own test suite. Run both from the repository root.
 
-**Client.** 128 unit tests for the focus audio, streak milestone, API reply cache, page reload, Form 5 reading and study priority logic. They do not use the database.
+**Client.** 192 unit tests for the focus audio, timer title, floating timer, time adjustment, study link, calendar reminder, streak milestone, API reply cache, page reload, Form 5 reading and study priority logic. They do not use the database.
 
 ```bash
 npm test --prefix client
@@ -281,7 +282,7 @@ The [test specification](docs/submission/TEST-SPECIFICATION.md) describes 274 ca
 StreakLy/
 ├── client/                  React app (Vercel)
 ├── server/                  Express API (Render), one folder per feature
-├── db/                      SQL migrations 001 to 007
+├── db/                      SQL migrations 001 to 009
 ├── docs/                    requirements, guides and submission docs
 ├── .husky/                  commit-msg hook (commitlint)
 └── LICENSE

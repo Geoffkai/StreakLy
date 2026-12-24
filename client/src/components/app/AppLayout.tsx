@@ -11,8 +11,10 @@ import {
 import { isSessionRunning, subscribeSession } from "../today/shared";
 import { getSnapshot, setAmbientOn, subscribe } from "../../lib/sound/engine";
 import { usePomodoroChimes } from "../../lib/sound/usePomodoroChimes";
+import { useSessionTitle } from "../../lib/useSessionTitle";
 import { apiFetch } from "../../lib/api";
 import type { Json, SubjectsResponse } from "../../../../server/src/contract/api";
+import MiniTimer from "./MiniTimer";
 import { setSubjectOrder } from "../ui/subjectColor";
 import { useAppLoading } from "../../lib/loaderGate";
 import { useThemeColor } from "../../lib/useThemeColor";
@@ -30,6 +32,8 @@ export default function AppLayout() {
   const navigate = useNavigate();
   // a stopwatch or pomodoro in localStorage keeps counting on every tab, so say so above the tabs
   const sessionRunning = useSyncExternalStore(subscribeSession, isSessionRunning);
+  // before the chimes: one that is due on arrival needs the title ready
+  useSessionTitle();
   // pomodoro bells ring from here so they sound on every page; focus sounds can be stopped from the bars below
   usePomodoroChimes();
   // selectors, so a slider tick (which only changes prefs) doesn't re-render the layout
@@ -126,6 +130,7 @@ export default function AppLayout() {
       <div className="contents desk:my-2 desk:mr-2 desk:block desk:min-h-[calc(100dvh-1rem)] desk:rounded-[24px] desk:border desk:border-line desk:bg-paper desk:canvas-wash desk:shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_1px_2px_rgb(120_72_32/0.06),0_16px_40px_-20px_rgb(120_72_32/0.28)]">
         <Outlet />
       </div>
+      <MiniTimer />
       {/* room for the running-session bar, so it never covers the end of a page */}
       {sessionRunning && <div aria-hidden className="h-16 desk:hidden" />}
       <div className="fixed inset-x-0 bottom-0 z-10 desk:hidden">

@@ -50,6 +50,30 @@ export function parseLocalDate(value: unknown): string | null {
   return date.toISOString().slice(0, 10) === value ? value : null;
 }
 
+/** Reads a web link to open next to the timer. Returns its full address, or null for anything unsafe to open or store. */
+export function parseStudyUrl(value: unknown): string | null {
+  const typed = typeof value === "string" ? value.trim() : "";
+  // new URL drops tabs and newlines without a word, so look before parsing
+  if (/\p{Cc}/u.test(typed) || !URL.canParse(typed)) return null;
+
+  const url = new URL(typed);
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  // a password in a link would be saved in plain text
+  if (url.username || url.password) return null;
+
+  return url.href.length <= 2048 ? url.href : null;
+}
+
+/** Trims optional free text. null or blank returns null (clear it); anything unusable returns undefined. */
+export function parseShortText(value: unknown, max: number): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+
+  const text = value.trim();
+  if (text === "") return null;
+  return text.length > max || /\p{Cc}/u.test(text) ? undefined : text;
+}
+
 // time zones span utc-12 to utc+14, so a client's real today is at most one day off the server's utc date
 export function isCurrentDay(date: string): boolean {
   const serverToday = new Date().toISOString().slice(0, 10);

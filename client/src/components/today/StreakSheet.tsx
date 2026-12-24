@@ -35,7 +35,7 @@ export default function StreakSheet({ streak, dialogRef }: { streak: Streak; dia
     else lines.push("Every milestone is lit.");
     if (longest > current) lines.push(`Your longest streak is ${days(longest)}.`);
   } else if (paused) {
-    lines.push("Streak paused. Start again today.", `Your longest streak is still ${days(longest)}.`);
+    lines.push("Any session today starts a new streak.", `Your longest streak is still ${days(longest)}.`);
   } else {
     lines.push("Your first session starts it.");
   }
@@ -102,6 +102,13 @@ export default function StreakSheet({ streak, dialogRef }: { streak: Streak; dia
             <p key={line}>{line}</p>
           ))}
         </div>
+
+        <h3 className="mt-4 text-[15px] font-bold text-ink">Spare day</h3>
+        <p className="mt-1 text-[14px] font-medium text-ink-2">
+          Miss one day and your streak continues if you study the next day. This works once in any 7 days. If
+          you miss another day sooner, your streak counts only the days since the first miss. After two missed days in a
+          row, your next session starts a new streak.
+        </p>
 
         <h3 id="streak-sheet-milestones" className="mt-4 text-[15px] font-bold text-ink">
           Milestones

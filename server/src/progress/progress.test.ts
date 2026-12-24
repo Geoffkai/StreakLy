@@ -98,6 +98,7 @@ describe("GET /progress/streak", () => {
       current: 3,
       longest: 3,
       studied_today: true,
+      spare_days: [],
     });
   });
 
@@ -109,17 +110,31 @@ describe("GET /progress/streak", () => {
       current: 3,
       longest: 3,
       studied_today: false,
+      spare_days: [],
     });
   });
 
-  test("breaks the streak two days after the run ends", async () => {
+  test("carries yesterday as the spare day while today is open", async () => {
     const res = await get("/progress/streak?today=2020-03-14");
+
+    expect(res.status).toBe(200);
+    expect(res.body.streak).toEqual({
+      current: 3,
+      longest: 3,
+      studied_today: false,
+      spare_days: ["2020-03-13"],
+    });
+  });
+
+  test("breaks the streak after two missed days in a row", async () => {
+    const res = await get("/progress/streak?today=2020-03-15");
 
     expect(res.status).toBe(200);
     expect(res.body.streak).toEqual({
       current: 0,
       longest: 3,
       studied_today: false,
+      spare_days: [],
     });
   });
 
@@ -131,6 +146,7 @@ describe("GET /progress/streak", () => {
       current: 1,
       longest: 3,
       studied_today: true,
+      spare_days: [],
     });
   });
 
@@ -142,6 +158,7 @@ describe("GET /progress/streak", () => {
       current: 2,
       longest: 2,
       studied_today: true,
+      spare_days: [],
     });
   });
 
@@ -153,6 +170,7 @@ describe("GET /progress/streak", () => {
       current: 1,
       longest: 1,
       studied_today: true,
+      spare_days: [],
     });
   });
 
@@ -164,6 +182,7 @@ describe("GET /progress/streak", () => {
       current: 0,
       longest: 0,
       studied_today: false,
+      spare_days: [],
     });
   });
 
@@ -201,13 +220,13 @@ describe("findCurrentStreaks", () => {
     expect(streaks.get(userId)).toBe(2);
   });
 
-  test("keeps the run alive the day after, then leaves the user out", async () => {
-    const nextDay = await findCurrentStreaks([userId], "2020-03-13");
-    const twoDaysLater = await findCurrentStreaks([userId], "2020-03-14");
+  test("keeps the run alive through one missed day, then leaves the user out", async () => {
+    const oneMissed = await findCurrentStreaks([userId], "2020-03-14");
+    const twoMissed = await findCurrentStreaks([userId], "2020-03-15");
 
-    expect(nextDay.get(userId)).toBe(3);
+    expect(oneMissed.get(userId)).toBe(3);
     //no entry means 0: the controllers fall back with ?? 0
-    expect(twoDaysLater.has(userId)).toBe(false);
+    expect(twoMissed.has(userId)).toBe(false);
   });
 
   test("returns only the ids asked for", async () => {
@@ -357,6 +376,12 @@ describe("GET /progress/topics", () => {
   });
 
   test("sums each topic's sessions, 0 for an unstudied one, ordered by subject then topic", async () => {
+    const link = await request(app)
+      .patch(`/topics/${algebraId}/study-url`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ study_url: "https://example.com/algebra" });
+    expect(link.status).toBe(200);
+
     const res = await get("/progress/topics");
 
     expect(res.status).toBe(200);
@@ -371,6 +396,9 @@ describe("GET /progress/topics", () => {
         units: null,
         exam_date: null,
         last_studied: "2020-03-20",
+        study_url: "https://example.com/algebra",
+        next_note: null,
+        next_note_at: null,
       },
       {
         topic_id: calculusId,
@@ -382,6 +410,9 @@ describe("GET /progress/topics", () => {
         units: null,
         exam_date: null,
         last_studied: "2020-03-12",
+        study_url: null,
+        next_note: null,
+        next_note_at: null,
       },
       {
         topic_id: statisticsId,
@@ -393,6 +424,9 @@ describe("GET /progress/topics", () => {
         units: null,
         exam_date: null,
         last_studied: null,
+        study_url: null,
+        next_note: null,
+        next_note_at: null,
       },
     ]);
   });
@@ -428,5 +462,89 @@ describe("GET /progress/topics", () => {
       algebraId,
       statisticsId,
     ]);
+  });
+});
+
+// these sessions are dated now (the note is too), far from the reserved 2020-03 days
+describe("GET /progress/topics next note", () => {
+  const HOUR = 60 * 60 * 1000;
+  let topicId: string;
+
+  beforeAll(async () => {
+    topicId = (await postTopic(subjectId, "Notes", 1)).body.topic.id;
+  });
+
+  async function setNote() {
+    const res = await request(app)
+      .patch(`/topics/${topicId}/next-note`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ next_note: "Redo number 3" });
+    expect(res.status).toBe(200);
+    return res.body.note;
+  }
+
+  async function shownNote() {
+    const res = await get("/progress/topics");
+    const topic = res.body.topics.find((t: { topic_id: string }) => t.topic_id === topicId);
+    return { next_note: topic.next_note, next_note_at: topic.next_note_at };
+  }
+
+  // a ten minute session that started this long ago
+  async function studied(msAgo: number) {
+    const start = new Date(Date.now() - msAgo);
+    const res = await request(app)
+      .post("/sessions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        topic_id: topicId,
+        started_at: start.toISOString(),
+        ended_at: new Date(start.getTime() + 10 * 60 * 1000).toISOString(),
+        local_date: start.toISOString().slice(0, 10),
+      });
+    expect(res.status).toBe(201);
+    return res.body.session.id as string;
+  }
+
+  // backdates the note, so a session can start after it without being in the future
+  async function noteWrittenAnHourAgo() {
+    await setNote();
+    await pool.query("UPDATE topics SET next_note_at = $2 WHERE id = $1", [
+      topicId,
+      new Date(Date.now() - HOUR),
+    ]);
+  }
+
+  test("stays when a session logged afterwards had started before it", async () => {
+    await noteWrittenAnHourAgo();
+    await studied(2 * HOUR);
+
+    expect((await shownNote()).next_note).toBe("Redo number 3");
+  });
+
+  test("hides after a later session, and comes back when that session is deleted", async () => {
+    await noteWrittenAnHourAgo();
+    const later = await studied(HOUR / 2);
+
+    expect(await shownNote()).toEqual({ next_note: null, next_note_at: null });
+
+    const removed = await request(app)
+      .delete(`/sessions/${later}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(removed.status).toBe(204);
+    expect((await shownNote()).next_note).toBe("Redo number 3");
+  });
+
+  // what a device clock running ahead of the server leaves behind
+  test("shows a new note even when a session is dated after the server's now", async () => {
+    const id = await studied(HOUR);
+    // both ends move: the table requires ended_at > started_at
+    await pool.query(
+      "UPDATE study_sessions SET started_at = $2, ended_at = $3 WHERE id = $1",
+      [id, new Date(Date.now() + HOUR), new Date(Date.now() + 2 * HOUR)],
+    );
+
+    const note = await setNote();
+
+    expect(await shownNote()).toEqual(note);
   });
 });
