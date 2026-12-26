@@ -106,6 +106,7 @@ The first three groups follow the [requirements](docs/requirements.md), with a f
 
 - **Installable app.** Install StreakLy from Profile or the landing page and open it in its own window. On Android and computers, the install button appears in browsers that support it, such as Chrome and Edge. On iPhone and iPad, it shows the Share → Add to Home Screen steps. The app still needs an internet connection.
 - **Laptop layout.** On a laptop-width screen with a mouse or trackpad, a sidebar replaces the bottom tab bar and pages use the extra width.
+- **Focus extension.** A [browser extension](extension/README.md) for Chrome and Edge pauses the sites you list while a session runs, with an optional daily limit for them. You install it from source.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -255,7 +256,7 @@ The server does not start without `DATABASE_URL` and the three `SUPABASE_` value
 
 ## Running tests
 
-The client and the server each have their own test suite. Run both from the repository root.
+The client, the server and the extension each have their own test suite. Run them from the repository root.
 
 **Client.** 192 unit tests for the focus audio, timer title, floating timer, time adjustment, study link, calendar reminder, streak milestone, API reply cache, page reload, Form 5 reading and study priority logic. They do not use the database.
 
@@ -270,6 +271,12 @@ npm test --prefix server               # same as test:unit
 npm run test:integration --prefix server
 ```
 
+**Extension.** 15 unit tests for the pause and daily limit rules. They need no setup and nothing to install.
+
+```bash
+npm test --prefix extension
+```
+
 All client tests passed on 2026-12-23. The last recorded full server run, on 2026-12-06, also passed.
 
 The [test specification](docs/submission/TEST-SPECIFICATION.md) describes 274 cases, automated and manual, with the status of each. It was written before the client tests and some of the server tests were added, so its count differs from the totals above.
@@ -282,6 +289,7 @@ The [test specification](docs/submission/TEST-SPECIFICATION.md) describes 274 ca
 StreakLy/
 ├── client/                  React app (Vercel)
 ├── server/                  Express API (Render), one folder per feature
+├── extension/               focus extension for Chrome and Edge
 ├── db/                      SQL migrations 001 to 009
 ├── docs/                    requirements, guides and submission docs
 ├── .husky/                  commit-msg hook (commitlint)

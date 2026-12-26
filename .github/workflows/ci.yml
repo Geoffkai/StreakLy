@@ -57,6 +57,21 @@ jobs:
       # unit project injects dummy env, so no secrets are needed
       - run: npm run test:unit
 
+  extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # no npm ci: it has no dependencies
+      - run: npm test
+
   integration:
     # opt-in: needs a separate test database, never the production one
     if: ${{ vars.RUN_INTEGRATION == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
